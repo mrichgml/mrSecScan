@@ -15,3 +15,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0009](0009-teamcity-integration.md) | TeamCity integration through service messages and a meta-runner | Accepted 2026-12-19 |
 | [0010](0010-opengrep-rule-pack.md) | Opengrep with an own rule pack for gaps in the other engines | Accepted 2026-12-19 |
 | [0011](0011-youtrack-sync.md) | YouTrack two-way sync by polling the REST API | Accepted 2026-12-19 |
+| [0012](0012-rider-plugin.md) | Rider plugin as an IntelliJ Platform front-end plugin | Accepted 2026-12-19 |

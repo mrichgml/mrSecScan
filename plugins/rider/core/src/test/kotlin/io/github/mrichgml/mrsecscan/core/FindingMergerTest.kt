@@ -1,0 +1,27 @@
+package io.github.mrichgml.mrsecscan.core
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Test
+
+class FindingMergerTest {
+    private fun finding(fp: String, id: String? = null, state: String = "new") = Finding(
+        id = id, fingerprint = fp, engine = "e", ruleId = "r", title = "t", severity = Severity.HIGH,
+        state = state, kind = "sast", path = "a.cs", line = 1,
+    )
+
+    @Test
+    fun `takes id and triage state from the server by fingerprint`() {
+        val merged = FindingMerger.merge(
+            listOf(finding("a"), finding("b"), finding("c")),
+            listOf(finding("a", "id-a", "false_positive").copy(stateReason = "guarded", youTrackIssueId = "SEC-1"), finding("c", "id-c", "fixed")),
+        )
+        assertEquals("id-a", merged[0].id)
+        assertEquals("false_positive", merged[0].state)
+        assertEquals("guarded", merged[0].stateReason)
+        assertEquals("SEC-1", merged[0].youTrackIssueId)
+        assertNull(merged[1].id)
+        assertEquals("new", merged[1].state)
+        assertEquals("reopened", merged[2].state)
+    }
+}
