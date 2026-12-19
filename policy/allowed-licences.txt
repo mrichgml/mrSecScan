@@ -1,0 +1,17 @@
+# SPDX licence IDs allowed for code linked into or shipped with mrSecScan.
+# One per line. Used by .github/workflows/dependency-check.yml (osv-scanner --licenses).
+# Change only with an ADR or an approved PR. See docs/open-source-policy.md.
+Apache-2.0
+MIT
+MIT-0
+BSD-2-Clause
+BSD-3-Clause
+ISC
+0BSD
+Zlib
+BSL-1.0
+Unlicense
+CC0-1.0
+Python-2.0
+PostgreSQL
+Apache-2.0 WITH LLVM-exception

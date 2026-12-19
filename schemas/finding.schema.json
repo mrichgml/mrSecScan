@@ -1,0 +1,79 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mrichgml/mrSecScan/schemas/finding.schema.json",
+  "title": "mrSecScan Finding",
+  "description": "Normalised finding record stored by the mrSecScan server. Draft v0.1.",
+  "type": "object",
+  "required": ["id", "fingerprint", "kind", "projectId", "severity", "state", "firstSeen", "lastSeen"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "format": "uuid" },
+    "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "sha256, see docs/data-model.md" },
+    "kind": { "enum": ["sast", "dependency_vuln", "licence"] },
+    "projectId": { "type": "string", "format": "uuid" },
+    "title": { "type": "string" },
+    "severity": { "enum": ["critical", "high", "medium", "low", "info"] },
+    "state": { "enum": ["new", "confirmed", "false_positive", "accepted_risk", "wont_fix", "fixed", "reopened"] },
+    "stateReason": { "type": "string" },
+    "acceptedRiskExpires": { "type": "string", "format": "date" },
+    "firstSeen": { "type": "string", "format": "date-time" },
+    "lastSeen": { "type": "string", "format": "date-time" },
+    "youtrackIssueId": { "type": "string" },
+    "sast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ruleId", "engine", "location"],
+      "properties": {
+        "ruleId": { "type": "string" },
+        "engine": { "type": "string" },
+        "cwe": { "type": "array", "items": { "type": "string", "pattern": "^CWE-[0-9]+$" } },
+        "message": { "type": "string" },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["path"],
+          "properties": {
+            "path": { "type": "string" },
+            "startLine": { "type": "integer", "minimum": 1 },
+            "endLine": { "type": "integer", "minimum": 1 },
+            "logicalLocation": { "type": "string" },
+            "snippetHash": { "type": "string" }
+          }
+        }
+      }
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purl", "advisoryIds"],
+      "properties": {
+        "purl": { "type": "string" },
+        "direct": { "type": "boolean" },
+        "advisoryIds": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "cvssScore": { "type": "number", "minimum": 0, "maximum": 10 },
+        "cvssVector": { "type": "string" },
+        "epss": { "type": "number", "minimum": 0, "maximum": 1 },
+        "knownExploited": { "type": "boolean" },
+        "fixedVersions": { "type": "array", "items": { "type": "string" } },
+        "vexStatus": { "enum": ["not_affected", "affected", "fixed", "under_investigation"] },
+        "vexJustification": { "type": "string" }
+      }
+    },
+    "licence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["purl", "expression", "policyResult"],
+      "properties": {
+        "purl": { "type": "string" },
+        "expression": { "type": "string", "description": "SPDX licence expression" },
+        "policyResult": { "enum": ["allowed", "restricted", "forbidden", "unknown"] },
+        "source": { "enum": ["declared", "detected_file", "concluded"] }
+      }
+    }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "sast" } } }, "then": { "required": ["sast"] } },
+    { "if": { "properties": { "kind": { "const": "dependency_vuln" } } }, "then": { "required": ["dependency"] } },
+    { "if": { "properties": { "kind": { "const": "licence" } } }, "then": { "required": ["licence"] } }
+  ]
+}

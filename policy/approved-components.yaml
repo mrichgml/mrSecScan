@@ -1,0 +1,13 @@
+# Register of third-party engines, tools and data sets adopted by mrSecScan.
+# Add an entry (with verified licence and source URL) BEFORE using a component.
+# Candidates not yet adopted are listed in docs/engines.md.
+components: []
+# Example entry:
+# - name: Syft
+#   kind: tool            # tool | library | rules | data
+#   licence: Apache-2.0
+#   usage: separate_process
+#   source: https://github.com/anchore/syft
+#   pinned: sha256:...
+#   verified_by: <name>
+#   verified_on: YYYY-MM-DD

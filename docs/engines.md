@@ -1,0 +1,58 @@
+# Scanning engines
+
+Candidate open source engines for each capability. Licences listed are as understood at the time of writing and **must be re-verified** (and recorded in `policy/approved-components.yaml`) when an engine is adopted. All engines run as separate processes or containers, never linked into mrSecScan code, so copyleft engines (GPL/LGPL) do not affect mrSecScan's Apache 2.0 licence. See [ADR 0002](adr/0002-apache-2-licence.md).
+
+Engine images and binaries are pinned by digest/checksum, never by mutable tag.
+
+## SAST by language
+
+| Language | Priority | Engines | Licence | Notes |
+|---|---|---|---|---|
+| All | — | Opengrep + community rules | LGPL-2.1 | Shared rule layer, custom rules in YAML. Do **not** use Semgrep's registry rules (not under an open licence) |
+| C# | Must | Roslyn .NET analyzers (CA security rules) | MIT | Runs in the build; SARIF via `/errorlog` |
+| C# | Must | Security Code Scan | LGPL-3.0 | Taint analysis (SQLi, XSS, path traversal). Check maintenance activity before adopting |
+| C++ | Must | Clang Static Analyzer (via `scan-build` / `clang-tidy`) | Apache-2.0 WITH LLVM-exception | Deepest open source C++ analysis; path-sensitive, needs compile database |
+| C++ | Must | Cppcheck | GPL-3.0 | Run as separate tool only |
+| C++ | Should | Flawfinder | GPL-2.0 | Fast pattern-based checks for risky APIs |
+| Java | Must | SpotBugs + Find Security Bugs | LGPL-2.1 / LGPL-3.0 | Bytecode analysis, OWASP-focused rules |
+| Java | Should | PMD | BSD-style | Code quality and some security rules |
+| Rust | Nice | Clippy | MIT / Apache-2.0 | Lints including unsafe-code patterns |
+| Rust | Nice | cargo-geiger | MIT / Apache-2.0 | Measures `unsafe` usage |
+| F# | Nice | FSharpLint, F# Analyzers SDK | MIT | Thin security coverage; custom analyzers needed later |
+
+**Gap to Coverity:** Coverity's strengths are inter-procedural, path-sensitive analysis (especially for C/C++). Clang Static Analyzer is the closest open source equivalent. Longer term options: cross-translation-unit analysis with CodeChecker (Apache-2.0 WITH LLVM-exception), and more custom Opengrep taint rules. Tracked in the roadmap.
+
+## SBOM and composition analysis
+
+| Ecosystem | SBOM source | Tool | Licence |
+|---|---|---|---|
+| NuGet (C#, F#) | `packages.lock.json`, project assets | CycloneDX .NET, Syft | Apache-2.0 |
+| Maven / Gradle | Resolved dependency tree | CycloneDX Maven/Gradle plugins, Syft | Apache-2.0 |
+| Cargo | `Cargo.lock` | cargo-cyclonedx, Syft | Apache-2.0 |
+| vcpkg / Conan | Manifests and lock files | Syft, cdxgen | Apache-2.0 |
+| Vendored C/C++ source | File-level scan | ScanCode Toolkit | Apache-2.0 (data CC-BY-4.0) |
+| Container images | Image layers | Syft | Apache-2.0 |
+
+Vulnerability matching: Grype (Apache-2.0) and OSV-Scanner (Apache-2.0), with mrSecScan doing final correlation so results from both are deduplicated.
+
+**Gap to Black Duck:** Black Duck's snippet matching relies on a proprietary knowledge base of open source code. The open alternative is ScanCode file-level licence/copyright detection plus hash matching against package registries. Undeclared copied code will be found less reliably; this is a known limitation to document for users.
+
+## Licence detection
+
+| What | Tool | Licence |
+|---|---|---|
+| Declared package licences | Syft / cdxgen / ecosystem metadata | Apache-2.0 |
+| File-level licence text and copyright | ScanCode Toolkit | Apache-2.0 |
+| Policy evaluation | mrSecScan policy engine using SPDX expressions | — |
+| Reference (optional) | OSS Review Toolkit (ORT) for ideas/compatibility | Apache-2.0 |
+
+## Vulnerability and licence data
+
+| Source | Use | Terms |
+|---|---|---|
+| OSV.dev | Primary advisory feed across ecosystems | CC-BY-4.0 (per-source terms vary) |
+| NVD | CVE details, CVSS, CPE | Public domain (US gov), attribution requested |
+| GitHub Advisory Database | Advisories with ecosystem ranges | CC-BY-4.0 |
+| CISA KEV | "Known exploited" flag, drives CRA reporting prompts | CC0 |
+| FIRST EPSS | Exploit probability for prioritisation | Free use with attribution |
+| SPDX License List | Licence identifiers and texts | CC0 |

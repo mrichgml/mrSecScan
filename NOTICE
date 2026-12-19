@@ -1,0 +1,9 @@
+mrSecScan
+Copyright 2026 The mrSecScan contributors
+
+This product is licensed under the Apache License, Version 2.0.
+
+mrSecScan orchestrates third-party open source tools and consumes open
+vulnerability and licence data. Those tools and data sets keep their own
+licences; see docs/engines.md and docs/open-source-policy.md for the list
+and their attribution requirements.

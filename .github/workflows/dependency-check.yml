@@ -1,0 +1,38 @@
+name: dependency-check
+
+# Enforces docs/open-source-policy.md: every dependency must have an allowed
+# licence and no known vulnerabilities. Uses OSV-Scanner (Apache-2.0).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "0 6 * * 1"   # weekly, catches newly published advisories
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  osv-scanner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache: false
+
+      - name: Install OSV-Scanner
+        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+
+      - name: Licence and vulnerability scan
+        run: |
+          licences=$(grep -vE '^\s*(#|$)' policy/allowed-licences.txt | paste -sd, -)
+          "$(go env GOPATH)/bin/osv-scanner" scan source \
+            --recursive \
+            --allow-no-lockfiles \
+            --licenses="$licences" \
+            .

@@ -1,0 +1,17 @@
+# .NET
+bin/
+obj/
+*.user
+.vs/
+# JetBrains
+.idea/
+*.iml
+out/
+build/
+.gradle/
+# Scan output
+/scan-results/
+*.sarif.tmp
+# OS
+.DS_Store
+Thumbs.db

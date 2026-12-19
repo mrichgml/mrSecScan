@@ -1,0 +1,40 @@
+# mrSecScan
+
+An open source toolset for **static application security testing (SAST)**, **software bill of materials (SBOM)** generation and **licence compliance** scanning, built to sit inside the JetBrains ecosystem (Rider, TeamCity, YouTrack) and to run either in the cloud or on-premise.
+
+mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style composition analysis using only open source components, plus the workflow around them: triage, fixing, reporting, and a portal where people can report vulnerabilities. It is designed to help organisations meet cyber security legislation such as the EU Cyber Resilience Act, NIS2, the UK PSTI Act and the UK Cyber Security and Resilience Bill.
+
+> **Status:** early design (step 1 of 4). No runnable code yet. See [STATUS.md](STATUS.md) for what is done and what is next.
+
+## What it will do
+
+| Capability | How |
+|---|---|
+| SAST for C#, C++, Java (plus Rust and F#) | Orchestrates open source analyzers and normalises their output to SARIF |
+| SBOM generation | CycloneDX and SPDX, per build, for NuGet, Maven/Gradle, Cargo, vcpkg/Conan and vendored code |
+| Known vulnerability detection | Matches SBOM components against OSV, NVD, GitHub Advisories, CISA KEV and EPSS |
+| Licence compliance | Detects declared and file-level licences and checks them against a policy |
+| Issue management | Deduplicated findings with triage states, suppressions and two-way YouTrack sync |
+| Fixing | Rider plugin shows findings inline with fix guidance |
+| CI gates | TeamCity build runner fails builds on policy violations |
+| Reporting | Dashboards, SBOM/VEX/CSAF exports, compliance and audit reports |
+| Vulnerability intake | Web portal for coordinated vulnerability disclosure |
+| Deployment | Docker Compose, Helm, and an offline (air-gapped) mode |
+
+## Documents
+
+- [Architecture](docs/architecture.md)
+- [Scanning engines by language](docs/engines.md)
+- [Findings data model](docs/data-model.md)
+- [Compliance requirements matrix](docs/compliance/requirements-matrix.md)
+- [Roadmap](docs/roadmap.md)
+- [Open source policy](docs/open-source-policy.md)
+- [Architecture decision records](docs/adr/)
+
+## Working on this project
+
+Humans and AI agents should start with [AGENTS.md](AGENTS.md) and [STATUS.md](STATUS.md).
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
