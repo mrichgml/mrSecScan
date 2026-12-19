@@ -1,6 +1,6 @@
 # ADR 0004: .NET 10 for CLI, server and portal; Kotlin for JetBrains plugins
 
-**Status:** Proposed
+**Status:** Accepted, 2026-12-19 (confirmed by project owner)
 
 ## Context
 Primary users are .NET/JetBrains shops. Rider plugins are built on the IntelliJ Platform (Kotlin/JVM frontend, optional ReSharper C# backend). TeamCity plugins are JVM-based. YouTrack is integrated over REST.

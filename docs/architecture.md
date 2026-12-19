@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **draft for review** (step 1). Decisions marked *proposed* are open until confirmed in an ADR.
+Status: **draft for review** (step 1). Stack and licence confirmed in ADRs 0002 and 0004.
 
 ## Principles
 
@@ -29,7 +29,7 @@ Status: **draft for review** (step 1). Decisions marked *proposed* are open unti
                                      KEV, EPSS)       TeamCity, OIDC)
 ```
 
-| Component | Responsibility | Tech (*proposed*) |
+| Component | Responsibility | Tech  |
 |---|---|---|
 | `mrsecscan` CLI | Detects languages and build systems, runs engines (as containers or local tools), produces SARIF + CycloneDX, uploads to the server or writes files | .NET 10, single-file binary |
 | Engine adapters | One adapter per engine: invoke, map severity/CWE, emit SARIF | .NET plugins |

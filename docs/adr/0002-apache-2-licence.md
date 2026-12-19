@@ -1,6 +1,6 @@
 # ADR 0002: Apache 2.0 licence and open-source-only dependencies
 
-**Status:** Accepted (open-source-only is an owner requirement; the choice of Apache 2.0 is proposed pending owner confirmation)
+**Status:** Accepted, 2026-12-19 (Apache 2.0 confirmed by project owner)
 
 ## Context
 The owner requires mrSecScan to be open source and to use no proprietary libraries.

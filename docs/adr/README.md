@@ -5,6 +5,6 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | ADR | Title | Status |
 |---|---|---|
 | [0001](0001-orchestrate-open-source-engines.md) | Orchestrate open source engines instead of writing analyzers | Accepted (agreed with project owner 2026-12-19) |
-| [0002](0002-apache-2-licence.md) | Apache 2.0 licence and open-source-only dependencies | Accepted (open source required by owner; Apache 2.0 proposed, not yet confirmed) |
+| [0002](0002-apache-2-licence.md) | Apache 2.0 licence and open-source-only dependencies | Accepted 2026-12-19 |
 | [0003](0003-standard-formats.md) | SARIF, CycloneDX/SPDX, VEX and CSAF at every boundary | Proposed |
-| [0004](0004-dotnet-platform.md) | .NET 10 for CLI, server and portal; Kotlin for JetBrains plugins | Proposed |
+| [0004](0004-dotnet-platform.md) | .NET 10 for CLI, server and portal; Kotlin for JetBrains plugins | Accepted 2026-12-19 |

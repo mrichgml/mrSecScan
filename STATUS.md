@@ -6,13 +6,13 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 1 of 4: Foundation and compliance map** — complete, awaiting owner review.
+**Step 1 of 4: Foundation and compliance map** — complete, licence and stack confirmed by owner.
 Next: **Step 2: Core scanning service** (not started; owner go-ahead needed).
 
 ## Owner requirements (do not drop)
 
 - SAST + SBOM + licence scanning, comparable to Coverity SAST and Black Duck.
-- Fully open source; no proprietary libraries. Apache 2.0 proposed.
+- Fully open source; no proprietary libraries. Apache 2.0 (confirmed).
 - JetBrains ecosystem: Rider plugin, YouTrack integration, TeamCity integration.
 - Languages: C#, C++, Java (must); Rust, F# (nice to have).
 - End to end: find, manage/triage, fix, report.
@@ -36,9 +36,11 @@ Next: **Step 2: Core scanning service** (not started; owner go-ahead needed).
 
 ## Decisions waiting for the owner
 
-1. Confirm Apache 2.0 as the licence (ADR 0002).
-2. Confirm .NET 10 + Kotlin stack (ADR 0004) and Blazor vs TypeScript SPA for the portal.
-3. Enable GitHub private vulnerability reporting on the repo (Settings → Security) so SECURITY.md works.
+1. Blazor vs TypeScript SPA for the portal (ADR 0004 open question; decide before step 4).
+
+## Owner actions pending
+
+- Private vulnerability reporting: owner approved turning it on (2026-12-19), but agents cannot change this setting via the API proxy, and GitHub only offers it on **public** repos. Enable it in Settings → Security when the repo is made public. Until then SECURITY.md's reporting route does not work.
 
 ## Next up (Step 2: Core scanning service)
 
@@ -75,5 +77,6 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Owner confirmed Apache 2.0 (ADR 0002) and .NET 10 + Kotlin stack (ADR 0004); both ADRs now Accepted.
 - **2026-12-19** — Fixed CI: osv-scanner `--licenses` accepts plain SPDX IDs only, so `Apache-2.0 WITH LLVM-exception` removed from allowlist; actions bumped to Node 24 versions; Go 1.27 (osv-scanner 2.8.0 needs >= 1.27.3).
 - **2026-12-19** — Step 1 delivered: repo, docs, policy, CI check, handoff files. Verified OSV-Scanner 2.8.0 flags (`--licenses`, `--allow-no-lockfiles`) locally. Legislation dates checked against public sources (see matrix).
