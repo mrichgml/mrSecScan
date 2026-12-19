@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <!-- The portal uses .razor files. Say so explicitly, so restore gives the same lock file when only the
-         csproj is present (the server Dockerfile restores before copying the sources). -->
-    <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
+    <!-- The portal is static server-side rendering and never loads blazor.web.js, so skip the implicit
+         Microsoft.AspNetCore.App.Internal.Assets package. Its version follows the SDK's runtime patch, which made
+         locked restore fail whenever CI's SDK differed from the one that wrote packages.lock.json, and it was
+         missing when the Dockerfile restored with only the csproj present. -->
+    <RequiresAspNetWebAssets>false</RequiresAspNetWebAssets>
   </PropertyGroup>
 
   <ItemGroup>
