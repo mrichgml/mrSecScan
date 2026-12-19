@@ -14,5 +14,5 @@ mrSecScan must be fully open source and must not depend on proprietary libraries
 
 ## Enforcement
 
-- CI workflow `dependency-check.yml` runs OSV-Scanner with the licence allowlist and known-vulnerability check on every push and pull request.
+- CI workflow `dependency-check.yml` runs OSV-Scanner on every push and pull request: `src/` and `tests/` get the licence allowlist plus vulnerability check; `tools/` (separate-process engines) gets the vulnerability check only. `fixtures/` is intentionally vulnerable and not checked.
 - From step 2 onward, mrSecScan scans itself and publishes its own SBOM with each release.

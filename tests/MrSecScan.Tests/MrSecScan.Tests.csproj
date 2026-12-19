@@ -20,6 +20,7 @@
     <ProjectReference Include="..\..\src\MrSecScan.Engines.Cpp\MrSecScan.Engines.Cpp.csproj" />
     <ProjectReference Include="..\..\src\MrSecScan.Cli\MrSecScan.Cli.csproj" />
     <ProjectReference Include="..\..\src\MrSecScan.Engines.DotNet\MrSecScan.Engines.DotNet.csproj" />
+    <ProjectReference Include="..\..\src\MrSecScan.Engines.Java\MrSecScan.Engines.Java.csproj" />
   </ItemGroup>
 
 </Project>

@@ -9,7 +9,8 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 **Step 2 of 4: Core scanning service** — in progress (owner go-ahead 2026-12-19).
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
-In review: C# scanning (branch `step2/csharp`).
+Done on main: C# scanning (PR 2).
+In review: Java scanning (branch `step2/java`).
 
 ## Owner requirements (do not drop)
 
@@ -63,7 +64,10 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
 - [ ] Opengrep rules for C# known misses (HttpClientHandler cert bypass, XmlUrlResolver XXE, open redirect).
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
-- [ ] Java adapters: SpotBugs + FindSecBugs, PMD. Fixture `fixtures/java`.
+- [x] Java adapters: SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0 (`src/MrSecScan.Engines.Java`), installed by `tools/install-java-engines.sh` from Maven Central. Fixture `fixtures/java`: all 14 planted defects found.
+- [x] Shared SARIF importer (`Core/Sarif/SarifImporter.cs`): uriBaseId resolution, CWE from taxonomy relationships, level mapping. Use it for future SARIF-native engines (e.g. Opengrep).
+- [ ] Refactor Roslyn adapter onto `SarifImporter`.
+- [ ] Java: Gradle projects get no aux classpath (SpotBugs may miss some taint sources); add `gradle dependencies` export.
 - [ ] Opengrep adapter + initial rule set (hard-coded credentials, injection).
 - [ ] SBOM generation (Syft / CycloneDX tools) and SBOM minimum-elements validator.
 - [ ] Vulnerability matching (Grype + OSV-Scanner) with dedup.
@@ -90,6 +94,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Java scanning: SpotBugs + Find Security Bugs and PMD adapters, shared SARIF importer, Java fixture (14/14 detected), CI installs engines and sets `MRSECSCAN_REQUIRE_ALL_ENGINES=1` so missing engines fail tests. 72 tests passing. Maven `target/` now ignored by source discovery.
 - **2026-12-19** — C# scanning: Roslyn security analyzers adapter (builds with `AnalysisModeSecurity=All`, injects a targets file to collect per-project SARIF error logs). 58 tests passing. ADR 0005 defers Security Code Scan (no release since 2022).
 - **2026-12-19** — Licence check on PR 1 flagged xunit.abstractions 2.0.3 as non-standard (old licenseUrl). Verified Apache-2.0; added documented override in `osv-scanner.toml`.
 - **2026-12-19** — Step 2 first slice: .NET 10 solution, core model, fingerprinting v1, SARIF writer, clang-tidy + Cppcheck adapters, CLI, C++ fixture; 45 tests passing locally (clang-tidy 18.1.3, Cppcheck 2.13.0). Branch `step2/core-and-cpp`.

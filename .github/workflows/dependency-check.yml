@@ -28,7 +28,8 @@ jobs:
       - name: Install OSV-Scanner
         run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
 
-      - name: Licence and vulnerability scan
+      - name: Shipped code - licence allowlist and vulnerabilities
+        # Only code we ship or link (src, tests). Fixtures are intentionally vulnerable and excluded.
         run: |
           licences=$(grep -vE '^\s*(#|$)' policy/allowed-licences.txt | paste -sd, -)
           set -o pipefail
@@ -37,9 +38,23 @@ jobs:
             --allow-no-lockfiles \
             --licenses="$licences" \
             --config=osv-scanner.toml \
-            . 2>&1 | tee osv-output.txt
+            src tests 2>&1 | tee osv-shipped.txt
           # OSV-Scanner exits 0 when its licence/vulnerability lookups fail; treat that as a failure.
-          if grep -q "Error running" osv-output.txt; then
+          if grep -q "Error running" osv-shipped.txt; then
             echo "::error::OSV-Scanner could not complete its licence or vulnerability lookups."
+            exit 1
+          fi
+
+      - name: Engine tools - vulnerabilities only
+        # Engines run as separate processes and may use any OSI licence (e.g. LGPL), so no allowlist here.
+        run: |
+          set -o pipefail
+          "$(go env GOPATH)/bin/osv-scanner" scan source \
+            --recursive \
+            --allow-no-lockfiles \
+            --config=osv-scanner.toml \
+            tools 2>&1 | tee osv-tools.txt
+          if grep -q "Error running" osv-tools.txt; then
+            echo "::error::OSV-Scanner could not complete its vulnerability lookups."
             exit 1
           fi

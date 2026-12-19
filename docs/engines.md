@@ -14,8 +14,8 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 | C++ | Must | Clang Static Analyzer (via `clang-tidy`) — **adopted** | Apache-2.0 WITH LLVM-exception | Deepest open source C++ analysis; path-sensitive, needs compile database |
 | C++ | Must | Cppcheck — **adopted** | GPL-3.0 | Run as separate tool only |
 | C++ | Should | Flawfinder | GPL-2.0 | Fast pattern-based checks for risky APIs |
-| Java | Must | SpotBugs + Find Security Bugs | LGPL-2.1 / LGPL-3.0 | Bytecode analysis, OWASP-focused rules |
-| Java | Should | PMD | BSD-style | Code quality and some security rules |
+| Java | Must | SpotBugs 4.10.5 + Find Security Bugs 1.14.0 — **adopted** | LGPL-2.1 / LGPL-3.0 | Bytecode analysis with taint tracking; installed from Maven Central by `tools/install-java-engines.sh` |
+| Java | Should | PMD 7.30.0 — **adopted** (security ruleset) | BSD-style | Source analysis; no build needed |
 | Rust | Nice | Clippy | MIT / Apache-2.0 | Lints including unsafe-code patterns |
 | Rust | Nice | cargo-geiger | MIT / Apache-2.0 | Measures `unsafe` usage |
 | F# | Nice | FSharpLint, F# Analyzers SDK | MIT | Thin security coverage; custom analyzers needed later |

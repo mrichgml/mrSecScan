@@ -26,6 +26,30 @@ components:
     pinned: ships with the .NET SDK used for the scan (10.0.x)
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: SpotBugs
+    kind: tool
+    licence: LGPL-2.1-or-later
+    usage: separate_process
+    source: https://github.com/spotbugs/spotbugs (Maven Central com.github.spotbugs:spotbugs)
+    pinned: 4.10.5 (tools/java/spotbugs/pom.xml)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Find Security Bugs
+    kind: tool
+    licence: LGPL-3.0
+    usage: separate_process (SpotBugs plugin)
+    source: https://github.com/find-sec-bugs/find-sec-bugs (Maven Central com.h3xstream.findsecbugs:findsecbugs-plugin)
+    pinned: 1.14.0 (tools/java/spotbugs/pom.xml)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: PMD
+    kind: tool
+    licence: BSD-style (PMD licence) with Apache-2.0 parts
+    usage: separate_process
+    source: https://github.com/pmd/pmd (Maven Central net.sourceforge.pmd:pmd-cli, pmd-java)
+    pinned: 7.30.0 (tools/java/pmd/pom.xml)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: OSV-Scanner
     kind: tool
     licence: Apache-2.0

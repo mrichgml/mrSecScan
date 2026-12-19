@@ -4,6 +4,7 @@
     <ProjectReference Include="..\MrSecScan.Core\MrSecScan.Core.csproj" />
     <ProjectReference Include="..\MrSecScan.Engines.Cpp\MrSecScan.Engines.Cpp.csproj" />
     <ProjectReference Include="..\MrSecScan.Engines.DotNet\MrSecScan.Engines.DotNet.csproj" />
+    <ProjectReference Include="..\MrSecScan.Engines.Java\MrSecScan.Engines.Java.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
