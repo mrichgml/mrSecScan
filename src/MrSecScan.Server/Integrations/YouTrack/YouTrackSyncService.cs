@@ -68,6 +68,7 @@ public sealed class YouTrackSyncService(AppDbContext db, YouTrackClient youTrack
                     });
                     finding.State = target;
                     finding.StateReason = $"YouTrack {finding.YouTrackIssueId}: {state}";
+                    finding.VexJustification = null;
                     finding.AcceptedRiskExpires = null;
                     count++;
                 }

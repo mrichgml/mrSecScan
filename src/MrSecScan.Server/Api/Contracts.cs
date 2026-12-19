@@ -20,8 +20,10 @@ public sealed record ScanDto(Guid Id, Guid ProjectId, string Branch, string? Com
 public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, string Kind, string Engine, string RuleId, string Title,
     string Severity, string State, string? StateReason, DateOnly? AcceptedRiskExpires, string Path, int Line,
     IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId,
-    string? YouTrackState = null);
+    string? YouTrackState = null, IReadOnlyList<string>? Aliases = null, IReadOnlyList<string>? FixedVersions = null,
+    string? VexJustification = null);
 
-public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires);
+/// <param name="Justification">Optional VEX justification for dependency findings (see <see cref="Data.VexJustifications"/>).</param>
+public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires, string? Justification = null);
 
 public sealed record TriageEventDto(string? FromState, string ToState, string Actor, string? Reason, DateTimeOffset At);

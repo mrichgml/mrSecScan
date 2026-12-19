@@ -32,6 +32,12 @@ namespace MrSecScan.Server.Data.Migrations
                     b.Property<DateOnly?>("AcceptedRiskExpires")
                         .HasColumnType("date");
 
+                    b.PrimitiveCollection<List<string>>("Aliases")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
+
                     b.PrimitiveCollection<List<string>>("Cwes")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -47,6 +53,12 @@ namespace MrSecScan.Server.Data.Migrations
 
                     b.Property<DateTimeOffset>("FirstSeen")
                         .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<List<string>>("FixedVersions")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text[]")
+                        .HasDefaultValueSql("'{}'::text[]");
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -92,6 +104,10 @@ namespace MrSecScan.Server.Data.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("VexJustification")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
 
                     b.Property<string>("YouTrackIssueId")
                         .HasMaxLength(64)

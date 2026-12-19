@@ -3,7 +3,9 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
+using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Vex;
 
 namespace MrSecScan.Server.Api;
 
@@ -159,6 +161,25 @@ public static class Endpoints
                 .Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false);
         });
 
+        api.MapGet("/projects/{id:guid}/vex", async (Guid id, string? format, VexService vex, IOptions<VexOptions> options, CancellationToken ct) =>
+        {
+            format = string.IsNullOrEmpty(format) ? "cyclonedx" : format.ToLowerInvariant();
+            if (format is not ("cyclonedx" or "csaf"))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["format"] = ["Format must be cyclonedx or csaf."] });
+            }
+
+            var input = await vex.LoadAsync(id, ct).ConfigureAwait(false);
+            if (input is null)
+            {
+                return Results.NotFound();
+            }
+
+            return format == "csaf"
+                ? Results.Text(CsafVexWriter.Write(input, options.Value), CsafVexWriter.MediaType)
+                : Results.Text(CycloneDxVexWriter.Write(input), CycloneDxVexWriter.MediaType);
+        });
+
         api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
             await db.Findings.FindAsync([id], ct).ConfigureAwait(false) is { } f ? Results.Ok(ToDto(f)) : Results.NotFound());
 
@@ -189,6 +210,7 @@ public static class Endpoints
             finding.State = request.State;
             finding.StateReason = request.Reason;
             finding.AcceptedRiskExpires = request.State == FindingStates.AcceptedRisk ? request.Expires : null;
+            finding.VexJustification = request.Justification;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(finding));
         });
@@ -213,6 +235,18 @@ public static class Endpoints
             errors["expires"] = ["Accepted risk needs a future expiry date."];
         }
 
+        if (request.Justification is not null)
+        {
+            if (!VexJustifications.All.Contains(request.Justification))
+            {
+                errors["justification"] = [$"Justification must be one of: {string.Join(", ", VexJustifications.All)}."];
+            }
+            else if (request.State is not (FindingStates.FalsePositive or FindingStates.AcceptedRisk or FindingStates.WontFix))
+            {
+                errors["justification"] = ["A VEX justification says why the product is not affected; use it with false_positive, wont_fix or accepted_risk."];
+            }
+        }
+
         return errors;
     }
 
@@ -221,5 +255,6 @@ public static class Endpoints
     private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity);
 
     private static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
-        f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState);
+        f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,
+        f.Aliases, f.FixedVersions, f.VexJustification);
 }

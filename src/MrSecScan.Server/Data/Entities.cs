@@ -87,6 +87,18 @@ public sealed class Finding
 
     public string? Purl { get; set; }
 
+    /// <summary>Other ids of a dependency vulnerability (CVE, GHSA), from OSV.</summary>
+    public List<string> Aliases { get; set; } = [];
+
+    /// <summary>Package versions that fix a dependency vulnerability.</summary>
+    public List<string> FixedVersions { get; set; } = [];
+
+    /// <summary>
+    /// Optional VEX justification (CycloneDX impactAnalysisJustification) for why a dependency vulnerability does not
+    /// affect the product. Set with triage; see <see cref="VexJustifications"/>.
+    /// </summary>
+    public string? VexJustification { get; set; }
+
     public DateTimeOffset FirstSeen { get; set; }
 
     public DateTimeOffset LastSeen { get; set; }
@@ -154,6 +166,16 @@ public static class FindingStates
 
     /// <summary>States that still need attention. A list (not a set) so EF Core can translate <c>Contains</c> to SQL.</summary>
     public static readonly IReadOnlyList<string> Open = [New, Confirmed, Reopened];
+}
+
+/// <summary>CycloneDX 1.6 impactAnalysisJustification values, accepted on triage of dependency findings.</summary>
+public static class VexJustifications
+{
+    public static readonly IReadOnlyList<string> All =
+    [
+        "code_not_present", "code_not_reachable", "requires_configuration", "requires_dependency", "requires_environment",
+        "protected_by_compiler", "protected_at_runtime", "protected_at_perimeter", "protected_by_mitigating_control",
+    ];
 }
 
 public static class Severities

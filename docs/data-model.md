@@ -55,7 +55,7 @@ A finding keeps its identity across scans if its fingerprint matches.
 
 `new` → `confirmed` | `false_positive` | `accepted_risk` | `wont_fix` → `fixed` (set automatically when no longer seen), with `reopened` if a fixed finding returns. `accepted_risk` requires an expiry date. All changes are triage events.
 
-For dependency vulnerabilities the state maps to VEX: `false_positive`/`accepted_risk` with justification → `not_affected`; `confirmed` → `affected`; `fixed` → `fixed`.
+For dependency vulnerabilities the state maps to VEX (CycloneDX and CSAF); the full table is in [vex.md](vex.md).
 
 ## YouTrack mapping (draft)
 

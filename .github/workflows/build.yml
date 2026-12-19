@@ -85,7 +85,25 @@ jobs:
         run: dotnet build --no-restore -c Release
 
       - name: Test
+        env:
+          # The VEX API test writes its CycloneDX and CSAF output here for the validators below.
+          MRSECSCAN_VEX_OUT: ${{ github.workspace }}/vex-out
         run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install VEX validators (CSAF validator, CycloneDX schema)
+        run: |
+          npm ci --prefix tools/ci/vex-validator --no-audit --no-fund
+          python3 -m venv /tmp/cdxv
+          /tmp/cdxv/bin/pip install --quiet "cyclonedx-python-lib[json-validation]==11.14.0"
+
+      - name: Validate VEX output from the tests
+        run: |
+          node tools/ci/vex-validator/validate-csaf.mjs vex-out/vex.csaf.json
+          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py vex-out/vex.cdx.json
 
       - name: Scan fixtures with the CLI
         run: |
@@ -106,6 +124,12 @@ jobs:
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- upload fixture-cpp.sarif --server http://127.0.0.1:5080 --project fixtures --branch main --commit "$GITHUB_SHA"
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- upload fixture-deps.sarif --server http://127.0.0.1:5080 --project fixtures-deps --branch main --sbom fixture-deps.cdx.json
           curl -fsS -H "X-Api-Key: $MRSECSCAN_API_KEY" http://127.0.0.1:5080/api/projects
+          deps_id="$(curl -fsS -H "X-Api-Key: $MRSECSCAN_API_KEY" http://127.0.0.1:5080/api/projects | jq -r '.[] | select(.name == "fixtures-deps") | .id')"
+          curl -fsS -H "X-Api-Key: $MRSECSCAN_API_KEY" "http://127.0.0.1:5080/api/projects/$deps_id/vex" -o fixture-deps.vex.cdx.json
+          curl -fsS -H "X-Api-Key: $MRSECSCAN_API_KEY" "http://127.0.0.1:5080/api/projects/$deps_id/vex?format=csaf" -o fixture-deps.vex.csaf.json
+          node tools/ci/vex-validator/validate-csaf.mjs fixture-deps.vex.csaf.json
+          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py fixture-deps.vex.cdx.json
+          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py fixture-deps.cdx.json
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -114,6 +138,8 @@ jobs:
           path: |
             fixture-*.sarif
             fixture-*.cdx.json
+            fixture-*.csaf.json
+            vex-out/
             server.log
             tests/**/TestResults/*.trx
 

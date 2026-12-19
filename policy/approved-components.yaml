@@ -194,3 +194,19 @@ components:
     pinned: 5.13.4
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: "@secvisogram/csaf-validator-lib"
+    kind: tool
+    licence: Apache-2.0
+    usage: ci_only (validates CSAF VEX output; tools/ci/vex-validator)
+    source: https://github.com/secvisogram/csaf-validator-lib
+    pinned: 4.0.1 (package-lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: cyclonedx-python-lib
+    kind: tool
+    licence: Apache-2.0
+    usage: ci_only (validates CycloneDX VEX and SBOM output against the 1.6 schema)
+    source: https://github.com/CycloneDX/cyclonedx-python-lib
+    pinned: 11.14.0
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
