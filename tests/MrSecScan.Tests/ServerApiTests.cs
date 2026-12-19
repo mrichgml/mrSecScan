@@ -225,11 +225,12 @@ public sealed class ServerApiTests : IAsyncLifetime
         using var output = new StringWriter();
         using var error = new StringWriter();
         var code = await UploadCommand.RunAsync(
-            [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main", "--commit", "abc", "--sbom", sbomFile],
+            [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main", "--commit", "abc", "--sbom", sbomFile, "--teamcity"],
             output, error, http, ServerFixture.ApiKey, CancellationToken.None);
 
         Assert.True(code == CliApp.ExitOk, error.ToString());
         Assert.Contains("1 finding(s), 1 new", output.ToString(), StringComparison.Ordinal);
+        Assert.Contains("##teamcity[buildStatus text='{build.status.text}; mrSecScan: 1 new, 0 fixed, 0 reopened']", output.ToString(), StringComparison.Ordinal);
 
         using var client = _server.CreateAuthorisedClient();
         var project = (await client.GetFromJsonAsync<List<ProjectDto>>("/api/projects"))!.Single(p => p.Name == "cli-demo");

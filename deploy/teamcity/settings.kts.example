@@ -1,0 +1,44 @@
+// Example TeamCity Kotlin DSL (.teamcity/settings.kts) that scans with mrSecScan.
+// Equivalent to the meta-runner in mrSecScan_Scan.xml, written out as a plain script step.
+// See docs/teamcity.md.
+import jetbrains.buildServer.configs.kotlin.*
+import jetbrains.buildServer.configs.kotlin.buildSteps.script
+
+version = "2025.11"
+
+project {
+    params {
+        // Store the API key as a password (secure) parameter, never in plain text.
+        password("env.MRSECSCAN_API_KEY", "credentialsJSON:<token id>")
+    }
+    buildType(SecurityScan)
+}
+
+object SecurityScan : BuildType({
+    name = "Security scan (mrSecScan)"
+
+    vcs { root(DslContext.settingsRoot) }
+
+    steps {
+        script {
+            name = "mrSecScan scan"
+            dockerImage = "registry.example.org/mrsecscan-scanner:0.1.0"
+            scriptContent = """
+                set -eu
+                status=0
+                mrsecscan scan . -o mrsecscan.sarif --sbom mrsecscan.cdx.json --fail-on high --teamcity || status=${'$'}?
+                if [ "${'$'}status" -gt 1 ]; then exit "${'$'}status"; fi
+                mrsecscan upload mrsecscan.sarif --sbom mrsecscan.cdx.json \
+                  --server https://mrsecscan.example.org --project "%system.teamcity.projectName%" \
+                  --branch "%teamcity.build.branch%" --commit "%build.vcs.number%" --teamcity
+                exit "${'$'}status"
+            """.trimIndent()
+        }
+    }
+
+    // Fail on the build problems mrSecScan reports (on by default) and keep the SARIF/SBOM as artifacts.
+    artifactRules = """
+        mrsecscan.sarif
+        mrsecscan.cdx.json
+    """.trimIndent()
+})

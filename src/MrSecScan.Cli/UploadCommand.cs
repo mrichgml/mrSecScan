@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MrSecScan.Core.Reporting;
 
 namespace MrSecScan.Cli;
 
@@ -21,6 +22,7 @@ internal static class UploadCommand
     {
         string? sarifFile = null, server = null, project = null, branch = null, commit = null, sbomFile = null;
         var allowHttp = false;
+        var teamCity = false;
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -44,6 +46,12 @@ internal static class UploadCommand
                     break;
                 case "--allow-http":
                     allowHttp = true;
+                    break;
+                case "--teamcity":
+                    teamCity = true;
+                    break;
+                case "--no-teamcity":
+                    teamCity = false;
                     break;
                 default:
                     if (arg.StartsWith('-') || sarifFile is not null)
@@ -114,6 +122,11 @@ internal static class UploadCommand
             {
                 var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                 await error.WriteLineAsync($"Upload failed: {(int)response.StatusCode} {response.ReasonPhrase} {Truncate(body)}").ConfigureAwait(false);
+                if (teamCity)
+                {
+                    await output.WriteLineAsync(TeamCityMessages.BuildProblem($"mrSecScan upload failed: HTTP {(int)response.StatusCode}.", "mrsecscan_upload")).ConfigureAwait(false);
+                }
+
                 return CliApp.ExitUploadFailed;
             }
 
@@ -136,6 +149,15 @@ internal static class UploadCommand
             var open = string.Join(", ", summary.OpenBySeverity.Select(kv => $"{kv.Key}: {kv.Value}"));
             await output.WriteLineAsync($"Uploaded scan {summary.ScanId}: {summary.Total} finding(s), {summary.New} new, {summary.Fixed} fixed, {summary.Reopened} reopened.").ConfigureAwait(false);
             await output.WriteLineAsync($"Open in project: {(open.Length == 0 ? "none" : open)}").ConfigureAwait(false);
+            if (teamCity)
+            {
+                await output.WriteLineAsync(TeamCityMessages.BuildStatusSuffix($"mrSecScan: {summary.New} new, {summary.Fixed} fixed, {summary.Reopened} reopened")).ConfigureAwait(false);
+                await output.WriteLineAsync(TeamCityMessages.Statistic("upload.new", summary.New)).ConfigureAwait(false);
+                await output.WriteLineAsync(TeamCityMessages.Statistic("upload.fixed", summary.Fixed)).ConfigureAwait(false);
+                await output.WriteLineAsync(TeamCityMessages.Statistic("upload.reopened", summary.Reopened)).ConfigureAwait(false);
+                await output.WriteLineAsync(TeamCityMessages.Statistic("open.total", summary.OpenBySeverity.Values.Sum())).ConfigureAwait(false);
+            }
+
             return CliApp.ExitOk;
         }
     }

@@ -14,7 +14,8 @@ Done on main: Java scanning (PR 3).
 Done on main: SBOM and known-vulnerability matching (PR 4).
 Done on main: licence policy engine (PR 5).
 Done on main: server API + PostgreSQL + CLI upload (PR 6).
-In review: container images, Docker Compose and Helm (branch `step2/deploy`, PR 7).
+Done on main: container images, Docker Compose and Helm (PR 7).
+In review: TeamCity integration (branch `step2/teamcity`, PR 8).
 
 ## Owner requirements (do not drop)
 
@@ -100,7 +101,10 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
 - [ ] Helm: NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, values JSON schema.
-- [ ] TeamCity build runner + quality gate (CLI `--fail-on` already provides the gate logic).
+- [x] TeamCity integration (ADR 0009, `docs/teamcity.md`): CLI prints service messages (`--teamcity`, automatic when `TEAMCITY_VERSION` is set) for Code Inspection results, build statistics, build problems (gate, strict, upload) and artifacts; upload adds new/fixed/reopened to the build status. Meta-runner `deploy/teamcity/mrSecScan_Scan.xml` (runs in the scanner image, uploads to the server) and Kotlin DSL example. CI runs the meta-runner script in the scanner image (`tools/ci/run-teamcity-meta-runner.py`).
+- [ ] Owner: try the meta-runner on a real TeamCity server (not possible from the agent sandbox).
+- [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
+- [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
 
 ## Later steps (summary)
 
@@ -120,6 +124,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — TeamCity integration via service messages + meta-runner + Kotlin DSL example; ADR 0009. Verified the meta-runner script in the scanner image on the C++ fixture (15 inspections, build problem, exit 1). 165 tests passing locally (+1 online in CI). Native plugin deferred pending TeamCity Open API licence check.
 
 - **2026-12-19** — Deployment: server and scanner images, Docker Compose, Helm chart, deploy CI workflow (image build, Compose end-to-end, kind install). Verified locally with Docker: all 6 engines run in the scanner image (C++ fixture 15 findings, C# 9, Java scanned), Compose upload works, `helm lint`/`template` pass. A local kind install was not possible in the agent sandbox; CI covers it. Sandbox note: start Docker with `sudo dockerd &`; builds need `--network=host --build-arg HTTPS_PROXY=$HTTPS_PROXY --secret id=extra_ca,src=$HOME/.ccr/ca-bundle.crt`.
 
