@@ -94,9 +94,20 @@ namespace MrSecScan.Server.Data.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("YouTrackIssueId")
-                        .HasColumnType("text");
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("YouTrackLastState")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("YouTrackPushedState")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("YouTrackIssueId");
 
                     b.HasIndex("ProjectId", "Fingerprint")
                         .IsUnique();
@@ -157,6 +168,17 @@ namespace MrSecScan.Server.Data.Migrations
 
                     b.Property<string>("RepositoryUrl")
                         .HasColumnType("text");
+
+                    b.Property<string>("YouTrackMinSeverity")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasDefaultValue("high");
+
+                    b.Property<string>("YouTrackProject")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.HasKey("Id");
 

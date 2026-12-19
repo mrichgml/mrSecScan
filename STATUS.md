@@ -6,7 +6,7 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 2 of 4: Core scanning service** — in progress (owner go-ahead 2026-12-19).
+**Step 3 of 4: Triage, YouTrack and Rider** — in progress (owner go-ahead 2026-12-19). Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -16,7 +16,7 @@ Done on main: licence policy engine (PR 5).
 Done on main: server API + PostgreSQL + CLI upload (PR 6).
 Done on main: container images, Docker Compose and Helm (PR 7).
 Done on main: TeamCity integration (PR 8).
-In review: Opengrep engine and rule pack (branch `step2/opengrep`, PR 9). This completes the step 2 feature list.
+Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete.
 
 ## Owner requirements (do not drop)
 
@@ -109,6 +109,16 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
 - [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
 
+## Next up (Step 3: triage, YouTrack, Rider)
+
+- [x] YouTrack two-way sync (ADR 0011, `docs/youtrack.md`): per-project settings (`PUT /api/projects/{id}/youtrack`), issue creation at or above a severity with fingerprint duplicate guard and creation cap, fixed/reopened pushed as YouTrack commands with comments, YouTrack state changes mapped to audited triage (actor `youtrack`), background worker + `POST .../youtrack/sync`. Tests use an in-memory fake YouTrack. In review (branch `step3/youtrack`, PR 10).
+- [ ] Owner: try the sync against a real YouTrack project (not possible from the agent sandbox).
+- [ ] YouTrack: webhook/workflow for instant updates, copy comments, multiple YouTrack instances, per-project state maps.
+- [ ] Rider plugin (Kotlin): show server findings inline, triage from the IDE, open the YouTrack issue.
+- [ ] VEX export (CycloneDX VEX / CSAF VEX) from triage decisions for dependency findings.
+- [ ] Accepted-risk expiry job and notifications.
+- [ ] Cross-engine deduplication on the server (same path, line and CWE).
+
 ## Later steps (summary)
 
 - Step 3: triage workflow, VEX, YouTrack two-way sync, Rider plugin.
@@ -127,6 +137,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Step 3 started: YouTrack two-way sync (server). New columns via migration `YouTrackSync`. 10 new tests against an in-memory YouTrack API.
 
 - **2026-12-19** — Opengrep engine + own rule pack (ADR 0010). github.com release downloads are blocked in the agent sandbox even with the host allowed (GitHub access is limited to attached repos), so rules were developed against the Semgrep CE engine from PyPI (same rule syntax) via a local shim; CI installs real Opengrep v2.2.0 and runs `opengrep test`. Tip for agents: set SEMGREP_ENABLE_VERSION_CHECK=0 and --metrics=off when using that shim.
 

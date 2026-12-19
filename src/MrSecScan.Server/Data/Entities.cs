@@ -12,6 +12,12 @@ public sealed class Project
     public string DefaultBranch { get; set; } = "main";
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>YouTrack project short name (e.g. "SEC") to sync findings with; null disables sync.</summary>
+    public string? YouTrackProject { get; set; }
+
+    /// <summary>Lowest severity that gets a YouTrack issue.</summary>
+    public string YouTrackMinSeverity { get; set; } = "high";
 }
 
 public sealed class Scan
@@ -87,7 +93,14 @@ public sealed class Finding
 
     public Guid LastScanId { get; set; }
 
+    /// <summary>Readable YouTrack issue id, e.g. "SEC-12".</summary>
     public string? YouTrackIssueId { get; set; }
+
+    /// <summary>The YouTrack state last read by the sync; a change triggers triage from YouTrack.</summary>
+    public string? YouTrackLastState { get; set; }
+
+    /// <summary>The mrSecScan state (fixed/reopened) last pushed to YouTrack.</summary>
+    public string? YouTrackPushedState { get; set; }
 }
 
 public sealed class FindingOccurrence
@@ -141,4 +154,22 @@ public static class FindingStates
 
     /// <summary>States that still need attention. A list (not a set) so EF Core can translate <c>Contains</c> to SQL.</summary>
     public static readonly IReadOnlyList<string> Open = [New, Confirmed, Reopened];
+}
+
+public static class Severities
+{
+    public static readonly IReadOnlyList<string> All = ["critical", "high", "medium", "low", "info"];
+
+    /// <summary>The given severity and every more severe one, e.g. "high" gives critical and high.</summary>
+    public static IReadOnlyList<string> AtOrAbove(string severity)
+    {
+        var index = All.ToList().IndexOf(severity);
+        return index < 0 ? [] : All.Take(index + 1).ToList();
+    }
+
+    public static int Rank(string severity)
+    {
+        var index = All.ToList().IndexOf(severity);
+        return index < 0 ? All.Count : index;
+    }
 }

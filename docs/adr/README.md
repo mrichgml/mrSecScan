@@ -14,3 +14,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0008](0008-container-deployment.md) | Container images, Docker Compose and Helm for deployment | Accepted 2026-12-19 |
 | [0009](0009-teamcity-integration.md) | TeamCity integration through service messages and a meta-runner | Accepted 2026-12-19 |
 | [0010](0010-opengrep-rule-pack.md) | Opengrep with an own rule pack for gaps in the other engines | Accepted 2026-12-19 |
+| [0011](0011-youtrack-sync.md) | YouTrack two-way sync by polling the REST API | Accepted 2026-12-19 |

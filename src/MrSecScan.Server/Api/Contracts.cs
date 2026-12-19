@@ -2,7 +2,12 @@ namespace MrSecScan.Server.Api;
 
 public sealed record CreateProjectRequest(string Name, string? RepositoryUrl, string? DefaultBranch);
 
-public sealed record ProjectDto(Guid Id, string Name, string? RepositoryUrl, string DefaultBranch, DateTimeOffset CreatedAt);
+public sealed record ProjectDto(Guid Id, string Name, string? RepositoryUrl, string DefaultBranch, DateTimeOffset CreatedAt,
+    string? YouTrackProject = null, string YouTrackMinSeverity = "high");
+
+/// <param name="Project">YouTrack project short name, or null to turn sync off.</param>
+/// <param name="MinSeverity">Lowest severity that gets an issue (default high).</param>
+public sealed record YouTrackSettingsRequest(string? Project, string? MinSeverity);
 
 /// <param name="Project">Project name; created on first upload if it does not exist.</param>
 /// <param name="Sarif">SARIF 2.1.0 produced by the mrSecScan CLI.</param>
@@ -14,7 +19,8 @@ public sealed record ScanDto(Guid Id, Guid ProjectId, string Branch, string? Com
 
 public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, string Kind, string Engine, string RuleId, string Title,
     string Severity, string State, string? StateReason, DateOnly? AcceptedRiskExpires, string Path, int Line,
-    IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId);
+    IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId,
+    string? YouTrackState = null);
 
 public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires);
 
