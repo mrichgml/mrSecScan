@@ -1,0 +1,26 @@
+rules:
+  - id: mrsecscan.csharp.sql-string-building
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      SQL text is built by concatenation or interpolation. If any part comes from a user this is
+      SQL injection. Use parameters (command.Parameters.Add / AddWithValue).
+    metadata:
+      cwe: CWE-89
+      mrsecscan-severity: medium
+      references: [https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html]
+    patterns:
+      - pattern-either:
+          - patterns:
+              - pattern: new $CMD($Q, ...)
+              - metavariable-regex:
+                  metavariable: $CMD
+                  regex: .*Command$
+          - pattern: $C.CommandText = $Q
+          - pattern: $DB.FromSqlRaw($Q, ...)
+          - pattern: $DB.ExecuteSqlRaw($Q, ...)
+      - metavariable-pattern:
+          metavariable: $Q
+          pattern-either:
+            - pattern: '<... "..." + $X ...>'
+            - pattern: '$"...{$H}..."'

@@ -1,0 +1,48 @@
+rules:
+  - id: mrsecscan.csharp.command-injection
+    languages: [csharp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (console, environment or command-line arguments) reaches a process start.
+      An attacker can run other commands. Avoid shells, pass arguments as a list, and allow-list values.
+    metadata:
+      cwe: CWE-78
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/78.html]
+    pattern-sources:
+      - pattern: Console.ReadLine()
+      - pattern: Environment.GetEnvironmentVariable(...)
+      - patterns:
+          - pattern-inside: static $R Main(string[] $ARGS) { ... }
+          - pattern: $ARGS
+    pattern-sinks:
+      - pattern: Process.Start(...)
+      - pattern: new ProcessStartInfo(...)
+      - pattern: |
+          $PSI.Arguments = $X
+  - id: mrsecscan.csharp.path-traversal
+    languages: [csharp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input (console, environment or command-line arguments) is used in a file path.
+      An attacker can read or write files outside the intended directory. Resolve the full path and
+      check it stays under the base directory.
+    metadata:
+      cwe: CWE-22
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/22.html]
+    pattern-sources:
+      - pattern: Console.ReadLine()
+      - pattern: Environment.GetEnvironmentVariable(...)
+      - patterns:
+          - pattern-inside: static $R Main(string[] $ARGS) { ... }
+          - pattern: $ARGS
+    pattern-sanitizers:
+      - pattern: Path.GetFileName(...)
+    pattern-sinks:
+      - pattern: File.$METHOD(...)
+      - pattern: new FileStream(...)
+      - pattern: new StreamReader(...)
+      - pattern: new StreamWriter(...)

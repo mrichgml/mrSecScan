@@ -1,0 +1,15 @@
+rules:
+  - id: mrsecscan.java.command-shell-string
+    languages: [java]
+    severity: WARNING
+    message: >-
+      A command line is built by string concatenation. If any part comes from a user this is command
+      injection. Pass a fixed program and a list of arguments, and never run through "sh -c" or "cmd /c".
+    metadata:
+      cwe: CWE-78
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/78.html]
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec("..." + $X)
+      - pattern: Runtime.getRuntime().exec(String.format(...))
+      - pattern: new ProcessBuilder("$SHELL", "$FLAG", <... "..." + $X ...>)

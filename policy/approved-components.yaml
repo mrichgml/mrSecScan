@@ -130,6 +130,14 @@ components:
     pinned: helm v3.19.0, kind v0.30.0
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Opengrep
+    kind: tool
+    licence: LGPL-2.1
+    usage: separate_process (product engine running mrSecScan's own rules, ADR 0010)
+    source: https://github.com/opengrep/opengrep (release asset opengrep_linux_x86)
+    pinned: v2.2.0
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

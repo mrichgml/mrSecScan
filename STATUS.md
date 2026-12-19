@@ -15,7 +15,8 @@ Done on main: SBOM and known-vulnerability matching (PR 4).
 Done on main: licence policy engine (PR 5).
 Done on main: server API + PostgreSQL + CLI upload (PR 6).
 Done on main: container images, Docker Compose and Helm (PR 7).
-In review: TeamCity integration (branch `step2/teamcity`, PR 8).
+Done on main: TeamCity integration (PR 8).
+In review: Opengrep engine and rule pack (branch `step2/opengrep`, PR 9). This completes the step 2 feature list.
 
 ## Owner requirements (do not drop)
 
@@ -67,13 +68,15 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
 - [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
-- [ ] Opengrep rules for C# known misses (HttpClientHandler cert bypass, XmlUrlResolver XXE, open redirect).
+- [x] Opengrep rules for the 5 C# known misses (cert validation callback, XmlUrlResolver XXE, command injection and path traversal from console input, open redirect). `fixtures/csharp` knownMisses is now empty.
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
 - [x] Java adapters: SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0 (`src/MrSecScan.Engines.Java`), installed by `tools/install-java-engines.sh` from Maven Central. Fixture `fixtures/java`: all 14 planted defects found.
 - [x] Shared SARIF importer (`Core/Sarif/SarifImporter.cs`): uriBaseId resolution, CWE from taxonomy relationships, level mapping. Use it for future SARIF-native engines (e.g. Opengrep).
 - [ ] Refactor Roslyn adapter onto `SarifImporter`.
 - [ ] Java: Gradle projects get no aux classpath (SpotBugs may miss some taint sources); add `gradle dependencies` export.
-- [ ] Opengrep adapter + initial rule set (hard-coded credentials, injection).
+- [x] Opengrep adapter (`src/MrSecScan.Engines.Opengrep`, JSON output, CWE and severity from rule metadata) + rule pack `rules/opengrep` (Apache-2.0, 16 rules: C# 7, Java 3, C++ 3, generic secrets 3; see its README) with rule tests run by `opengrep test` in CI. Rules ship with the CLI and in the scanner image; `MRSECSCAN_OPENGREP_RULES` overrides. ADR 0010. Fixture detections: C# 7, Java 5, C++ 2. 174 tests passing locally (Opengrep fixture tests run in CI; they passed locally against the Semgrep CE shim).
+- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection; F# and Rust once their engines land.
+- [ ] Pin the Opengrep binary by SHA-256 and verify its cosign signature (CI and scanner image).
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
 - [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
@@ -124,6 +127,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Opengrep engine + own rule pack (ADR 0010). github.com release downloads are blocked in the agent sandbox even with the host allowed (GitHub access is limited to attached repos), so rules were developed against the Semgrep CE engine from PyPI (same rule syntax) via a local shim; CI installs real Opengrep v2.2.0 and runs `opengrep test`. Tip for agents: set SEMGREP_ENABLE_VERSION_CHECK=0 and --metrics=off when using that shim.
 
 - **2026-12-19** — TeamCity integration via service messages + meta-runner + Kotlin DSL example; ADR 0009. Verified the meta-runner script in the scanner image on the C++ fixture (15 inspections, build problem, exit 1). 165 tests passing locally (+1 online in CI). Native plugin deferred pending TeamCity Open API licence check.
 

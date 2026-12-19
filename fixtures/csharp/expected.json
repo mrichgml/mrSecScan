@@ -1,21 +1,21 @@
 {
-  "description": "Findings each engine must report on fixtures/csharp. Tests fail if any is missing. Extra findings are allowed.",
+  "description": "Findings each engine must report on fixtures/csharp. Tests fail if any is missing. Extra findings are allowed. The five former knownMisses (Roslyn) are now covered by Opengrep rules.",
   "expected": [
-    { "engine": "roslyn", "ruleId": "CA5351", "path": "src/VulnerableApp/Crypto.cs", "line": 11, "cwe": "CWE-327" },
-    { "engine": "roslyn", "ruleId": "CA5351", "path": "src/VulnerableApp/Crypto.cs", "line": 17, "cwe": "CWE-327" },
-    { "engine": "roslyn", "ruleId": "CA5394", "path": "src/VulnerableApp/Crypto.cs", "line": 22, "cwe": "CWE-338" },
-    { "engine": "roslyn", "ruleId": "CA5379", "path": "src/VulnerableApp/Crypto.cs", "line": 28, "cwe": "CWE-916" },
-    { "engine": "roslyn", "ruleId": "CA5364", "path": "src/VulnerableApp/Network.cs", "line": 21, "cwe": "CWE-326" },
-    { "engine": "roslyn", "ruleId": "CA3006", "path": "src/VulnerableApp/Web.cs", "line": 21, "cwe": "CWE-78" },
-    { "engine": "roslyn", "ruleId": "CA3003", "path": "src/VulnerableApp/Web.cs", "line": 28, "cwe": "CWE-22" },
-    { "engine": "roslyn", "ruleId": "CA3001", "path": "src/VulnerableApp/Web.cs", "line": 35, "cwe": "CWE-89" },
-    { "engine": "roslyn", "ruleId": "CA5359", "path": "src/VulnerableApp/Web.cs", "line": 50, "cwe": "CWE-295" }
+    {"engine": "roslyn", "ruleId": "CA5351", "path": "src/VulnerableApp/Crypto.cs", "line": 11, "cwe": "CWE-327"},
+    {"engine": "roslyn", "ruleId": "CA5351", "path": "src/VulnerableApp/Crypto.cs", "line": 17, "cwe": "CWE-327"},
+    {"engine": "roslyn", "ruleId": "CA5394", "path": "src/VulnerableApp/Crypto.cs", "line": 22, "cwe": "CWE-338"},
+    {"engine": "roslyn", "ruleId": "CA5379", "path": "src/VulnerableApp/Crypto.cs", "line": 28, "cwe": "CWE-916"},
+    {"engine": "roslyn", "ruleId": "CA5364", "path": "src/VulnerableApp/Network.cs", "line": 21, "cwe": "CWE-326"},
+    {"engine": "roslyn", "ruleId": "CA3006", "path": "src/VulnerableApp/Web.cs", "line": 21, "cwe": "CWE-78"},
+    {"engine": "roslyn", "ruleId": "CA3003", "path": "src/VulnerableApp/Web.cs", "line": 28, "cwe": "CWE-22"},
+    {"engine": "roslyn", "ruleId": "CA3001", "path": "src/VulnerableApp/Web.cs", "line": 35, "cwe": "CWE-89"},
+    {"engine": "roslyn", "ruleId": "CA5359", "path": "src/VulnerableApp/Web.cs", "line": 50, "cwe": "CWE-295"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.xxe-xml-resolver", "path": "src/VulnerableApp/Data.cs", "line": 13, "cwe": "CWE-611"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.command-injection", "path": "src/VulnerableApp/Data.cs", "line": 21, "cwe": "CWE-78"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.path-traversal", "path": "src/VulnerableApp/Data.cs", "line": 27, "cwe": "CWE-22"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.cert-validation-disabled", "path": "src/VulnerableApp/Network.cs", "line": 11, "cwe": "CWE-295"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.open-redirect", "path": "src/VulnerableApp/Web.cs", "line": 42, "cwe": "CWE-601"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.sql-string-building", "path": "src/VulnerableApp/Web.cs", "line": 35, "cwe": "CWE-89"}
   ],
-  "knownMisses": [
-    { "path": "src/VulnerableApp/Network.cs", "line": 13, "cwe": "CWE-295", "note": "HttpClientHandler callback returning true is not flagged by CA5359. Target for an Opengrep rule." },
-    { "path": "src/VulnerableApp/Data.cs", "line": 13, "cwe": "CWE-611", "note": "XmlDocument with XmlUrlResolver not flagged on .NET (Core). Target for an Opengrep rule." },
-    { "path": "src/VulnerableApp/Data.cs", "line": 20, "cwe": "CWE-78", "note": "Console.ReadLine is not a taint source for CA3006." },
-    { "path": "src/VulnerableApp/Data.cs", "line": 26, "cwe": "CWE-22", "note": "Console.ReadLine is not a taint source for CA3003." },
-    { "path": "src/VulnerableApp/Web.cs", "line": 42, "cwe": "CWE-601", "note": "ControllerBase.Redirect is not a CA3007 sink in this SDK version." }
-  ]
+  "knownMisses": []
 }

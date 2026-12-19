@@ -12,12 +12,21 @@
 ARG DOTNET_VERSION=10.0
 ARG GO_VERSION=1.27
 ARG OSV_SCANNER_VERSION=v2.8.0
+ARG OPENGREP_VERSION=v2.2.0
 
 FROM golang:${GO_VERSION} AS osv
 ARG OSV_SCANNER_VERSION
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
  && CGO_ENABLED=0 GOBIN=/out go install github.com/google/osv-scanner/v2/cmd/osv-scanner@${OSV_SCANNER_VERSION}
+
+FROM golang:${GO_VERSION} AS opengrep
+ARG OPENGREP_VERSION
+# Opengrep (LGPL-2.1) static Linux binary from the project's GitHub release.
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
+ && curl -fsSL -o /out-opengrep "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86" \
+ && chmod +x /out-opengrep && /out-opengrep --version
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
 WORKDIR /src
@@ -46,6 +55,7 @@ RUN --mount=type=secret,id=extra_ca,required=false \
  && rm -rf /root/.m2 /var/lib/apt/lists/* /opt/mrsecscan/src-tools \
  && rm -f /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates --fresh > /dev/null
 COPY --from=osv /out/osv-scanner /usr/local/bin/osv-scanner
+COPY --from=opengrep /out-opengrep /usr/local/bin/opengrep
 COPY --from=build /app /opt/mrsecscan/cli
 RUN ln -s /opt/mrsecscan/cli/mrsecscan /usr/local/bin/mrsecscan \
  && mrsecscan engines

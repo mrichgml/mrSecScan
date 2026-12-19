@@ -42,6 +42,25 @@ internal sealed class RequiresToolFactAttribute : FactAttribute
     }
 }
 
+/// <summary>The theory form of <see cref="RequiresToolFactAttribute"/>.</summary>
+internal sealed class RequiresToolTheoryAttribute : TheoryAttribute
+{
+    public RequiresToolTheoryAttribute(params string[] tools)
+    {
+        if (Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1")
+        {
+            return;
+        }
+
+        var runner = new ProcessRunner();
+        var missing = tools.Where(t => runner.FindExecutable(t) is null).ToList();
+        if (missing.Count > 0)
+        {
+            Skip = $"Not installed: {string.Join(", ", missing)}.";
+        }
+    }
+}
+
 /// <summary>A fact that needs internet access (OSV.dev). Runs only when MRSECSCAN_ONLINE=1 or in CI.</summary>
 internal sealed class RequiresOnlineFactAttribute : FactAttribute
 {

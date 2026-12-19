@@ -4,6 +4,7 @@ using MrSecScan.Core.Processes;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
 using MrSecScan.Engines.Java;
+using MrSecScan.Engines.Opengrep;
 
 namespace MrSecScan.Tests;
 
@@ -27,6 +28,13 @@ public class FixtureTests
 
     [RequiresToolFact("mrsecscan-pmd")]
     public Task Pmd_finds_all_expected_issues() => AssertExpected("java", new PmdAdapter(new ProcessRunner()));
+
+    [RequiresToolTheory("opengrep")]
+    [InlineData("cpp")]
+    [InlineData("csharp")]
+    [InlineData("java")]
+    public Task Opengrep_finds_all_expected_issues(string fixture) =>
+        AssertExpected(fixture, new OpengrepAdapter(new ProcessRunner(), Path.Combine(Repo.Root, "rules", "opengrep")));
 
     private static async Task AssertExpected(string fixture, IEngineAdapter engine)
     {

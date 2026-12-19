@@ -1,0 +1,26 @@
+rules:
+  - id: mrsecscan.cpp.gets
+    languages: [c, cpp]
+    severity: ERROR
+    message: gets() cannot limit input length and always allows a buffer overflow. Use fgets() with the buffer size.
+    metadata:
+      cwe: CWE-242
+      mrsecscan-severity: critical
+      references: [https://cwe.mitre.org/data/definitions/242.html]
+    pattern: gets(...)
+  - id: mrsecscan.cpp.system-dynamic-command
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      system() or popen() runs a command built at run time through the shell. If any part comes from
+      a user this is command injection. Use execv-style APIs with an argument list.
+    metadata:
+      cwe: CWE-78
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/78.html]
+    patterns:
+      - pattern-either:
+          - pattern: system($CMD)
+          - pattern: popen($CMD, ...)
+      - pattern-not: system("...")
+      - pattern-not: popen("...", ...)
