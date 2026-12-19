@@ -75,4 +75,5 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Fixed CI: osv-scanner `--licenses` accepts plain SPDX IDs only, so `Apache-2.0 WITH LLVM-exception` removed from allowlist; actions bumped to Node 24 versions.
 - **2026-12-19** — Step 1 delivered: repo, docs, policy, CI check, handoff files. Verified OSV-Scanner 2.8.0 flags (`--licenses`, `--allow-no-lockfiles`) locally. Legislation dates checked against public sources (see matrix).
