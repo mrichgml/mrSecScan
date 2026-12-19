@@ -7,13 +7,50 @@ namespace MrSecScan.Core.Model;
 /// <param name="Severity">Unified severity after mapping.</param>
 /// <param name="Location">Where the issue is.</param>
 /// <param name="Cwes">CWE identifiers in the form "CWE-123".</param>
+/// <param name="Kind">What sort of issue this is; drives fingerprinting.</param>
+/// <param name="Dependency">Details for <see cref="FindingKind.DependencyVulnerability"/> findings.</param>
 public sealed record RawFinding(
     string Engine,
     string RuleId,
     string Message,
     Severity Severity,
     SourceLocation Location,
-    IReadOnlyList<string> Cwes);
+    IReadOnlyList<string> Cwes,
+    FindingKind Kind = FindingKind.Sast,
+    DependencyDetails? Dependency = null);
+
+public enum FindingKind
+{
+    Sast,
+    DependencyVulnerability,
+    Licence,
+}
+
+/// <summary>A known vulnerability in a third-party component.</summary>
+/// <param name="Purl">Package URL including version.</param>
+/// <param name="Aliases">Other identifiers for the same advisory (CVE, GHSA, OSV).</param>
+/// <param name="CvssScore">Highest CVSS base score, if known.</param>
+/// <param name="FixedVersions">Versions that fix the issue.</param>
+/// <param name="KnownExploited">Listed in CISA's Known Exploited Vulnerabilities catalogue.</param>
+public sealed record DependencyDetails(
+    string Purl,
+    IReadOnlyList<string> Aliases,
+    double? CvssScore,
+    IReadOnlyList<string> FixedVersions,
+    bool KnownExploited)
+{
+    /// <summary>Purl without the version, so upgrading a component keeps the finding identity until it is fixed.</summary>
+    public string PurlWithoutVersion
+    {
+        get
+        {
+            var at = Purl.LastIndexOf('@');
+            var cut = at > 0 ? Purl[..at] : Purl;
+            var query = cut.IndexOfAny(['?', '#']);
+            return query > 0 ? cut[..query] : cut;
+        }
+    }
+}
 
 /// <param name="Path">Path relative to the scan root, using forward slashes.</param>
 /// <param name="StartLine">1-based line.</param>

@@ -3,9 +3,11 @@ using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
 using MrSecScan.Core.Sarif;
+using MrSecScan.Core.Sbom;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
 using MrSecScan.Engines.Java;
+using MrSecScan.Engines.Sca;
 
 namespace MrSecScan.Cli;
 
@@ -30,21 +32,45 @@ public static class CliApp
           -p, --compile-commands <dir>      Directory containing compile_commands.json (C/C++)
           --fail-on <severity>              Exit 1 if any finding is at or above this severity
                                             (critical, high, medium, low, info)
+          --sbom <file>                     Write a CycloneDX 1.6 SBOM (needs the osv-scanner engine)
+          --kev <file>                      CISA KEV catalogue JSON; listed CVEs raise severity
+          --strict                          Exit 1 if any engine reports a warning (e.g. could not
+                                            reach the vulnerability database), so CI gates never
+                                            pass on incomplete results
 
-        Exit codes: 0 ok, 1 --fail-on threshold reached, 2 usage error.
+        Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error.
         """;
 
-    public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner) =>
+    public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner, KevCatalog? kev = null) =>
     [
         new ClangTidyAdapter(runner),
         new CppcheckAdapter(runner),
         new RoslynAnalyzersAdapter(runner),
         new SpotBugsAdapter(runner),
         new PmdAdapter(runner),
+        new OsvScannerAdapter(runner, kev),
     ];
 
-    public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken) =>
-        RunAsync(args, output, error, DefaultEngines(new ProcessRunner()), cancellationToken);
+    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        var kevIndex = Array.FindIndex(args, a => a == "--kev");
+        var kev = KevCatalog.Empty;
+        if (kevIndex >= 0 && kevIndex + 1 < args.Length)
+        {
+            try
+            {
+                kev = KevCatalog.Load(args[kevIndex + 1]);
+            }
+            catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException or KeyNotFoundException)
+            {
+                await error.WriteLineAsync($"Could not read KEV catalogue: {ex.Message}").ConfigureAwait(false);
+                return ExitUsage;
+            }
+        }
+
+        return await RunAsync(args, output, error, DefaultEngines(new ProcessRunner(), kev), cancellationToken).ConfigureAwait(false);
+    }
 
     public static async Task<int> RunAsync(
         string[] args,
@@ -97,6 +123,8 @@ public static class CliApp
         string? compileCommands = null;
         HashSet<string>? selected = null;
         Severity? failOn = null;
+        string? sbomFile = null;
+        var strict = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -112,6 +140,22 @@ public static class CliApp
                     break;
                 case "-p" or "--compile-commands":
                     compileCommands = Next();
+                    break;
+                case "--sbom":
+                    sbomFile = Next();
+                    if (string.IsNullOrWhiteSpace(sbomFile))
+                    {
+                        await error.WriteLineAsync("--sbom needs a file name.").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    break;
+                case "--strict":
+                    strict = true;
+                    break;
+                case "--kev":
+                    // Loaded before engines are built; see RunAsync.
+                    Next();
                     break;
                 case "--fail-on":
                     if (!SeverityExtensions.TryParse(Next(), out var threshold))
@@ -180,10 +224,32 @@ public static class CliApp
             }
         }
 
+        if (sbomFile is not null)
+        {
+            if (!result.Runs.Any(r => r.Components is not null))
+            {
+                await error.WriteLineAsync("  warning: no component inventory engine ran (install osv-scanner); SBOM will be empty.").ConfigureAwait(false);
+            }
+
+            var version = typeof(CliApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+            await File.WriteAllTextAsync(sbomFile, CycloneDxWriter.Write(result, version), cancellationToken).ConfigureAwait(false);
+            await output.WriteLineAsync($"SBOM: {result.Components.Count} component(s) written to {Path.GetFullPath(sbomFile)}").ConfigureAwait(false);
+            foreach (var check in SbomMinimumElements.Check(result.Components))
+            {
+                await output.WriteLineAsync($"  [{(check.Passed ? "ok" : "gap")}] {check.Element}: {check.Detail}").ConfigureAwait(false);
+            }
+        }
+
         var bySeverity = result.Findings.GroupBy(f => f.Raw.Severity).OrderByDescending(g => g.Key)
             .Select(g => $"{g.Key.ToWireName()}: {g.Count()}");
         await output.WriteLineAsync($"Total: {result.Findings.Count} ({string.Join(", ", bySeverity)})").ConfigureAwait(false);
         await output.WriteLineAsync($"SARIF written to {Path.GetFullPath(outputFile)}").ConfigureAwait(false);
+
+        if (strict && result.Runs.Any(r => r.Warnings.Count > 0))
+        {
+            await error.WriteLineAsync("Failing (--strict): one or more engines reported warnings.").ConfigureAwait(false);
+            return ExitPolicyFailed;
+        }
 
         if (failOn is { } limit && result.Findings.Any(f => f.Raw.Severity >= limit))
         {

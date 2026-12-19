@@ -53,7 +53,7 @@ components:
   - name: OSV-Scanner
     kind: tool
     licence: Apache-2.0
-    usage: ci_only
+    usage: separate_process (product SCA engine, ADR 0006) and CI
     source: https://github.com/google/osv-scanner
     pinned: v2.8.0
     verified_by: Claude (agent)

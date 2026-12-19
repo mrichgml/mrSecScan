@@ -12,6 +12,7 @@ namespace MrSecScan.Core.Fingerprinting;
 ///   fingerprint = sha256("v1|" + ruleId + "|" + logicalLocation + "|" + path + "|" + snippetHash + "|" + n)
 /// where n is the 0-based index among findings in the same scan that would otherwise collide.
 /// The line number is deliberately excluded so that code moving within a file keeps its identity.
+/// Dependency vulnerabilities use: sha256("v1|dep|" + manifest path + "|" + purl without version + "|" + advisory id).
 /// </summary>
 public sealed partial class Fingerprinter(string root)
 {
@@ -30,8 +31,20 @@ public sealed partial class Fingerprinter(string root)
         var results = new List<Finding>();
         foreach (var raw in ordered)
         {
-            var snippetHash = Sha256(Normalise(ReadLine(raw.Location.Path, raw.Location.StartLine)));
-            var baseKey = string.Join('|', "v1", raw.RuleId, raw.Location.LogicalLocation ?? string.Empty, raw.Location.Path, snippetHash);
+            string snippetHash;
+            string baseKey;
+            if (raw.Kind == FindingKind.DependencyVulnerability && raw.Dependency is { } dependency)
+            {
+                // Identity is the component (without version) plus advisory, per docs/data-model.md.
+                snippetHash = string.Empty;
+                baseKey = string.Join('|', "v1", "dep", raw.Location.Path, dependency.PurlWithoutVersion, raw.RuleId);
+            }
+            else
+            {
+                snippetHash = Sha256(Normalise(ReadLine(raw.Location.Path, raw.Location.StartLine)));
+                baseKey = string.Join('|', "v1", raw.RuleId, raw.Location.LogicalLocation ?? string.Empty, raw.Location.Path, snippetHash);
+            }
+
             seen.TryGetValue(baseKey, out var index);
             seen[baseKey] = index + 1;
             results.Add(new Finding(raw, Sha256(baseKey + "|" + index.ToString(System.Globalization.CultureInfo.InvariantCulture)), snippetHash));

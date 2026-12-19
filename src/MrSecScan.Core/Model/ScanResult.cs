@@ -6,7 +6,8 @@ public sealed record EngineRun(
     string? EngineVersion,
     IReadOnlyList<RawFinding> Findings,
     IReadOnlyList<string> Warnings,
-    TimeSpan Duration);
+    TimeSpan Duration,
+    IReadOnlyList<Component>? Components = null);
 
 /// <summary>Output of a full scan across engines, after fingerprinting.</summary>
 public sealed record ScanResult(
@@ -14,4 +15,9 @@ public sealed record ScanResult(
     DateTimeOffset StartedAt,
     DateTimeOffset FinishedAt,
     IReadOnlyList<EngineRun> Runs,
-    IReadOnlyList<Finding> Findings);
+    IReadOnlyList<Finding> Findings)
+{
+    /// <summary>All third-party components found by any engine, de-duplicated by purl.</summary>
+    public IReadOnlyList<Component> Components { get; } =
+        Runs.SelectMany(r => r.Components ?? []).DistinctBy(c => c.Purl).OrderBy(c => c.Purl, StringComparer.Ordinal).ToList();
+}

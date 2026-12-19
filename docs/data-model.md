@@ -48,7 +48,7 @@ Engines use different scales. mrSecScan maps all of them onto one scale: `critic
 A finding keeps its identity across scans if its fingerprint matches.
 
 - **SAST:** `sha256(rule_id + logical_location + relative_path + normalised_snippet_hash)`. The normalised snippet strips whitespace and comments, so reformatting doesn't create new findings. If the logical location is unavailable, fall back to path + snippet. A finding moved to a new file is matched by snippet hash within the same project (*fuzzy match*, flagged for confirmation).
-- **Dependency vulnerability:** `sha256(project + purl_without_version + advisory_id)`. Upgrading the component to a fixed version closes it.
+- **Dependency vulnerability:** `sha256("v1|dep|" + manifest_path + "|" + purl_without_version + "|" + advisory_id)` (implemented). Upgrading the component to a fixed version closes it; upgrading to another vulnerable version keeps the same finding.
 - **Licence:** `sha256(project + purl + licence_expression)`.
 
 ## Triage states

@@ -105,7 +105,8 @@
           "MrSecScan.Core": "[1.0.0, )",
           "MrSecScan.Engines.Cpp": "[1.0.0, )",
           "MrSecScan.Engines.DotNet": "[1.0.0, )",
-          "MrSecScan.Engines.Java": "[1.0.0, )"
+          "MrSecScan.Engines.Java": "[1.0.0, )",
+          "MrSecScan.Engines.Sca": "[1.0.0, )"
         }
       },
       "mrsecscan.core": {
@@ -124,6 +125,12 @@
         }
       },
       "mrsecscan.engines.java": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
+      },
+      "mrsecscan.engines.sca": {
         "type": "Project",
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )"

@@ -22,6 +22,12 @@
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )"
         }
+      },
+      "mrsecscan.engines.sca": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
       }
     }
   }

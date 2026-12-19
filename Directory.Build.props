@@ -11,6 +11,7 @@
     <Authors>The mrSecScan contributors</Authors>
     <Copyright>Copyright 2026 The mrSecScan contributors</Copyright>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <Version>0.1.0</Version>
     <RepositoryUrl>https://github.com/mrichgml/mrSecScan</RepositoryUrl>
   </PropertyGroup>
 </Project>
