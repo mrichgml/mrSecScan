@@ -16,6 +16,12 @@
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )"
         }
+      },
+      "mrsecscan.engines.java": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
       }
     }
   }

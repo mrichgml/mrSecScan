@@ -3,6 +3,7 @@ using MrSecScan.Core.Engines;
 using MrSecScan.Core.Processes;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
+using MrSecScan.Engines.Java;
 
 namespace MrSecScan.Tests;
 
@@ -20,6 +21,12 @@ public class FixtureTests
 
     [RequiresToolFact("dotnet")]
     public Task Roslyn_finds_all_expected_issues() => AssertExpected("csharp", new RoslynAnalyzersAdapter(new ProcessRunner()));
+
+    [RequiresToolFact("mrsecscan-spotbugs", "mvn")]
+    public Task SpotBugs_finds_all_expected_issues() => AssertExpected("java", new SpotBugsAdapter(new ProcessRunner()));
+
+    [RequiresToolFact("mrsecscan-pmd")]
+    public Task Pmd_finds_all_expected_issues() => AssertExpected("java", new PmdAdapter(new ProcessRunner()));
 
     private static async Task AssertExpected(string fixture, IEngineAdapter engine)
     {

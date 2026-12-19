@@ -4,7 +4,7 @@ public static class SourceFiles
 {
     private static readonly HashSet<string> IgnoredDirectories = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".git", "bin", "obj", "build", "out", "node_modules", ".idea", ".vs", "third_party", "vendor",
+        ".git", "bin", "obj", "build", "out", "target", ".gradle", "node_modules", ".idea", ".vs", "third_party", "vendor",
     };
 
     /// <summary>Enumerates files under <paramref name="root"/> with the given extensions, skipping build and VCS folders.</summary>

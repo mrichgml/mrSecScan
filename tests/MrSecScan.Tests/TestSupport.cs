@@ -20,14 +20,24 @@ internal static class Repo
     }
 }
 
-/// <summary>A fact that is skipped when a required external tool is not on PATH.</summary>
+/// <summary>
+/// A fact that is skipped when a required external tool is not on PATH.
+/// Set MRSECSCAN_REQUIRE_ALL_ENGINES=1 (as CI does) to run it anyway, so a missing tool fails instead of skipping.
+/// </summary>
 internal sealed class RequiresToolFactAttribute : FactAttribute
 {
-    public RequiresToolFactAttribute(string tool)
+    public RequiresToolFactAttribute(params string[] tools)
     {
-        if (new ProcessRunner().FindExecutable(tool) is null)
+        if (Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1")
         {
-            Skip = $"{tool} is not installed.";
+            return;
+        }
+
+        var runner = new ProcessRunner();
+        var missing = tools.Where(t => runner.FindExecutable(t) is null).ToList();
+        if (missing.Count > 0)
+        {
+            Skip = $"Not installed: {string.Join(", ", missing)}.";
         }
     }
 }
