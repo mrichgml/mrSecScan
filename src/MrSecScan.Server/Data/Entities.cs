@@ -79,6 +79,9 @@ public sealed class Finding
 
     public DateOnly? AcceptedRiskExpires { get; set; }
 
+    /// <summary>The expiry date that an "expiring soon" warning was last sent for, so each date is warned once.</summary>
+    public DateOnly? RiskExpiryWarnedFor { get; set; }
+
     public required string Path { get; set; }
 
     public int Line { get; set; }
@@ -107,6 +110,12 @@ public sealed class Finding
 
     /// <summary>Readable YouTrack issue id, e.g. "SEC-12".</summary>
     public string? YouTrackIssueId { get; set; }
+
+    /// <summary>YouTrack command to apply at the next sync (for example after an accepted risk expired).</summary>
+    public string? YouTrackPendingCommand { get; set; }
+
+    /// <summary>YouTrack comment to add at the next sync, with or without <see cref="YouTrackPendingCommand"/>.</summary>
+    public string? YouTrackPendingComment { get; set; }
 
     /// <summary>The YouTrack state last read by the sync; a change triggers triage from YouTrack.</summary>
     public string? YouTrackLastState { get; set; }

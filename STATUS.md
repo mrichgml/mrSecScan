@@ -92,7 +92,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] OIDC sign-in for people + per-project roles (API keys are interim; any key can read/triage every project).
 - [ ] API key management (create/revoke via API with hashed storage in DB) instead of config only.
 - [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
-- [ ] Accepted-risk expiry job (reopen or flag findings whose `accepted_risk` expiry has passed).
+- [x] Accepted-risk expiry job: done in step 3 (see below).
 - [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
 - [ ] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients).
 - [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
@@ -119,10 +119,11 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, filter by severity/engine, re-highlight after edits shift lines.
 - [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
 - [ ] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file.
-- [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). In review (branch `step3/vex`, PR 12).
+- [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). Merged (PR 12).
 - [ ] Rider plugin: VEX justification in the triage dialog.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
-- [ ] Accepted-risk expiry job and notifications.
+- [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. In review (branch `step3/risk-expiry`, PR 13).
+- [ ] Notifications: email (SMTP) and Microsoft Teams formats; per-project webhook; digest instead of one message per finding.
 - [ ] Cross-engine deduplication on the server (same path, line and CWE).
 
 ## Later steps (summary)
@@ -143,6 +144,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Accepted-risk expiry job, webhook notifications and queued YouTrack notes. Tests use a movable `TimeProvider` (`TestClock`) and fake webhook/YouTrack handlers. Local PostgreSQL in the agent sandbox stops now and then: `sudo service postgresql start`.
 
 - **2026-12-19** — VEX export (CycloneDX 1.6 and CSAF 2.0 `csaf_vex`) from triage state, ADR 0013. Both formats validated locally with the CI validators (CSAF: 43 tests incl. 6.1.27.x, all pass; CycloneDX strict schema: valid). Publisher name/namespace must be configured before sharing CSAF documents.
 

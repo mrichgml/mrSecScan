@@ -11,7 +11,8 @@ public sealed record YouTrackSyncResult(int Created, int Linked, int PulledFromY
 /// <summary>
 /// Two-way sync between a project's findings and YouTrack issues:
 /// 1. pull: a changed YouTrack state that is listed in StateMap becomes a triage decision (audited, actor "youtrack");
-/// 2. push: findings that scans marked fixed or reopened update their issue with a command and a comment;
+/// 2. push: findings that scans marked fixed or reopened update their issue with a command and a comment, and queued
+///    notes (for example an accepted risk that is about to expire or has expired) are sent;
 /// 3. create: open findings at or above the project's minimum severity get an issue (at most MaxIssuesPerSync per run).
 /// Errors on one finding are collected and do not stop the rest.
 /// </summary>
@@ -101,6 +102,33 @@ public sealed class YouTrackSyncService(AppDbContext db, YouTrackClient youTrack
             {
                 await youTrack.ApplyCommandAsync(finding.YouTrackIssueId!, command, comment, ct).ConfigureAwait(false);
                 finding.YouTrackPushedState = finding.State;
+                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                count++;
+            }
+            catch (HttpRequestException ex)
+            {
+                errors.Add($"{finding.YouTrackIssueId}: {ex.Message}");
+            }
+        }
+
+        var pending = await db.Findings
+            .Where(f => f.ProjectId == project.Id && f.YouTrackIssueId != null && (f.YouTrackPendingCommand != null || f.YouTrackPendingComment != null))
+            .ToListAsync(ct).ConfigureAwait(false);
+        foreach (var finding in pending)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(finding.YouTrackPendingCommand))
+                {
+                    await youTrack.ApplyCommandAsync(finding.YouTrackIssueId!, finding.YouTrackPendingCommand, finding.YouTrackPendingComment, ct).ConfigureAwait(false);
+                }
+                else
+                {
+                    await youTrack.AddCommentAsync(finding.YouTrackIssueId!, finding.YouTrackPendingComment!, ct).ConfigureAwait(false);
+                }
+
+                finding.YouTrackPendingCommand = null;
+                finding.YouTrackPendingComment = null;
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
                 count++;
             }

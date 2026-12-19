@@ -84,6 +84,9 @@ namespace MrSecScan.Server.Data.Migrations
                     b.Property<string>("Purl")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly?>("RiskExpiryWarnedFor")
+                        .HasColumnType("date");
+
                     b.Property<string>("RuleId")
                         .IsRequired()
                         .HasColumnType("text");
@@ -116,6 +119,14 @@ namespace MrSecScan.Server.Data.Migrations
                     b.Property<string>("YouTrackLastState")
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
+
+                    b.Property<string>("YouTrackPendingCommand")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("YouTrackPendingComment")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
 
                     b.Property<string>("YouTrackPushedState")
                         .HasMaxLength(32)

@@ -5,6 +5,8 @@ using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Notifications;
+using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Server.Vex;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +22,11 @@ builder.Services.AddScoped<YouTrackSyncService>();
 builder.Services.Configure<VexOptions>(builder.Configuration.GetSection(VexOptions.Section));
 builder.Services.AddScoped<VexService>();
 builder.Services.AddHostedService<YouTrackSyncWorker>();
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
+builder.Services.AddHttpClient<WebhookNotifier>(c => c.Timeout = TimeSpan.FromSeconds(15));
+builder.Services.Configure<RiskExpiryOptions>(builder.Configuration.GetSection(RiskExpiryOptions.Section));
+builder.Services.AddScoped<RiskExpiryService>();
+builder.Services.AddHostedService<RiskExpiryWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);

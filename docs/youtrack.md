@@ -58,3 +58,9 @@ Commands such as `State Fixed`, `Type Bug` or `Priority Show-stopper` use the Yo
 - Polling, not webhooks: YouTrack changes arrive at the next sync.
 - Comments in YouTrack are not copied to mrSecScan.
 - Tested against a fake YouTrack API in CI. Check it against your YouTrack before relying on it.
+
+## Accepted-risk expiry
+
+When an accepted risk on a linked finding is about to expire, the next sync adds a comment to the issue. When it
+expires, the next sync applies `ReopenedCommand` with a comment. See "Accepted-risk expiry" in
+[server.md](server.md).
