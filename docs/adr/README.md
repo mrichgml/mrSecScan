@@ -8,3 +8,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0002](0002-apache-2-licence.md) | Apache 2.0 licence and open-source-only dependencies | Accepted 2026-12-19 |
 | [0003](0003-standard-formats.md) | SARIF, CycloneDX/SPDX, VEX and CSAF at every boundary | Proposed |
 | [0004](0004-dotnet-platform.md) | .NET 10 for CLI, server and portal; Kotlin for JetBrains plugins | Accepted 2026-12-19 |
+| [0005](0005-csharp-engines.md) | Roslyn .NET security analyzers for C#; defer Security Code Scan | Accepted 2026-12-19 |

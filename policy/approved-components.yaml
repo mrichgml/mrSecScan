@@ -18,6 +18,14 @@ components:
     pinned: distro package (Ubuntu 24.04 cppcheck 2.13.0); pin in container image later
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Microsoft.CodeAnalysis.NetAnalyzers (in the .NET SDK)
+    kind: tool
+    licence: MIT
+    usage: separate_process
+    source: https://github.com/dotnet/sdk (src/Microsoft.CodeAnalysis.NetAnalyzers)
+    pinned: ships with the .NET SDK used for the scan (10.0.x)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: OSV-Scanner
     kind: tool
     licence: Apache-2.0

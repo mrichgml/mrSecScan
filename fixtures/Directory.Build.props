@@ -1,0 +1,4 @@
+<Project>
+  <!-- Fixtures are intentionally vulnerable test inputs. Stop the repo-wide
+       build settings (warnings as errors, lock files) from applying here. -->
+</Project>

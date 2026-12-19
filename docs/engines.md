@@ -9,10 +9,10 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 | Language | Priority | Engines | Licence | Notes |
 |---|---|---|---|---|
 | All | — | Opengrep + community rules | LGPL-2.1 | Shared rule layer, custom rules in YAML. Do **not** use Semgrep's registry rules (not under an open licence) |
-| C# | Must | Roslyn .NET analyzers (CA security rules) | MIT | Runs in the build; SARIF via `/errorlog` |
-| C# | Must | Security Code Scan | LGPL-3.0 | Taint analysis (SQLi, XSS, path traversal). Check maintenance activity before adopting |
-| C++ | Must | Clang Static Analyzer (via `scan-build` / `clang-tidy`) | Apache-2.0 WITH LLVM-exception | Deepest open source C++ analysis; path-sensitive, needs compile database |
-| C++ | Must | Cppcheck | GPL-3.0 | Run as separate tool only |
+| C# | Must | Roslyn .NET analyzers (CA security rules) | MIT | **Adopted** (ADR 0005). `AnalysisModeSecurity=All`, SARIF error log, CA3xxx taint rules |
+| C# | — | Security Code Scan | LGPL-3.0 | **Deferred** (ADR 0005): no release since 2022 |
+| C++ | Must | Clang Static Analyzer (via `clang-tidy`) — **adopted** | Apache-2.0 WITH LLVM-exception | Deepest open source C++ analysis; path-sensitive, needs compile database |
+| C++ | Must | Cppcheck — **adopted** | GPL-3.0 | Run as separate tool only |
 | C++ | Should | Flawfinder | GPL-2.0 | Fast pattern-based checks for risky APIs |
 | Java | Must | SpotBugs + Find Security Bugs | LGPL-2.1 / LGPL-3.0 | Bytecode analysis, OWASP-focused rules |
 | Java | Should | PMD | BSD-style | Code quality and some security rules |

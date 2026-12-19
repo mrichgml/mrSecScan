@@ -10,6 +10,12 @@
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )"
         }
+      },
+      "mrsecscan.engines.dotnet": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
       }
     }
   }
