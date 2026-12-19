@@ -5,7 +5,10 @@ package io.github.mrichgml.mrsecscan.core
  * the server adds the id (so the finding can be triaged) and the triage state, matched by fingerprint.
  */
 object FindingMerger {
-    fun merge(local: List<Finding>, server: List<Finding>): List<Finding> {
+    /** Returns local findings with server state; ones the server groups as another engine's duplicate are left out. */
+    fun merge(local: List<Finding>, server: List<Finding>): List<Finding> = mergeAll(local, server).filter { it.duplicateOfId == null }
+
+    internal fun mergeAll(local: List<Finding>, server: List<Finding>): List<Finding> {
         val byFingerprint = server.associateBy { it.fingerprint }
         return local.map { finding ->
             val known = byFingerprint[finding.fingerprint] ?: return@map finding
@@ -16,6 +19,7 @@ object FindingMerger {
                 stateReason = known.stateReason,
                 acceptedRiskExpires = known.acceptedRiskExpires,
                 youTrackIssueId = known.youTrackIssueId,
+                duplicateOfId = known.duplicateOfId,
             )
         }
     }

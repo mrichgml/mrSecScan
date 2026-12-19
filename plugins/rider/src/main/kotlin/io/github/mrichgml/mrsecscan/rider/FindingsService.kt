@@ -96,7 +96,7 @@ class FindingsService(private val project: Project) {
                     var note = "Local scan (${local.size} findings)."
                     if (settings.isServerConfigured) {
                         indicator.text = "Matching triage state from the server"
-                        runCatching { settings.client().findings(settings.state.projectId, state = null) }
+                        runCatching { settings.client().findings(settings.state.projectId, state = null, includeDuplicates = true) }
                             .onSuccess { local = FindingMerger.merge(local, it); note += " Triage state from the server." }
                             .onFailure { note += " Server not reachable, so triage state is not shown: ${it.message}" }
                     }

@@ -145,7 +145,7 @@ public sealed class YouTrackSyncService(AppDbContext db, YouTrackClient youTrack
     {
         var severities = Severities.AtOrAbove(project.YouTrackMinSeverity).ToList();
         var candidates = await db.Findings
-            .Where(f => f.ProjectId == project.Id && f.YouTrackIssueId == null
+            .Where(f => f.ProjectId == project.Id && f.YouTrackIssueId == null && f.DuplicateOfId == null
                 && FindingStates.Open.Contains(f.State) && severities.Contains(f.Severity))
             .ToListAsync(ct).ConfigureAwait(false);
         if (candidates.Count == 0)

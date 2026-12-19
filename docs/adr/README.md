@@ -17,3 +17,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0011](0011-youtrack-sync.md) | YouTrack two-way sync by polling the REST API | Accepted 2026-12-19 |
 | [0012](0012-rider-plugin.md) | Rider plugin as an IntelliJ Platform front-end plugin | Accepted 2026-12-19 |
 | [0013](0013-vex-export.md) | VEX export in CycloneDX and CSAF from triage state | Accepted 2026-12-19 |
+| [0014](0014-cross-engine-dedup.md) | Group findings that several engines report for the same problem | Accepted 2026-12-19 |

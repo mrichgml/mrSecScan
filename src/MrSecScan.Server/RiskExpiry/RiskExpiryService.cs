@@ -74,14 +74,19 @@ public sealed class RiskExpiryService(
                     finding.YouTrackPendingComment = $"mrSecScan: {message}";
                 }
 
-                await NotifyAsync("accepted_risk.expired", $"[mrSecScan] {project}: accepted risk expired, needs review: {finding.Title} ({finding.Path}:{finding.Line})", project, finding, expires, errors, ct).ConfigureAwait(false);
+                if (finding.DuplicateOfId is null)
+                {
+                    await NotifyAsync("accepted_risk.expired", $"[mrSecScan] {project}: accepted risk expired, needs review: {finding.Title} ({finding.Path}:{finding.Line})", project, finding, expires, errors, ct).ConfigureAwait(false);
+                }
+
                 expired++;
             }
             else if (finding.RiskExpiryWarnedFor != expires && options.CurrentValue.WarnDaysBefore > 0)
             {
                 var days = expires.DayNumber - today.DayNumber;
                 var text = $"[mrSecScan] {project}: accepted risk expires in {days} day{(days == 1 ? "" : "s")} ({expires:yyyy-MM-dd}): {finding.Title} ({finding.Path}:{finding.Line})";
-                if (!await NotifyAsync("accepted_risk.expiring", text, project, finding, expires, errors, ct).ConfigureAwait(false))
+                // Duplicates of another engine's finding are covered by the primary's notification.
+                if (finding.DuplicateOfId is null && !await NotifyAsync("accepted_risk.expiring", text, project, finding, expires, errors, ct).ConfigureAwait(false))
                 {
                     continue; // try again next run
                 }

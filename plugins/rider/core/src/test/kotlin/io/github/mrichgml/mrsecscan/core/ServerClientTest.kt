@@ -61,6 +61,8 @@ class ServerClientTest {
         val findings = ServerClient(url, "key").findings("p1", pageSize = 2)
         assertEquals(listOf("a", "b", "c"), findings.map { it.id })
         assertEquals("GET /api/projects/p1/findings?skip=2&take=2&state=open", requests.last())
+        ServerClient(url, "key").also { findingsPages += "[]" }.findings("p1", state = null, includeDuplicates = true)
+        assertEquals("GET /api/projects/p1/findings?skip=0&take=500&includeDuplicates=true", requests.last())
         assertEquals(Severity.HIGH, findings.first().severity)
         assertEquals("SEC-7", findings.first().youTrackIssueId)
         assertTrue(findings.all { it.isOpen })
