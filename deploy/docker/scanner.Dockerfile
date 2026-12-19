@@ -1,0 +1,56 @@
+# mrSecScan scanner image: the CLI plus every engine it orchestrates, at pinned versions.
+# Build from the repository root:
+#   docker build -f deploy/docker/scanner.Dockerfile -t mrsecscan-scanner .
+# Scan the current directory:
+#   docker run --rm -v "$PWD:/src" mrsecscan-scanner scan /src -o /src/mrsecscan.sarif
+# Behind a TLS-inspecting proxy, pass its CA certificate (PEM) for the build stages only:
+#   docker build --secret id=extra_ca,src=/path/to/proxy-ca.crt ...
+#
+# The engines run as separate processes inside the container (ADR 0001); GPL/LGPL engines are
+# installed unmodified from Ubuntu packages and Maven Central. See docs/deployment.md for the
+# licence and source-availability notes for the redistributed engines.
+ARG DOTNET_VERSION=10.0
+ARG GO_VERSION=1.27
+ARG OSV_SCANNER_VERSION=v2.8.0
+
+FROM golang:${GO_VERSION} AS osv
+ARG OSV_SCANNER_VERSION
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
+ && CGO_ENABLED=0 GOBIN=/out go install github.com/google/osv-scanner/v2/cmd/osv-scanner@${OSV_SCANNER_VERSION}
+
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build
+WORKDIR /src
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+COPY . .
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
+ && dotnet restore src/MrSecScan.Cli --locked-mode \
+ && dotnet publish src/MrSecScan.Cli -c Release --no-restore -o /app
+
+# The SDK is the runtime base because the C# engine builds the scanned solution with Roslyn analyzers.
+FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION}
+LABEL org.opencontainers.image.title="mrsecscan-scanner" \
+      org.opencontainers.image.source="https://github.com/mrichgml/mrSecScan" \
+      org.opencontainers.image.licenses="Apache-2.0"
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
+    MRSECSCAN_TOOLS=/opt/mrsecscan/tools \
+    PATH="/opt/mrsecscan/tools/bin:/opt/mrsecscan/cli:${PATH}"
+COPY tools/ /opt/mrsecscan/src-tools/
+RUN --mount=type=secret,id=extra_ca,required=false \
+    if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends clang-tidy cppcheck openjdk-21-jdk-headless maven git \
+ && if [ -n "${HTTPS_PROXY:-}" ]; then hp="${HTTPS_PROXY#*://}"; hp="${hp%/}"; export MAVEN_OPTS="-Dhttps.proxyHost=${hp%:*} -Dhttps.proxyPort=${hp##*:}"; fi \
+ && /opt/mrsecscan/src-tools/install-java-engines.sh \
+ && rm -rf /root/.m2 /var/lib/apt/lists/* /opt/mrsecscan/src-tools \
+ && rm -f /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates --fresh > /dev/null
+COPY --from=osv /out/osv-scanner /usr/local/bin/osv-scanner
+COPY --from=build /app /opt/mrsecscan/cli
+RUN ln -s /opt/mrsecscan/cli/mrsecscan /usr/local/bin/mrsecscan \
+ && mrsecscan engines
+# Run as the image's built-in non-root user. Mount the code to scan at /src.
+USER $APP_UID
+WORKDIR /src
+ENTRYPOINT ["mrsecscan"]
+CMD ["--help"]

@@ -12,6 +12,10 @@ public static class Endpoints
 
     public static void MapMrSecScanApi(this IEndpointRouteBuilder app)
     {
+        // Liveness: the process is up. Does not touch the database, so a database outage does not restart pods.
+        app.MapGet("/health/live", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+
+        // Readiness: the database is reachable.
         app.MapGet("/health", async (AppDbContext db, CancellationToken ct) =>
             await db.Database.CanConnectAsync(ct).ConfigureAwait(false) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503))
             .AllowAnonymous();

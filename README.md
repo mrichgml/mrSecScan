@@ -31,6 +31,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Open source policy](docs/open-source-policy.md) (rules for mrSecScan's own dependencies)
 - [Licence policy](docs/licence-policy.md) (how mrSecScan checks the licences of your dependencies)
 - [Server](docs/server.md) (running it, uploading results, triage rules, API)
+- [Deployment](docs/deployment.md) (container images, Docker Compose, Helm)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project
@@ -64,4 +65,10 @@ To keep results over time, run the server (needs PostgreSQL; see [docs/server.md
 ```
 MRSECSCAN_API_KEY=<key> dotnet run --project src/MrSecScan.Cli -- upload results.sarif \
   --server http://127.0.0.1:5080 --project demo --branch main
+```
+
+Or run everything in containers (see [docs/deployment.md](docs/deployment.md)):
+
+```
+cd deploy/compose && ./generate-env.sh > .env && docker compose up -d --build
 ```

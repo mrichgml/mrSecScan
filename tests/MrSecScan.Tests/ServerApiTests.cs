@@ -107,6 +107,7 @@ public sealed class ServerApiTests : IAsyncLifetime
     {
         using var anonymous = _server.CreateClient();
         Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync(new Uri("/health", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync(new Uri("/health/live", UriKind.Relative))).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/projects", UriKind.Relative))).StatusCode);
 
         anonymous.DefaultRequestHeaders.Add("X-Api-Key", "wrong");
@@ -309,6 +310,14 @@ public class UploadCommandTests
         var (code, err) = await Run("key", "scan.sarif", "--server", server, "--project", "p", "--branch", "main");
         Assert.Equal(CliApp.ExitUsage, code);
         Assert.Contains("https", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Allow_http_permits_private_network_servers()
+    {
+        var (code, err) = await Run("key", "/nonexistent/scan.sarif", "--server", "http://server:8080", "--project", "p", "--branch", "main", "--allow-http");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("Could not read input", err, StringComparison.Ordinal);
     }
 
     [Fact]

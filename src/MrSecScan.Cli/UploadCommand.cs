@@ -20,6 +20,7 @@ internal static class UploadCommand
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, HttpClient http, string? apiKey, CancellationToken cancellationToken)
     {
         string? sarifFile = null, server = null, project = null, branch = null, commit = null, sbomFile = null;
+        var allowHttp = false;
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -40,6 +41,9 @@ internal static class UploadCommand
                     break;
                 case "--sbom":
                     sbomFile = Next();
+                    break;
+                case "--allow-http":
+                    allowHttp = true;
                     break;
                 default:
                     if (arg.StartsWith('-') || sarifFile is not null)
@@ -65,9 +69,9 @@ internal static class UploadCommand
             return CliApp.ExitUsage;
         }
 
-        if (!Uri.TryCreate(server, UriKind.Absolute, out var baseUri) || (baseUri.Scheme != Uri.UriSchemeHttps && !(baseUri.Scheme == Uri.UriSchemeHttp && baseUri.IsLoopback)))
+        if (!Uri.TryCreate(server, UriKind.Absolute, out var baseUri) || (baseUri.Scheme != Uri.UriSchemeHttps && !(baseUri.Scheme == Uri.UriSchemeHttp && (baseUri.IsLoopback || allowHttp))))
         {
-            await error.WriteLineAsync("--server must be an https:// URL (plain http is only allowed for localhost), so the API key is never sent in clear text.").ConfigureAwait(false);
+            await error.WriteLineAsync("--server must be an https:// URL, so the API key is never sent in clear text. Plain http is allowed for localhost, or with --allow-http on a private network such as a Docker Compose network.").ConfigureAwait(false);
             return CliApp.ExitUsage;
         }
 

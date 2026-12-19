@@ -11,3 +11,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0005](0005-csharp-engines.md) | Roslyn .NET security analyzers for C#; defer Security Code Scan | Accepted 2026-12-19 |
 | [0006](0006-sbom-and-sca.md) | OSV-Scanner for component inventory and vulnerability matching | Accepted 2026-12-19 |
 | [0007](0007-server-api-and-storage.md) | Server API, PostgreSQL storage and interim API-key authentication | Accepted 2026-12-19 |
+| [0008](0008-container-deployment.md) | Container images, Docker Compose and Helm for deployment | Accepted 2026-12-19 |

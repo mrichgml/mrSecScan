@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/TestResults/
+**/target/
+**/.gradle/
+.git/
+.github/
+*.sarif
+*.cdx.json
+deploy/compose/.env

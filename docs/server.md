@@ -69,7 +69,8 @@ All `/api` routes need the `X-Api-Key` header.
 
 | Method and path | Purpose |
 |---|---|
-| `GET /health` | Liveness and database check (no key) |
+| `GET /health` | Readiness: server up and database reachable (no key) |
+| `GET /health/live` | Liveness: process up, no database check (no key) |
 | `GET /api/projects`, `POST /api/projects` | List, create (`{name, repositoryUrl, defaultBranch}`) |
 | `GET /api/projects/{id}` | One project |
 | `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity |

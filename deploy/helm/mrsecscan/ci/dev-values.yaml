@@ -1,0 +1,12 @@
+# Used by CI to lint and render the chart.
+devPostgres:
+  enabled: true
+apiKeys:
+  existingSecret: mrsecscan-api-keys
+  names: [ci]
+ingress:
+  enabled: true
+  className: nginx
+  tls:
+    - secretName: mrsecscan-tls
+      hosts: [mrsecscan.example.org]
