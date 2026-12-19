@@ -19,6 +19,7 @@ mrSecScan checks the licence of every third-party component it finds (via the `o
 - `A AND B`: both apply, so the **worst** outcome wins.
 - `X WITH Y`: an exact `X WITH Y` entry in a list wins. Otherwise the base licence decides, except that well-known linking exceptions (Classpath, LLVM, GCC runtime, Universal FOSS) turn a forbidden GPL into **review**.
 - Several licences reported for one package are treated as `AND` (all apply).
+- Components in ignored scopes are skipped. The default ignores `dev`, `test` and Maven `provided` (supplied by the runtime, not shipped).
 - Deprecated ids are normalised (`GPL-2.0+` → `GPL-2.0-or-later`, `GPL-2.0` → `GPL-2.0-only`).
 - `LicenseRef-…`, `NOASSERTION`, or no data → the policy's `unknown` decision.
 

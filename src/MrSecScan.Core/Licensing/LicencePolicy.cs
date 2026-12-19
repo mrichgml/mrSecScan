@@ -51,8 +51,8 @@ public sealed class LicencePolicy
     /// <summary>Decision when no licence could be determined.</summary>
     public LicenceDecision Unknown { get; set; } = LicenceDecision.Unknown;
 
-    /// <summary>Dependency scopes that are not distributed and so not checked (e.g. dev, test).</summary>
-    public List<string> IgnoreScopes { get; set; } = ["dev", "test"];
+    /// <summary>Dependency scopes that are not distributed and so not checked (dev, test, and Maven "provided", which the runtime supplies).</summary>
+    public List<string> IgnoreScopes { get; set; } = ["dev", "test", "provided"];
 
     public List<LicenceOverride> Overrides { get; set; } = [];
 

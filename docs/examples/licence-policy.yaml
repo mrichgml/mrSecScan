@@ -40,7 +40,7 @@ unlisted: review
 unknown: unknown
 
 # Scopes that are not shipped, so not checked.
-ignoreScopes: [dev, test]
+ignoreScopes: [dev, test, provided]
 
 # Per-component decisions. purl is a prefix, normally without the version. Overrides must expire.
 overrides:

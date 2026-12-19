@@ -162,3 +162,13 @@ public class LicenceEvaluatorTests
         Assert.DoesNotContain(result.Runs, r => r.Engine == LicenceEvaluator.EngineName);
     }
 }
+
+public class LicenceScopeTests
+{
+    [Fact]
+    public void Default_ignores_maven_provided_scope()
+    {
+        var component = new Component("pkg:maven/jakarta.servlet/jakarta.servlet-api@6.1.0", "Maven", "jakarta.servlet", "jakarta.servlet-api", "6.1.0", "pom.xml", ["provided"], ["GPL-2.0-only"]);
+        Assert.Empty(new LicenceEvaluator(LicencePolicy.Default).Evaluate([component]).Findings);
+    }
+}

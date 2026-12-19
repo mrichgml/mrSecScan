@@ -103,6 +103,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Default licence policy ignores Maven `provided` scope (CI showed jakarta.servlet-api flagged for review although the runtime supplies it).
 - **2026-12-19** — Licence policy engine: SPDX parser, YAML policy with overrides, evaluator wired into scanner after inventory; OSV-Scanner now called with `--licenses`. YamlDotNet 18.1.1 (MIT) added. 123 tests passing locally (+1 online test in CI).
 - **2026-12-19** — SBOM and SCA: OSV-Scanner adapter, CycloneDX 1.6 SBOM with vulnerabilities, minimum-elements check, KEV flag, `--sbom`/`--kev`/`--strict` CLI options, dependency fixtures. 88 tests passing locally (1 online test skipped locally, runs in CI). Version set to 0.1.0. ADR 0006.
 - **2026-12-19** — Java scanning: SpotBugs + Find Security Bugs and PMD adapters, shared SARIF importer, Java fixture (14/14 detected), CI installs engines and sets `MRSECSCAN_REQUIRE_ALL_ENGINES=1` so missing engines fail tests. 72 tests passing. Maven `target/` now ignored by source discovery.
