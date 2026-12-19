@@ -66,6 +66,38 @@ components:
     pinned: 18.1.1 (packages.lock.json)
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Entity Framework Core (Microsoft.EntityFrameworkCore, .Design, dotnet-ef tool)
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server data access; Design and dotnet-ef are build-time only)
+    source: https://github.com/dotnet/efcore (NuGet)
+    pinned: 10.0.16 (packages.lock.json, dotnet-tools.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Npgsql and Npgsql.EntityFrameworkCore.PostgreSQL
+    kind: library
+    licence: PostgreSQL
+    usage: linked (MrSecScan.Server database driver)
+    source: https://github.com/npgsql/npgsql, https://github.com/npgsql/efcore.pg (NuGet)
+    pinned: 10.0.4 (packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: PostgreSQL
+    kind: tool
+    licence: PostgreSQL
+    usage: separate_process (server database)
+    source: https://www.postgresql.org/
+    pinned: 16 in CI (postgres:16 image); any 14+ supported
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Microsoft.AspNetCore.Mvc.Testing
+    kind: library
+    licence: MIT
+    usage: test_only
+    source: https://github.com/dotnet/aspnetcore (NuGet)
+    pinned: 10.0.16 (tests/MrSecScan.Tests/packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

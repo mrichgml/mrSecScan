@@ -1,0 +1,35 @@
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
+using MrSecScan.Server.Api;
+using MrSecScan.Server.Auth;
+using MrSecScan.Server.Data;
+using MrSecScan.Server.Ingestion;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.Configure<ServerOptions>(builder.Configuration.GetSection(ServerOptions.Section));
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseNpgsql(builder.Configuration.GetConnectionString("Default")
+        ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.")));
+builder.Services.AddScoped<ScanIngestionService>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);
+builder.Services.AddAuthorization();
+builder.Services.AddProblemDetails();
+builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200 * 1024 * 1024);
+
+var app = builder.Build();
+
+if (app.Configuration.GetSection(ServerOptions.Section).Get<ServerOptions>()?.MigrateOnStartup ?? true)
+{
+    using var scope = app.Services.CreateScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync().ConfigureAwait(false);
+}
+
+app.UseExceptionHandler();
+app.UseAuthentication();
+app.UseAuthorization();
+app.MapMrSecScanApi();
+
+await app.RunAsync().ConfigureAwait(false);

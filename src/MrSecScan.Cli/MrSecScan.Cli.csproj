@@ -8,6 +8,10 @@
     <ProjectReference Include="..\MrSecScan.Engines.Sca\MrSecScan.Engines.Sca.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="MrSecScan.Tests" />
+  </ItemGroup>
+
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <AssemblyName>mrsecscan</AssemblyName>

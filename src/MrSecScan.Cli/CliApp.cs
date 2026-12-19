@@ -18,12 +18,14 @@ public static class CliApp
     public const int ExitOk = 0;
     public const int ExitPolicyFailed = 1;
     public const int ExitUsage = 2;
+    public const int ExitUploadFailed = 3;
 
     private const string Usage = """
         mrsecscan - open source SAST, SBOM and licence scanning
 
         Usage:
           mrsecscan scan [path] [options]   Scan a directory (default: current directory)
+          mrsecscan upload <sarif> [options] Send results to an mrSecScan server
           mrsecscan engines                 List engines and whether they are installed
           mrsecscan --version
 
@@ -42,7 +44,16 @@ public static class CliApp
                                             reach the vulnerability database), so CI gates never
                                             pass on incomplete results
 
-        Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error.
+        Upload options (API key from the MRSECSCAN_API_KEY environment variable):
+          --server <url>                    Server base URL (https; http only for localhost)
+          --project <name>                  Project name (created on first upload)
+          --branch <name>                   Branch scanned; only the project's default branch
+                                            marks missing findings as fixed
+          --commit <sha>                    Commit scanned
+          --sbom <file>                     CycloneDX SBOM to store with the scan
+
+        Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error,
+        3 upload failed.
         """;
 
     public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner, KevCatalog? kev = null) =>
@@ -109,6 +120,12 @@ public static class CliApp
                 return ExitOk;
             case "scan":
                 return await ScanAsync(args[1..], output, error, engines, cancellationToken).ConfigureAwait(false);
+            case "upload":
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+                {
+                    return await UploadCommand.RunAsync(args[1..], output, error, http, Environment.GetEnvironmentVariable(UploadCommand.ApiKeyVariable), cancellationToken).ConfigureAwait(false);
+                }
+
             default:
                 await error.WriteLineAsync($"Unknown command '{args[0]}'.\n\n{Usage}").ConfigureAwait(false);
                 return ExitUsage;

@@ -4,7 +4,7 @@ An open source toolset for **static application security testing (SAST)**, **sof
 
 mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style composition analysis using only open source components, plus the workflow around them: triage, fixing, reporting, and a portal where people can report vulnerabilities. It is designed to help organisations meet cyber security legislation such as the EU Cyber Resilience Act, NIS2, the UK PSTI Act and the UK Cyber Security and Resilience Bill.
 
-> **Status:** step 2 of 4 in progress. The CLI can scan C/C++, C# and Java today. See [STATUS.md](STATUS.md) for what is done and what is next.
+> **Status:** step 2 of 4 in progress. The CLI can scan C/C++, C# and Java and build SBOMs today, and a first server stores and tracks findings. See [STATUS.md](STATUS.md) for what is done and what is next.
 
 ## What it will do
 
@@ -30,6 +30,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Roadmap](docs/roadmap.md)
 - [Open source policy](docs/open-source-policy.md) (rules for mrSecScan's own dependencies)
 - [Licence policy](docs/licence-policy.md) (how mrSecScan checks the licences of your dependencies)
+- [Server](docs/server.md) (running it, uploading results, triage rules, API)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project
@@ -57,3 +58,10 @@ dotnet run --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o d
 ```
 
 Open `results.sarif` in any SARIF viewer (for example the Qodana or SARIF plugins for JetBrains IDEs, or VS Code's SARIF Viewer).
+
+To keep results over time, run the server (needs PostgreSQL; see [docs/server.md](docs/server.md)) and upload:
+
+```
+MRSECSCAN_API_KEY=<key> dotnet run --project src/MrSecScan.Cli -- upload results.sarif \
+  --server http://127.0.0.1:5080 --project demo --branch main
+```

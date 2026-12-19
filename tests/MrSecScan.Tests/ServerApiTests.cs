@@ -1,0 +1,321 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using MrSecScan.Cli;
+using MrSecScan.Core.Model;
+using MrSecScan.Core.Sarif;
+using MrSecScan.Server.Api;
+using MrSecScan.Server.Ingestion;
+using Npgsql;
+
+namespace MrSecScan.Tests;
+
+/// <summary>
+/// A fact that needs PostgreSQL. Runs when MRSECSCAN_TEST_POSTGRES holds a connection string for a role that can create
+/// databases (CI sets it), and is skipped otherwise.
+/// </summary>
+internal sealed class RequiresPostgresFactAttribute : FactAttribute
+{
+    public RequiresPostgresFactAttribute()
+    {
+        if (string.IsNullOrEmpty(ServerFixture.BaseConnectionString))
+        {
+            Skip = "Needs PostgreSQL; set MRSECSCAN_TEST_POSTGRES (e.g. Host=localhost;Username=mrsecscan;Password=mrsecscan).";
+        }
+    }
+}
+
+/// <summary>
+/// Hosts the server against a fresh database that is dropped afterwards. Any public server type works as the
+/// factory's marker; <c>Program</c> is ambiguous because the CLI also has one.
+/// </summary>
+public sealed class ServerFixture : WebApplicationFactory<ScanIngestionService>
+{
+    public const string ApiKey = "test-key-0123456789";
+
+    public static string? BaseConnectionString => Environment.GetEnvironmentVariable("MRSECSCAN_TEST_POSTGRES");
+
+    private readonly string _database = "mrsecscan_test_" + Guid.NewGuid().ToString("N")[..12];
+
+    private string ConnectionString => new NpgsqlConnectionStringBuilder(BaseConnectionString) { Database = _database }.ConnectionString;
+
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseEnvironment("Testing");
+        builder.UseSetting("ConnectionStrings:Default", ConnectionString);
+        builder.UseSetting("MrSecScan:ApiKeys:0:Name", "ci-bot");
+        builder.UseSetting("MrSecScan:ApiKeys:0:Sha256", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ApiKey))));
+    }
+
+    public HttpClient CreateAuthorisedClient()
+    {
+        var client = CreateClient();
+        client.DefaultRequestHeaders.Add("X-Api-Key", ApiKey);
+        return client;
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync().ConfigureAwait(false);
+        if (string.IsNullOrEmpty(BaseConnectionString))
+        {
+            return;
+        }
+
+        NpgsqlConnection.ClearAllPools();
+        await using var connection = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(BaseConnectionString) { Database = "postgres" }.ConnectionString);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = new NpgsqlCommand($"DROP DATABASE IF EXISTS \"{_database}\" WITH (FORCE)", connection);
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
+}
+
+[System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001", Justification = "Disposed by xUnit through IAsyncLifetime.")]
+public sealed class ServerApiTests : IAsyncLifetime
+{
+    private readonly ServerFixture _server = new();
+
+    public Task InitializeAsync() => Task.CompletedTask;
+
+    public async Task DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
+
+    private static string Sarif(params (string Engine, string Rule, string Path, int Line, Severity Severity)[] items)
+    {
+        var raws = items.Select(i => new RawFinding(i.Engine, i.Rule, $"{i.Rule} in {i.Path}", i.Severity, new SourceLocation(i.Path, i.Line, null, null), ["CWE-476"])).ToList();
+        var findings = raws.Select(r => new Finding(r, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(r.RuleId + r.Location.Path))), new string('b', 64))).ToList();
+        var engines = items.Select(i => i.Engine).Append("cppcheck").Distinct()
+            .Select(e => new EngineRun(e, "1.0", raws.Where(r => r.Engine == e).ToList(), [], TimeSpan.Zero)).ToList();
+        var now = DateTimeOffset.UtcNow;
+        return SarifWriter.Write(new ScanResult("/repo", now, now, engines, findings));
+    }
+
+    private static async Task<IngestionSummary> UploadAsync(HttpClient client, string sarif, string branch = "main")
+    {
+        var response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("demo", branch, "abc123", sarif, null));
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<IngestionSummary>())!;
+    }
+
+    private static async Task<List<FindingDto>> FindingsAsync(HttpClient client, Guid projectId, string query = "") =>
+        (await client.GetFromJsonAsync<List<FindingDto>>($"/api/projects/{projectId}/findings{query}"))!;
+
+    [RequiresPostgresFact]
+    public async Task Requests_without_a_valid_key_are_rejected()
+    {
+        using var anonymous = _server.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await anonymous.GetAsync(new Uri("/health", UriKind.Relative))).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/projects", UriKind.Relative))).StatusCode);
+
+        anonymous.DefaultRequestHeaders.Add("X-Api-Key", "wrong");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(new Uri("/api/projects", UriKind.Relative))).StatusCode);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Default_branch_scans_track_new_fixed_and_reopened_findings()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var a = ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High);
+        var b = ("cppcheck", "arrayIndexOutOfBounds", "src/b.cpp", 20, Severity.Critical);
+
+        var first = await UploadAsync(client, Sarif(a, b));
+        Assert.Equal((2, 2, 0, 0), (first.Total, first.New, first.Fixed, first.Reopened));
+        Assert.Equal(1, first.OpenBySeverity["critical"]);
+
+        var second = await UploadAsync(client, Sarif(a));
+        Assert.Equal((1, 0, 1, 0), (second.Total, second.New, second.Fixed, second.Reopened));
+        var findings = await FindingsAsync(client, first.ProjectId);
+        Assert.Equal("fixed", findings.Single(f => f.RuleId == "arrayIndexOutOfBounds").State);
+        Assert.Single(await FindingsAsync(client, first.ProjectId, "?state=open"));
+
+        var third = await UploadAsync(client, Sarif(a, b));
+        Assert.Equal((0, 1), (third.New, third.Reopened));
+        var reopened = (await FindingsAsync(client, first.ProjectId)).Single(f => f.RuleId == "arrayIndexOutOfBounds");
+        Assert.Equal("reopened", reopened.State);
+
+        var history = (await client.GetFromJsonAsync<List<TriageEventDto>>($"/api/findings/{reopened.Id}/history"))!;
+        Assert.Equal(["new", "fixed", "reopened"], history.Select(h => h.ToState));
+        Assert.All(history, h => Assert.Equal("mrsecscan", h.Actor));
+
+        var scans = await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{first.ProjectId}/scans");
+        Assert.Equal(3, scans!.Count);
+        var sarif = await client.GetStringAsync(new Uri($"/api/scans/{first.ScanId}/sarif", UriKind.Relative));
+        Assert.Contains("nullPointer", sarif, StringComparison.Ordinal);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Branch_scans_do_not_mark_findings_fixed()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var a = ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High);
+        var b = ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium);
+
+        var first = await UploadAsync(client, Sarif(a, b));
+        var branch = await UploadAsync(client, Sarif(a), "feature/x");
+        Assert.Equal(0, branch.Fixed);
+        Assert.Equal(2, (await FindingsAsync(client, first.ProjectId, "?state=open")).Count);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Findings_from_engines_that_did_not_run_are_left_open()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var first = await UploadAsync(client, Sarif(("clang-tidy", "core.NullDereference", "src/a.cpp", 3, Severity.High)));
+
+        // The second upload only contains a cppcheck run, so the clang-tidy finding must not be marked fixed.
+        var second = await UploadAsync(client, Sarif(("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium)));
+        Assert.Equal(0, second.Fixed);
+        Assert.Equal(2, (await FindingsAsync(client, first.ProjectId, "?state=open")).Count);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Triage_is_validated_and_audited()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var summary = await UploadAsync(client, Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)));
+        var finding = (await FindingsAsync(client, summary.ProjectId)).Single();
+
+        async Task<HttpStatusCode> Triage(string state, string? reason, DateOnly? expires) =>
+            (await client.PostAsJsonAsync($"/api/findings/{finding.Id}/triage", new TriageRequest(state, reason, expires))).StatusCode;
+
+        Assert.Equal(HttpStatusCode.BadRequest, await Triage("fixed", null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, await Triage("false_positive", null, null));
+        Assert.Equal(HttpStatusCode.BadRequest, await Triage("accepted_risk", "legacy code", DateOnly.FromDateTime(DateTime.UtcNow)));
+        Assert.Equal(HttpStatusCode.OK, await Triage("confirmed", null, null));
+        Assert.Equal(HttpStatusCode.OK, await Triage("accepted_risk", "Mitigated by input validation upstream", DateOnly.FromDateTime(DateTime.UtcNow).AddDays(90)));
+
+        var updated = await client.GetFromJsonAsync<FindingDto>($"/api/findings/{finding.Id}");
+        Assert.Equal("accepted_risk", updated!.State);
+        Assert.NotNull(updated.AcceptedRiskExpires);
+
+        var history = (await client.GetFromJsonAsync<List<TriageEventDto>>($"/api/findings/{finding.Id}/history"))!;
+        Assert.Equal(["new", "confirmed", "accepted_risk"], history.Select(h => h.ToState));
+        Assert.Equal("ci-bot", history[^1].Actor);
+
+        // Triaged findings that disappear are still marked fixed by a default-branch scan; then triage is refused.
+        await UploadAsync(client, Sarif(("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium)));
+        Assert.Equal(HttpStatusCode.Conflict, await Triage("confirmed", null, null));
+    }
+
+    [RequiresPostgresFact]
+    public async Task Invalid_sarif_is_rejected()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var noFingerprint = """{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"x"}},"results":[{"ruleId":"r","message":{"text":"m"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"a"}}}]}]}]}""";
+        var response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("demo", "main", null, noFingerprint, null));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("demo", "main", null, """{"version":"2.0.0","runs":[]}""", null));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Cli_upload_sends_sarif_and_sbom()
+    {
+        using var dir = new TempDirectory();
+        var sarifFile = Path.Combine(dir.Path, "scan.sarif");
+        var sbomFile = Path.Combine(dir.Path, "sbom.json");
+        await File.WriteAllTextAsync(sarifFile, Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)));
+        await File.WriteAllTextAsync(sbomFile, """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[]}""");
+
+        using var http = _server.CreateClient();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await UploadCommand.RunAsync(
+            [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main", "--commit", "abc", "--sbom", sbomFile],
+            output, error, http, ServerFixture.ApiKey, CancellationToken.None);
+
+        Assert.True(code == CliApp.ExitOk, error.ToString());
+        Assert.Contains("1 finding(s), 1 new", output.ToString(), StringComparison.Ordinal);
+
+        using var client = _server.CreateAuthorisedClient();
+        var project = (await client.GetFromJsonAsync<List<ProjectDto>>("/api/projects"))!.Single(p => p.Name == "cli-demo");
+        var scan = (await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{project.Id}/scans"))!.Single();
+        Assert.True(scan.HasSbom);
+        Assert.Equal("ci-bot", scan.UploadedBy);
+
+        var wrongKey = await UploadCommand.RunAsync(
+            [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main"],
+            TextWriter.Null, error, http, "wrong", CancellationToken.None);
+        Assert.Equal(CliApp.ExitUploadFailed, wrongKey);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Projects_can_be_created_once()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var created = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("svc", "https://example.invalid/svc.git", "develop"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("svc", null, null))).StatusCode);
+        var projects = await client.GetFromJsonAsync<List<ProjectDto>>("/api/projects");
+        Assert.Equal("develop", projects!.Single().DefaultBranch);
+    }
+}
+
+public class TriageValidationTests
+{
+    private static readonly DateOnly Today = new(2026, 12, 19);
+
+    [Theory]
+    [InlineData("confirmed", null, null, true)]
+    [InlineData("reopened", null, null, false)]
+    [InlineData("fixed", null, null, false)]
+    [InlineData("wont_fix", null, null, false)]
+    [InlineData("wont_fix", "Product retired in Q1", null, true)]
+    [InlineData("accepted_risk", "ok", "2026-12-19", false)]
+    [InlineData("accepted_risk", "ok", "2027-03-01", true)]
+    [InlineData("accepted_risk", "ok", null, false)]
+    public void Validates_triage_requests(string state, string? reason, string? expires, bool valid)
+    {
+        var request = new TriageRequest(state, reason, expires is null ? null : DateOnly.Parse(expires, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal(valid, Endpoints.ValidateTriage(request, Today).Count == 0);
+    }
+}
+
+public class UploadCommandTests
+{
+    private static async Task<(int Code, string Err)> Run(string? apiKey, params string[] args)
+    {
+        using var http = new HttpClient();
+        using var error = new StringWriter();
+        var code = await UploadCommand.RunAsync(args, TextWriter.Null, error, http, apiKey, CancellationToken.None);
+        return (code, error.ToString());
+    }
+
+    [Fact]
+    public async Task Requires_server_project_and_branch()
+    {
+        var (code, err) = await Run("key", "scan.sarif", "--server", "https://scan.example");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("--project", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Requires_api_key_from_environment()
+    {
+        var (code, err) = await Run(null, "scan.sarif", "--server", "https://scan.example", "--project", "p", "--branch", "main");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains(UploadCommand.ApiKeyVariable, err, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("http://scan.example")]
+    [InlineData("ftp://scan.example")]
+    [InlineData("not a url")]
+    public async Task Refuses_to_send_the_key_in_clear_text(string server)
+    {
+        var (code, err) = await Run("key", "scan.sarif", "--server", server, "--project", "p", "--branch", "main");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("https", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reports_missing_input_file()
+    {
+        var (code, err) = await Run("key", "/nonexistent/scan.sarif", "--server", "http://127.0.0.1:1", "--project", "p", "--branch", "main");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("Could not read input", err, StringComparison.Ordinal);
+    }
+}

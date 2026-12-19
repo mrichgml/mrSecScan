@@ -6,6 +6,7 @@
     <Project Path="src/MrSecScan.Engines.DotNet/MrSecScan.Engines.DotNet.csproj" />
     <Project Path="src/MrSecScan.Engines.Java/MrSecScan.Engines.Java.csproj" />
     <Project Path="src/MrSecScan.Engines.Sca/MrSecScan.Engines.Sca.csproj" />
+    <Project Path="src/MrSecScan.Server/MrSecScan.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MrSecScan.Tests/MrSecScan.Tests.csproj" />

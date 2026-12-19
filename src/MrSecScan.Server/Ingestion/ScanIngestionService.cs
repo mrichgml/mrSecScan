@@ -1,0 +1,117 @@
+using Microsoft.EntityFrameworkCore;
+using MrSecScan.Server.Data;
+
+namespace MrSecScan.Server.Ingestion;
+
+public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, int New, int Fixed, int Reopened, IReadOnlyDictionary<string, int> OpenBySeverity);
+
+/// <summary>
+/// Applies an uploaded scan to the project's findings:
+/// new fingerprints create findings; known ones are refreshed; on the default branch, findings that
+/// come back after being fixed are reopened, and open findings from engines that ran but are no
+/// longer reported are marked fixed. Every state change is written to the triage history.
+/// </summary>
+public sealed class ScanIngestionService(AppDbContext db)
+{
+    public async Task<IngestionSummary> IngestAsync(Project project, string branch, string? commit, UploadedScan uploaded, string sarif, string? sbom, string actor, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(uploaded);
+        var now = DateTimeOffset.UtcNow;
+        var isDefaultBranch = string.Equals(branch, project.DefaultBranch, StringComparison.Ordinal);
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
+        var scan = new Scan
+        {
+            ProjectId = project.Id,
+            Branch = branch,
+            Commit = commit,
+            UploadedAt = now,
+            UploadedBy = actor,
+            Engines = [.. uploaded.Engines],
+            Sarif = sarif,
+            Sbom = sbom,
+            TotalFindings = uploaded.Findings.Count,
+        };
+        db.Scans.Add(scan);
+
+        var existing = await db.Findings.Where(f => f.ProjectId == project.Id)
+            .ToDictionaryAsync(f => f.Fingerprint, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var item in uploaded.Findings)
+        {
+            if (!seen.Add(item.Fingerprint))
+            {
+                continue;
+            }
+
+            if (!existing.TryGetValue(item.Fingerprint, out var finding))
+            {
+                finding = new Finding
+                {
+                    ProjectId = project.Id,
+                    Fingerprint = item.Fingerprint,
+                    Kind = item.Kind,
+                    Engine = item.Engine,
+                    RuleId = item.RuleId,
+                    Title = item.Title,
+                    Severity = item.Severity,
+                    Path = item.Path,
+                    Line = item.Line,
+                    Cwes = [.. item.Cwes],
+                    Purl = item.Purl,
+                    FirstSeen = now,
+                    LastSeen = now,
+                    LastScanId = scan.Id,
+                };
+                db.Findings.Add(finding);
+                AddEvent(finding, null, FindingStates.New, $"First found in scan {scan.Id} ({branch}).");
+                scan.NewFindings++;
+            }
+            else
+            {
+                finding.Title = item.Title;
+                finding.Severity = item.Severity;
+                finding.Path = item.Path;
+                finding.Line = item.Line;
+                finding.Cwes = [.. item.Cwes];
+                finding.LastSeen = now;
+                finding.LastScanId = scan.Id;
+                if (isDefaultBranch && finding.State == FindingStates.Fixed)
+                {
+                    AddEvent(finding, finding.State, FindingStates.Reopened, $"Reported again in scan {scan.Id}.");
+                    finding.State = FindingStates.Reopened;
+                    finding.StateReason = null;
+                    scan.ReopenedFindings++;
+                }
+            }
+
+            db.Occurrences.Add(new FindingOccurrence { FindingId = finding.Id, ScanId = scan.Id, Path = item.Path, Line = item.Line });
+        }
+
+        if (isDefaultBranch)
+        {
+            var enginesRun = uploaded.Engines.ToHashSet(StringComparer.Ordinal);
+            foreach (var finding in existing.Values.Where(f => f.State != FindingStates.Fixed && enginesRun.Contains(f.Engine) && !seen.Contains(f.Fingerprint)))
+            {
+                AddEvent(finding, finding.State, FindingStates.Fixed, $"Not reported by {finding.Engine} in scan {scan.Id}.");
+                finding.State = FindingStates.Fixed;
+                finding.StateReason = null;
+                scan.FixedFindings++;
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+
+        var open = await db.Findings.Where(f => f.ProjectId == project.Id && FindingStates.Open.Contains(f.State))
+            .GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken).ConfigureAwait(false);
+
+        return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, scan.FixedFindings, scan.ReopenedFindings, open);
+
+        void AddEvent(Finding finding, string? from, string to, string reason) =>
+            db.TriageEvents.Add(new TriageEvent { FindingId = finding.Id, FromState = from, ToState = to, Actor = FindingStates.SystemActor, Reason = reason, At = now });
+    }
+}
