@@ -1,0 +1,14 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MrSecScan.Core\MrSecScan.Core.csproj" />
+    <ProjectReference Include="..\MrSecScan.Engines.Cpp\MrSecScan.Engines.Cpp.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>mrsecscan</AssemblyName>
+    <RootNamespace>MrSecScan.Cli</RootNamespace>
+  </PropertyGroup>
+
+</Project>

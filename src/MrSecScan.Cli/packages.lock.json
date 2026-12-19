@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "mrsecscan.core": {
+        "type": "Project"
+      },
+      "mrsecscan.engines.cpp": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,80 @@
+using MrSecScan.Cli;
+using MrSecScan.Core.Model;
+
+namespace MrSecScan.Tests;
+
+public class CliAppTests
+{
+    private static RawFinding Finding(Severity severity) =>
+        new("fake", "rule", "msg", severity, new SourceLocation("a.cpp", 1), []);
+
+    private static async Task<(int Code, string Out, string Err)> Run(string[] args, params Core.Engines.IEngineAdapter[] engines)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var code = await CliApp.RunAsync(args, output, error, engines, CancellationToken.None);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    [Fact]
+    public async Task Scan_writes_sarif_and_passes_below_threshold()
+    {
+        using var dir = new TempDirectory();
+        var sarif = Path.Combine(dir.Path, "out.sarif");
+
+        var (code, output, _) = await Run(["scan", dir.Path, "-o", sarif, "--fail-on", "high"], new FakeEngine("fake", Finding(Severity.Medium)));
+
+        Assert.Equal(CliApp.ExitOk, code);
+        Assert.True(File.Exists(sarif));
+        Assert.Contains("Total: 1", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Scan_fails_at_threshold()
+    {
+        using var dir = new TempDirectory();
+        var (code, _, error) = await Run(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--fail-on", "high"], new FakeEngine("fake", Finding(Severity.High)));
+
+        Assert.Equal(CliApp.ExitPolicyFailed, code);
+        Assert.Contains("Failing", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Unknown_engine_is_usage_error()
+    {
+        using var dir = new TempDirectory();
+        var (code, _, error) = await Run(["scan", dir.Path, "-e", "nope"], new FakeEngine("fake"));
+
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("nope", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Missing_engine_is_reported_not_fatal()
+    {
+        using var dir = new TempDirectory();
+        var (code, _, error) = await Run(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif")], new FakeEngine("fake") { Available = false });
+
+        Assert.Equal(CliApp.ExitOk, code);
+        Assert.Contains("not installed", error, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("--fail-on", "bogus")]
+    [InlineData("--unknown")]
+    public async Task Bad_options_are_usage_errors(params string[] extra)
+    {
+        using var dir = new TempDirectory();
+        var (code, _, _) = await Run(["scan", dir.Path, .. extra], new FakeEngine("fake"));
+        Assert.Equal(CliApp.ExitUsage, code);
+    }
+
+    [Fact]
+    public async Task Engines_command_lists_status()
+    {
+        var (code, output, _) = await Run(["engines"], new FakeEngine("fake"), new FakeEngine("other") { Available = false });
+
+        Assert.Equal(CliApp.ExitOk, code);
+        Assert.Contains("not installed", output, StringComparison.Ordinal);
+    }
+}

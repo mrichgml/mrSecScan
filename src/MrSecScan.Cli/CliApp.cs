@@ -1,0 +1,191 @@
+using MrSecScan.Core;
+using MrSecScan.Core.Engines;
+using MrSecScan.Core.Model;
+using MrSecScan.Core.Processes;
+using MrSecScan.Core.Sarif;
+using MrSecScan.Engines.Cpp;
+
+namespace MrSecScan.Cli;
+
+/// <summary>Command-line entry point. Kept free of static state so it can be tested.</summary>
+public static class CliApp
+{
+    public const int ExitOk = 0;
+    public const int ExitPolicyFailed = 1;
+    public const int ExitUsage = 2;
+
+    private const string Usage = """
+        mrsecscan - open source SAST, SBOM and licence scanning
+
+        Usage:
+          mrsecscan scan [path] [options]   Scan a directory (default: current directory)
+          mrsecscan engines                 List engines and whether they are installed
+          mrsecscan --version
+
+        Scan options:
+          -o, --output <file>               Write SARIF 2.1.0 to <file> (default: mrsecscan.sarif)
+          -e, --engines <a,b>               Only run these engines (default: all installed)
+          -p, --compile-commands <dir>      Directory containing compile_commands.json (C/C++)
+          --fail-on <severity>              Exit 1 if any finding is at or above this severity
+                                            (critical, high, medium, low, info)
+
+        Exit codes: 0 ok, 1 --fail-on threshold reached, 2 usage error.
+        """;
+
+    public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner) =>
+    [
+        new ClangTidyAdapter(runner),
+        new CppcheckAdapter(runner),
+    ];
+
+    public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken) =>
+        RunAsync(args, output, error, DefaultEngines(new ProcessRunner()), cancellationToken);
+
+    public static async Task<int> RunAsync(
+        string[] args,
+        TextWriter output,
+        TextWriter error,
+        IReadOnlyList<IEngineAdapter> engines,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentNullException.ThrowIfNull(error);
+        ArgumentNullException.ThrowIfNull(engines);
+
+        if (args.Length == 0 || args[0] is "-h" or "--help" or "help")
+        {
+            await output.WriteLineAsync(Usage).ConfigureAwait(false);
+            return args.Length == 0 ? ExitUsage : ExitOk;
+        }
+
+        switch (args[0])
+        {
+            case "--version":
+                await output.WriteLineAsync(typeof(CliApp).Assembly.GetName().Version?.ToString() ?? "0.0.0").ConfigureAwait(false);
+                return ExitOk;
+            case "engines":
+                foreach (var engine in engines)
+                {
+                    var state = engine.IsAvailable() ? "installed" : "not installed";
+                    await output.WriteLineAsync($"{engine.Name,-12} {string.Join(',', engine.Languages),-8} {state}").ConfigureAwait(false);
+                }
+
+                return ExitOk;
+            case "scan":
+                return await ScanAsync(args[1..], output, error, engines, cancellationToken).ConfigureAwait(false);
+            default:
+                await error.WriteLineAsync($"Unknown command '{args[0]}'.\n\n{Usage}").ConfigureAwait(false);
+                return ExitUsage;
+        }
+    }
+
+    private static async Task<int> ScanAsync(
+        string[] args,
+        TextWriter output,
+        TextWriter error,
+        IReadOnlyList<IEngineAdapter> engines,
+        CancellationToken cancellationToken)
+    {
+        string? path = null;
+        var outputFile = "mrsecscan.sarif";
+        string? compileCommands = null;
+        HashSet<string>? selected = null;
+        Severity? failOn = null;
+
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            string? Next() => i + 1 < args.Length ? args[++i] : null;
+            switch (arg)
+            {
+                case "-o" or "--output":
+                    outputFile = Next() ?? string.Empty;
+                    break;
+                case "-e" or "--engines":
+                    selected = new HashSet<string>((Next() ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), StringComparer.OrdinalIgnoreCase);
+                    break;
+                case "-p" or "--compile-commands":
+                    compileCommands = Next();
+                    break;
+                case "--fail-on":
+                    if (!SeverityExtensions.TryParse(Next(), out var threshold))
+                    {
+                        await error.WriteLineAsync("--fail-on needs one of: critical, high, medium, low, info.").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    failOn = threshold;
+                    break;
+                default:
+                    if (arg.StartsWith('-') || path is not null)
+                    {
+                        await error.WriteLineAsync($"Unexpected argument '{arg}'.").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    path = arg;
+                    break;
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(outputFile))
+        {
+            await error.WriteLineAsync("--output needs a file name.").ConfigureAwait(false);
+            return ExitUsage;
+        }
+
+        var root = Path.GetFullPath(path ?? Directory.GetCurrentDirectory());
+        if (!Directory.Exists(root))
+        {
+            await error.WriteLineAsync($"Directory not found: {root}").ConfigureAwait(false);
+            return ExitUsage;
+        }
+
+        if (compileCommands is not null)
+        {
+            compileCommands = Path.GetFullPath(compileCommands);
+            if (!File.Exists(Path.Combine(compileCommands, "compile_commands.json")))
+            {
+                await error.WriteLineAsync($"compile_commands.json not found in {compileCommands}").ConfigureAwait(false);
+                return ExitUsage;
+            }
+        }
+
+        var chosen = selected is null ? engines : engines.Where(e => selected.Contains(e.Name)).ToList();
+        if (selected is not null)
+        {
+            var unknown = selected.Except(engines.Select(e => e.Name), StringComparer.OrdinalIgnoreCase).ToList();
+            if (unknown.Count > 0)
+            {
+                await error.WriteLineAsync($"Unknown engine(s): {string.Join(", ", unknown)}. Run 'mrsecscan engines'.").ConfigureAwait(false);
+                return ExitUsage;
+            }
+        }
+
+        var result = await new Scanner(chosen).ScanAsync(new ScanContext(root, compileCommands), cancellationToken).ConfigureAwait(false);
+        await File.WriteAllTextAsync(outputFile, SarifWriter.Write(result), cancellationToken).ConfigureAwait(false);
+
+        foreach (var run in result.Runs)
+        {
+            await output.WriteLineAsync($"{run.Engine} {run.EngineVersion}: {run.Findings.Count} finding(s) in {run.Duration.TotalSeconds:F1}s").ConfigureAwait(false);
+            foreach (var warning in run.Warnings)
+            {
+                await error.WriteLineAsync($"  warning: {warning}").ConfigureAwait(false);
+            }
+        }
+
+        var bySeverity = result.Findings.GroupBy(f => f.Raw.Severity).OrderByDescending(g => g.Key)
+            .Select(g => $"{g.Key.ToWireName()}: {g.Count()}");
+        await output.WriteLineAsync($"Total: {result.Findings.Count} ({string.Join(", ", bySeverity)})").ConfigureAwait(false);
+        await output.WriteLineAsync($"SARIF written to {Path.GetFullPath(outputFile)}").ConfigureAwait(false);
+
+        if (failOn is { } limit && result.Findings.Any(f => f.Raw.Severity >= limit))
+        {
+            await error.WriteLineAsync($"Failing: findings at or above '{limit.ToWireName()}' severity.").ConfigureAwait(false);
+            return ExitPolicyFailed;
+        }
+
+        return ExitOk;
+    }
+}
