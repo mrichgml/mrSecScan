@@ -32,7 +32,7 @@ jobs:
           ./generate-env.sh > .env 2> key.txt
           KEY="$(sed 's/.*: //' key.txt)"
           docker compose up -d --no-build --wait
-          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/health
           cp -r ../../fixtures/cpp /tmp/cpp && chmod -R a+rwX /tmp/cpp
           SCAN_DIR=/tmp/cpp docker compose run --rm scanner scan /src -o /src/mrsecscan.sarif
           SCAN_DIR=/tmp/cpp docker compose run --rm -e MRSECSCAN_API_KEY="$KEY" scanner \
@@ -75,7 +75,7 @@ jobs:
             --set apiKeys.existingSecret=mrsecscan-api-keys --set "apiKeys.names={ci}" --wait --timeout 5m
           kubectl port-forward svc/mrs-mrsecscan 8080:80 &
           sleep 5
-          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:8080/health
           curl -fsS -H "X-Api-Key: $KEY" http://127.0.0.1:8080/api/projects
 
       - name: Diagnostics
