@@ -108,6 +108,30 @@ public static class SarifWriter
             location["logicalLocations"] = new JsonArray { new JsonObject { ["fullyQualifiedName"] = logical } };
         }
 
+        var properties = new JsonObject
+        {
+            ["severity"] = raw.Severity.ToWireName(),
+            ["cwe"] = ToArray(raw.Cwes),
+            ["engine"] = raw.Engine,
+            ["kind"] = raw.Kind switch
+            {
+                FindingKind.DependencyVulnerability => "dependency_vuln",
+                FindingKind.Licence => "licence",
+                _ => "sast",
+            },
+        };
+        if (raw.Dependency is { } dependency)
+        {
+            properties["purl"] = dependency.Purl;
+            properties["aliases"] = ToArray(dependency.Aliases);
+            properties["fixedVersions"] = ToArray(dependency.FixedVersions);
+            properties["knownExploited"] = dependency.KnownExploited;
+            if (dependency.CvssScore is { } score)
+            {
+                properties["cvssScore"] = score;
+            }
+        }
+
         return new JsonObject
         {
             ["ruleId"] = raw.RuleId,
@@ -119,12 +143,7 @@ public static class SarifWriter
                 [FingerprintKey] = finding.Fingerprint,
                 ["mrSecScan/snippetHash"] = finding.SnippetHash,
             },
-            ["properties"] = new JsonObject
-            {
-                ["severity"] = raw.Severity.ToWireName(),
-                ["cwe"] = ToArray(raw.Cwes),
-                ["engine"] = raw.Engine,
-            },
+            ["properties"] = properties,
         };
     }
 

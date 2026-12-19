@@ -10,7 +10,8 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
-In review: Java scanning (branch `step2/java`).
+Done on main: Java scanning (PR 3).
+In review: SBOM and known-vulnerability matching (branch `step2/sbom`).
 
 ## Owner requirements (do not drop)
 
@@ -69,8 +70,13 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Refactor Roslyn adapter onto `SarifImporter`.
 - [ ] Java: Gradle projects get no aux classpath (SpotBugs may miss some taint sources); add `gradle dependencies` export.
 - [ ] Opengrep adapter + initial rule set (hard-coded credentials, injection).
-- [ ] SBOM generation (Syft / CycloneDX tools) and SBOM minimum-elements validator.
-- [ ] Vulnerability matching (Grype + OSV-Scanner) with dedup.
+- [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
+- [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
+- [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
+- [ ] Supplier names from registry metadata for NuGet/Cargo (Maven uses groupId).
+- [ ] SPDX 2.3 export.
+- [ ] Offline OSV database bundles for air-gapped installs; scheduled KEV/EPSS download.
+- [ ] Validate CycloneDX output against the official schema in tests.
 - [ ] Licence policy engine reading `policy/licence-policy.yaml` format.
 - [ ] Server API + PostgreSQL schema; upload endpoint.
 - [ ] Docker Compose + Helm chart; container image bundling the engines.
@@ -94,6 +100,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — SBOM and SCA: OSV-Scanner adapter, CycloneDX 1.6 SBOM with vulnerabilities, minimum-elements check, KEV flag, `--sbom`/`--kev`/`--strict` CLI options, dependency fixtures. 88 tests passing locally (1 online test skipped locally, runs in CI). Version set to 0.1.0. ADR 0006.
 - **2026-12-19** — Java scanning: SpotBugs + Find Security Bugs and PMD adapters, shared SARIF importer, Java fixture (14/14 detected), CI installs engines and sets `MRSECSCAN_REQUIRE_ALL_ENGINES=1` so missing engines fail tests. 72 tests passing. Maven `target/` now ignored by source discovery.
 - **2026-12-19** — C# scanning: Roslyn security analyzers adapter (builds with `AnalysisModeSecurity=All`, injects a targets file to collect per-project SARIF error logs). 58 tests passing. ADR 0005 defers Security Code Scan (no release since 2022).
 - **2026-12-19** — Licence check on PR 1 flagged xunit.abstractions 2.0.3 as non-standard (old licenseUrl). Verified Apache-2.0; added documented override in `osv-scanner.toml`.

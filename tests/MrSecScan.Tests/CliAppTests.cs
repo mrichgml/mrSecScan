@@ -78,3 +78,38 @@ public class CliAppTests
         Assert.Contains("not installed", output, StringComparison.Ordinal);
     }
 }
+
+public class CliSbomTests
+{
+    [Fact]
+    public async Task Writes_sbom_and_reports_minimum_elements()
+    {
+        using var dir = new TempDirectory();
+        var sbom = Path.Combine(dir.Path, "bom.json");
+        var engine = new FakeEngine("inventory")
+        {
+            Components = [new Component("pkg:maven/g/a@1", "Maven", "g", "a", "1", "pom.xml", [], [])],
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--sbom", sbom], output, error, [engine], CancellationToken.None);
+
+        Assert.Equal(CliApp.ExitOk, code);
+        Assert.Contains("\"purl\": \"pkg:maven/g/a@1\"", await File.ReadAllTextAsync(sbom), StringComparison.Ordinal);
+        Assert.Contains("[gap] Dependency relationship", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Strict_fails_on_engine_warnings()
+    {
+        using var dir = new TempDirectory();
+        var engine = new FakeEngine("sca") { Warnings = ["could not reach database"] };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--strict"], output, error, [engine], CancellationToken.None);
+
+        Assert.Equal(CliApp.ExitPolicyFailed, code);
+    }
+}

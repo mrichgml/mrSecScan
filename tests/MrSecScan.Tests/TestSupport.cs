@@ -42,6 +42,28 @@ internal sealed class RequiresToolFactAttribute : FactAttribute
     }
 }
 
+/// <summary>A fact that needs internet access (OSV.dev). Runs only when MRSECSCAN_ONLINE=1 or in CI.</summary>
+internal sealed class RequiresOnlineFactAttribute : FactAttribute
+{
+    public RequiresOnlineFactAttribute(string tool)
+    {
+        var ci = Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1";
+        if (ci)
+        {
+            return;
+        }
+
+        if (Environment.GetEnvironmentVariable("MRSECSCAN_ONLINE") != "1")
+        {
+            Skip = "Needs network access; set MRSECSCAN_ONLINE=1.";
+        }
+        else if (new ProcessRunner().FindExecutable(tool) is null)
+        {
+            Skip = $"Not installed: {tool}.";
+        }
+    }
+}
+
 internal sealed class TempDirectory : IDisposable
 {
     public TempDirectory()
@@ -74,6 +96,10 @@ internal sealed class TempDirectory : IDisposable
 
 internal sealed class FakeEngine(string name, params RawFinding[] findings) : IEngineAdapter
 {
+    public IReadOnlyList<Component>? Components { get; init; }
+
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     public string Name => name;
 
     public IReadOnlyCollection<string> Languages { get; } = ["test"];
@@ -83,5 +109,5 @@ internal sealed class FakeEngine(string name, params RawFinding[] findings) : IE
     public bool IsAvailable() => Available;
 
     public Task<EngineRun> RunAsync(ScanContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(new EngineRun(name, "1.0", findings, [], TimeSpan.Zero));
+        Task.FromResult(new EngineRun(name, "1.0", findings, Warnings, TimeSpan.Zero, Components));
 }

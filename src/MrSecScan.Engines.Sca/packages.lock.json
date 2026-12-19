@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "mrsecscan.core": {
+        "type": "Project"
+      }
+    }
+  }
+}

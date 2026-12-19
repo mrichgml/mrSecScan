@@ -33,7 +33,7 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 | Vendored C/C++ source | File-level scan | ScanCode Toolkit | Apache-2.0 (data CC-BY-4.0) |
 | Container images | Image layers | Syft | Apache-2.0 |
 
-Vulnerability matching: Grype (Apache-2.0) and OSV-Scanner (Apache-2.0), with mrSecScan doing final correlation so results from both are deduplicated.
+**Adopted (ADR 0006):** OSV-Scanner 2.8.0 (Apache-2.0) provides the component inventory and vulnerability matching; mrSecScan writes the CycloneDX 1.6 SBOM and groups GHSA/CVE aliases. Syft and Grype are deferred (containers, binaries, dependency graph).
 
 **Gap to Black Duck:** Black Duck's snippet matching relies on a proprietary knowledge base of open source code. The open alternative is ScanCode file-level licence/copyright detection plus hash matching against package registries. Undeclared copied code will be found less reliably; this is a known limitation to document for users.
 

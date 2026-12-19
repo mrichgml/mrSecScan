@@ -38,6 +38,16 @@ jobs:
           ./tools/install-java-engines.sh
           echo "$HOME/.mrsecscan/tools/bin" >> "$GITHUB_PATH"
 
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.27"
+          cache: false
+
+      - name: Install OSV-Scanner (SBOM inventory and vulnerability matching)
+        run: |
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
       - name: Restore (locked)
         run: dotnet restore --locked-mode
 
@@ -52,6 +62,7 @@ jobs:
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/cpp -o fixture-cpp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/csharp -o fixture-csharp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/java -o fixture-java.sarif
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o fixture-deps.sarif --sbom fixture-deps.cdx.json --strict
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -59,4 +70,5 @@ jobs:
           name: results
           path: |
             fixture-*.sarif
+            fixture-*.cdx.json
             tests/**/TestResults/*.trx
