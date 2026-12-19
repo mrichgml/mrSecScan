@@ -1,12 +1,16 @@
 using System.Diagnostics;
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Fingerprinting;
+using MrSecScan.Core.Licensing;
 using MrSecScan.Core.Model;
 
 namespace MrSecScan.Core;
 
-/// <summary>Runs a set of engines over a directory and fingerprints the combined results.</summary>
-public sealed class Scanner(IEnumerable<IEngineAdapter> engines)
+/// <summary>
+/// Runs a set of engines over a directory, applies the licence policy to any components found,
+/// and fingerprints the combined results.
+/// </summary>
+public sealed class Scanner(IEnumerable<IEngineAdapter> engines, LicenceEvaluator? licences = null)
 {
     private readonly IReadOnlyList<IEngineAdapter> _engines = engines.ToList();
 
@@ -31,6 +35,12 @@ public sealed class Scanner(IEnumerable<IEngineAdapter> engines)
             {
                 runs.Add(new EngineRun(engine.Name, null, [], [$"{engine.Name} failed: {ex.Message}"], stopwatch.Elapsed));
             }
+        }
+
+        var components = runs.SelectMany(r => r.Components ?? []).DistinctBy(c => c.Purl).ToList();
+        if (licences is not null && runs.Any(r => r.Components is not null))
+        {
+            runs.Add(licences.Evaluate(components));
         }
 
         var findings = new Fingerprinter(context.Root).Assign(runs.SelectMany(r => r.Findings));

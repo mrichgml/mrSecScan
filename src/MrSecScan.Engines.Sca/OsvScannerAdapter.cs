@@ -66,6 +66,11 @@ public sealed class OsvScannerAdapter(IProcessRunner runner, KevCatalog? kev = n
         {
             arguments.AddRange(["--offline-vulnerabilities", "--no-resolve"]);
         }
+        else
+        {
+            // Licence data comes from deps.dev; without it every component would be "unknown".
+            arguments.Add("--licenses");
+        }
 
         arguments.Add(root);
         return arguments;

@@ -126,6 +126,7 @@ public class ScaTests
     {
         Assert.Contains("--offline-vulnerabilities", OsvScannerAdapter.BuildArguments("/r", offline: true));
         Assert.DoesNotContain("--offline-vulnerabilities", OsvScannerAdapter.BuildArguments("/r", offline: false));
+        Assert.Contains("--licenses", OsvScannerAdapter.BuildArguments("/r", offline: false));
         Assert.Equal("2.8.0", OsvScannerAdapter.ParseVersion("osv-scanner version: 2.8.0\nosv-scalibr version: 0.5.4"));
     }
 
@@ -184,7 +185,7 @@ public class ScaTests
 
         Assert.True(run.Warnings.Count == 0, string.Join('\n', run.Warnings));
         Assert.Contains(run.Components!, c => c.Purl == "pkg:nuget/newtonsoft.json@12.0.1" || c.Purl == "pkg:nuget/Newtonsoft.Json@12.0.1");
-        Assert.Contains(run.Components!, c => c.Name == "log4j-core" && c.Version == "2.14.1");
+        Assert.Contains(run.Components!, c => c.Name == "log4j-core" && c.Version == "2.14.1" && c.Licences.Contains("Apache-2.0"));
 
         bool Has(string id) => run.Findings.Any(f => f.RuleId == id || f.Dependency!.Aliases.Contains(id));
         Assert.True(Has("CVE-2021-44228"), "Log4Shell not found");

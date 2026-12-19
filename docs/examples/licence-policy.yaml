@@ -1,0 +1,50 @@
+# Example mrSecScan licence policy. Use with: mrsecscan scan . --licence-policy licence-policy.yaml
+# Lists hold SPDX identifiers (https://spdx.org/licenses/). A "X WITH Y" entry matches that exact pairing.
+# This is an engineering aid, not legal advice.
+version: 1
+
+allowed:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - ISC
+  - Zlib
+  - BSL-1.0
+  - CC0-1.0
+  - Unlicense
+
+review:
+  - MPL-2.0
+  - EPL-2.0
+  - LGPL-2.1-only
+  - LGPL-2.1-or-later
+  - LGPL-3.0-only
+  - LGPL-3.0-or-later
+  - GPL-2.0-only WITH Classpath-exception-2.0
+
+forbidden:
+  - GPL-2.0-only
+  - GPL-2.0-or-later
+  - GPL-3.0-only
+  - GPL-3.0-or-later
+  - AGPL-3.0-only
+  - AGPL-3.0-or-later
+  - SSPL-1.0
+  - BUSL-1.1
+
+# Known SPDX licence that is in none of the lists above: allowed | review | unknown | forbidden
+unlisted: review
+
+# No licence could be determined for the component.
+unknown: unknown
+
+# Scopes that are not shipped, so not checked.
+ignoreScopes: [dev, test]
+
+# Per-component decisions. purl is a prefix, normally without the version. Overrides must expire.
+overrides:
+  - purl: pkg:maven/com.example/commercial-sdk
+    decision: allowed
+    reason: Commercial licence purchased, contract 2026-114
+    expires: 2027-12-31

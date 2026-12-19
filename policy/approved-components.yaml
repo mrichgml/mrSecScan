@@ -58,6 +58,14 @@ components:
     pinned: v2.8.0
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: YamlDotNet
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Core, licence policy parsing)
+    source: https://github.com/aaubry/YamlDotNet (NuGet YamlDotNet)
+    pinned: 18.1.1 (packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

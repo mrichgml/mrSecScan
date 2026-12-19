@@ -11,7 +11,8 @@ Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
 Done on main: Java scanning (PR 3).
-In review: SBOM and known-vulnerability matching (branch `step2/sbom`).
+Done on main: SBOM and known-vulnerability matching (PR 4).
+In review: licence policy engine (branch `step2/licence-policy`).
 
 ## Owner requirements (do not drop)
 
@@ -77,7 +78,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] SPDX 2.3 export.
 - [ ] Offline OSV database bundles for air-gapped installs; scheduled KEV/EPSS download.
 - [ ] Validate CycloneDX output against the official schema in tests.
-- [ ] Licence policy engine reading `policy/licence-policy.yaml` format.
+- [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
+- [ ] File-level licence detection for vendored C/C++ code (ScanCode Toolkit).
+- [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only) and NOTICE/attribution file generation (step 4).
 - [ ] Server API + PostgreSQL schema; upload endpoint.
 - [ ] Docker Compose + Helm chart; container image bundling the engines.
 - [ ] TeamCity build runner + quality gate (CLI `--fail-on` already provides the gate logic).
@@ -100,6 +103,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Licence policy engine: SPDX parser, YAML policy with overrides, evaluator wired into scanner after inventory; OSV-Scanner now called with `--licenses`. YamlDotNet 18.1.1 (MIT) added. 123 tests passing locally (+1 online test in CI).
 - **2026-12-19** — SBOM and SCA: OSV-Scanner adapter, CycloneDX 1.6 SBOM with vulnerabilities, minimum-elements check, KEV flag, `--sbom`/`--kev`/`--strict` CLI options, dependency fixtures. 88 tests passing locally (1 online test skipped locally, runs in CI). Version set to 0.1.0. ADR 0006.
 - **2026-12-19** — Java scanning: SpotBugs + Find Security Bugs and PMD adapters, shared SARIF importer, Java fixture (14/14 detected), CI installs engines and sets `MRSECSCAN_REQUIRE_ALL_ENGINES=1` so missing engines fail tests. 72 tests passing. Maven `target/` now ignored by source discovery.
 - **2026-12-19** — C# scanning: Roslyn security analyzers adapter (builds with `AnalysisModeSecurity=All`, injects a targets file to collect per-project SARIF error logs). 58 tests passing. ADR 0005 defers Security Code Scan (no release since 2022).
