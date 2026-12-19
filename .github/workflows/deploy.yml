@@ -26,6 +26,9 @@ jobs:
           docker run --rm mrsecscan-scanner:local engines | tee engines.txt
           ! grep -q "not installed" engines.txt
 
+      - name: TeamCity meta-runner script works in the scanner image
+        run: python3 -I tools/ci/run-teamcity-meta-runner.py mrsecscan-scanner:local fixtures/cpp
+
       - name: Compose up, scan the C++ fixture in the scanner container, upload
         working-directory: deploy/compose
         run: |

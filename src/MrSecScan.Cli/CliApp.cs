@@ -3,6 +3,7 @@ using MrSecScan.Core.Engines;
 using MrSecScan.Core.Licensing;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
+using MrSecScan.Core.Reporting;
 using MrSecScan.Core.Sarif;
 using MrSecScan.Core.Sbom;
 using MrSecScan.Engines.Cpp;
@@ -43,6 +44,9 @@ public static class CliApp
           --strict                          Exit 1 if any engine reports a warning (e.g. could not
                                             reach the vulnerability database), so CI gates never
                                             pass on incomplete results
+          --teamcity / --no-teamcity        Print TeamCity service messages (inspections, build
+                                            statistics, build problems, artifacts). On by default
+                                            when TEAMCITY_VERSION is set (inside TeamCity builds)
 
         Upload options (API key from the MRSECSCAN_API_KEY environment variable):
           --server <url>                    Server base URL (https; http only for localhost)
@@ -53,6 +57,7 @@ public static class CliApp
           --sbom <file>                     CycloneDX SBOM to store with the scan
           --allow-http                      Allow plain http to a non-local server (private
                                             networks only, e.g. Docker Compose)
+          --teamcity / --no-teamcity        Add the upload summary to the TeamCity build status
 
         Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error,
         3 upload failed.
@@ -86,8 +91,16 @@ public static class CliApp
             }
         }
 
+        args = WithTeamCityDefault(args, Environment.GetEnvironmentVariable(TeamCityMessages.DetectionVariable));
         return await RunAsync(args, output, error, DefaultEngines(new ProcessRunner(), kev), cancellationToken).ConfigureAwait(false);
     }
+
+    /// <summary>Inside a TeamCity build, turn on TeamCity output unless the user chose either way.</summary>
+    internal static string[] WithTeamCityDefault(string[] args, string? teamCityVersion) =>
+        !string.IsNullOrEmpty(teamCityVersion) && args.Length > 0 && args[0] is "scan" or "upload"
+            && !args.Contains("--teamcity") && !args.Contains("--no-teamcity")
+            ? [.. args, "--teamcity"]
+            : args;
 
     public static async Task<int> RunAsync(
         string[] args,
@@ -150,6 +163,7 @@ public static class CliApp
         var strict = false;
         var licencePolicy = LicencePolicy.Default;
         var licenceCheck = true;
+        var teamCity = false;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -193,6 +207,12 @@ public static class CliApp
                     break;
                 case "--strict":
                     strict = true;
+                    break;
+                case "--teamcity":
+                    teamCity = true;
+                    break;
+                case "--no-teamcity":
+                    teamCity = false;
                     break;
                 case "--kev":
                     // Loaded before engines are built; see RunAsync.
@@ -287,15 +307,41 @@ public static class CliApp
         await output.WriteLineAsync($"Total: {result.Findings.Count} ({string.Join(", ", bySeverity)})").ConfigureAwait(false);
         await output.WriteLineAsync($"SARIF written to {Path.GetFullPath(outputFile)}").ConfigureAwait(false);
 
+        if (teamCity)
+        {
+            var artifacts = new List<string> { Path.GetFullPath(outputFile) };
+            if (sbomFile is not null)
+            {
+                artifacts.Add(Path.GetFullPath(sbomFile));
+            }
+
+            foreach (var line in TeamCityMessages.ForScan(result, artifacts))
+            {
+                await output.WriteLineAsync(line).ConfigureAwait(false);
+            }
+        }
+
         if (strict && result.Runs.Any(r => r.Warnings.Count > 0))
         {
             await error.WriteLineAsync("Failing (--strict): one or more engines reported warnings.").ConfigureAwait(false);
+            if (teamCity)
+            {
+                var incomplete = string.Join(", ", result.Runs.Where(r => r.Warnings.Count > 0).Select(r => r.Engine));
+                await output.WriteLineAsync(TeamCityMessages.BuildProblem($"mrSecScan --strict: incomplete results from {incomplete} (see build log).", "mrsecscan_strict")).ConfigureAwait(false);
+            }
+
             return ExitPolicyFailed;
         }
 
         if (failOn is { } limit && result.Findings.Any(f => f.Raw.Severity >= limit))
         {
+            var count = result.Findings.Count(f => f.Raw.Severity >= limit);
             await error.WriteLineAsync($"Failing: findings at or above '{limit.ToWireName()}' severity.").ConfigureAwait(false);
+            if (teamCity)
+            {
+                await output.WriteLineAsync(TeamCityMessages.BuildProblem($"mrSecScan: {count} finding(s) at or above {limit.ToWireName()} severity.", "mrsecscan_fail_on_" + limit.ToWireName())).ConfigureAwait(false);
+            }
+
             return ExitPolicyFailed;
         }
 

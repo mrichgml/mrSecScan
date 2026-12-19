@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  mrSecScan meta-runner for TeamCity. Install: Project > Meta-Runners > Upload Meta-Runner (this file),
+  or copy it to <TeamCity Data Directory>/config/projects/<project id>/pluginData/metaRunners/.
+  It runs the mrSecScan scanner image with TeamCity's container wrapper (agents need Docker or Podman),
+  reports findings to the Code Inspection tab, records statistics, publishes SARIF/SBOM as artifacts,
+  fails the build at the chosen severity, and optionally uploads results to an mrSecScan server.
+  See docs/teamcity.md.
+-->
+<meta-runner name="mrSecScan: scan">
+  <description>SAST, SBOM and licence scan with mrSecScan (scanner container image)</description>
+  <settings>
+    <parameters>
+      <param name="mrsecscan.image" value="mrsecscan-scanner:0.1.0" spec="text description='Scanner image (build deploy/docker/scanner.Dockerfile and push to your registry)' validationMode='not_empty' label='Scanner image' display='normal'" />
+      <param name="mrsecscan.path" value="." spec="text description='Directory to scan, relative to the checkout directory' validationMode='not_empty' label='Path' display='normal'" />
+      <param name="mrsecscan.failOn" value="high" spec="select data_1='critical' data_2='high' data_3='medium' data_4='low' data_5='info' data_6='none' label='Fail build at severity' description='Fail the build if any finding is at or above this severity' display='normal'" />
+      <param name="mrsecscan.extraArgs" value="" spec="text description='Extra scan options, e.g. --engines clang-tidy,cppcheck --compile-commands build --strict' label='Extra options' display='normal'" />
+      <param name="mrsecscan.server" value="" spec="text description='mrSecScan server URL (https). Leave empty to skip uploading.' label='Server URL' display='normal'" />
+      <param name="mrsecscan.project" value="%system.teamcity.projectName%" spec="text description='Project name on the server' label='Server project' display='normal'" />
+      <param name="mrsecscan.apiKey" value="" spec="password description='API key for the server (store as a password parameter)' label='API key' display='normal'" />
+    </parameters>
+    <build-runners>
+      <runner name="mrSecScan" type="simpleRunner">
+        <parameters>
+          <param name="script.content"><![CDATA[#!/bin/sh
+set -eu
+fail_on="%mrsecscan.failOn%"
+gate=""
+if [ "$fail_on" != "none" ]; then gate="--fail-on $fail_on"; fi
+
+status=0
+# shellcheck disable=SC2086 # extra args and gate are intentionally split
+mrsecscan scan "%mrsecscan.path%" -o mrsecscan.sarif --sbom mrsecscan.cdx.json --teamcity $gate %mrsecscan.extraArgs% || status=$?
+if [ "$status" -gt 1 ]; then exit "$status"; fi
+
+if [ -n "%mrsecscan.server%" ]; then
+  MRSECSCAN_API_KEY="%mrsecscan.apiKey%" mrsecscan upload mrsecscan.sarif --sbom mrsecscan.cdx.json \
+    --server "%mrsecscan.server%" --project "%mrsecscan.project%" \
+    --branch "%teamcity.build.branch%" --commit "%build.vcs.number%" --teamcity
+fi
+exit "$status"
+]]></param>
+          <param name="teamcity.step.mode" value="default" />
+          <param name="use.custom.script" value="true" />
+          <param name="plugin.docker.imageId" value="%mrsecscan.image%" />
+          <param name="plugin.docker.imagePlatform" value="linux" />
+        </parameters>
+      </runner>
+    </build-runners>
+    <requirements />
+  </settings>
+</meta-runner>
