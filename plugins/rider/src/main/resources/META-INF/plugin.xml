@@ -1,0 +1,45 @@
+<!-- mrSecScan for Rider. Uses only IntelliJ Platform APIs, so it also runs in IntelliJ IDEA and CLion. -->
+<idea-plugin>
+    <id>io.github.mrichgml.mrsecscan</id>
+    <name>mrSecScan</name>
+    <vendor url="https://github.com/mrichgml/mrSecScan">mrSecScan</vendor>
+    <description><![CDATA[
+    Shows <a href="https://github.com/mrichgml/mrSecScan">mrSecScan</a> SAST, dependency and licence findings in the IDE.
+    <ul>
+      <li>Findings tool window, fed from the mrSecScan server or a local scan with the mrsecscan CLI</li>
+      <li>Gutter icons and error-stripe marks in open files</li>
+      <li>Triage (confirm, false positive, won't fix, accepted risk) recorded in the server's audit trail</li>
+      <li>Fix guidance with CWE and advisory links</li>
+    </ul>
+    Open source under the Apache License 2.0.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="mrSecScan" anchor="bottom" icon="/icons/mrsecscan.svg"
+                    factoryClass="io.github.mrichgml.mrsecscan.rider.FindingsToolWindowFactory"/>
+        <projectConfigurable parentId="tools" id="mrSecScan" displayName="mrSecScan"
+                             instance="io.github.mrichgml.mrsecscan.rider.MrSecScanConfigurable"/>
+        <notificationGroup id="mrSecScan" displayType="BALLOON"/>
+    </extensions>
+
+    <projectListeners>
+        <listener class="io.github.mrichgml.mrsecscan.rider.FindingEditorListener"
+                  topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+        <listener class="io.github.mrichgml.mrsecscan.rider.FindingsHighlightListener"
+                  topic="io.github.mrichgml.mrsecscan.rider.FindingsListener"/>
+    </projectListeners>
+
+    <actions>
+        <group id="mrSecScan.Menu" text="mrSecScan" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action id="mrSecScan.Refresh" class="io.github.mrichgml.mrsecscan.rider.RefreshFromServerAction"
+                    text="Refresh Findings from Server" description="Fetch open findings from the mrSecScan server"
+                    icon="AllIcons.Actions.Refresh"/>
+            <action id="mrSecScan.Scan" class="io.github.mrichgml.mrsecscan.rider.ScanProjectAction"
+                    text="Scan Project Locally" description="Run the mrsecscan CLI on this project"
+                    icon="AllIcons.Actions.Execute"/>
+        </group>
+    </actions>
+</idea-plugin>

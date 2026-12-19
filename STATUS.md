@@ -111,10 +111,14 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 
 ## Next up (Step 3: triage, YouTrack, Rider)
 
-- [x] YouTrack two-way sync (ADR 0011, `docs/youtrack.md`): per-project settings (`PUT /api/projects/{id}/youtrack`), issue creation at or above a severity with fingerprint duplicate guard and creation cap, fixed/reopened pushed as YouTrack commands with comments, YouTrack state changes mapped to audited triage (actor `youtrack`), background worker + `POST .../youtrack/sync`. Tests use an in-memory fake YouTrack. In review (branch `step3/youtrack`, PR 10).
+- [x] YouTrack two-way sync (ADR 0011, `docs/youtrack.md`): per-project settings (`PUT /api/projects/{id}/youtrack`), issue creation at or above a severity with fingerprint duplicate guard and creation cap, fixed/reopened pushed as YouTrack commands with comments, YouTrack state changes mapped to audited triage (actor `youtrack`), background worker + `POST .../youtrack/sync`. Tests use an in-memory fake YouTrack. Merged (PR 10).
 - [ ] Owner: try the sync against a real YouTrack project (not possible from the agent sandbox).
 - [ ] YouTrack: webhook/workflow for instant updates, copy comments, multiple YouTrack instances, per-project state maps.
-- [ ] Rider plugin (Kotlin): show server findings inline, triage from the IDE, open the YouTrack issue.
+- [x] Rider plugin (ADR 0012, `docs/rider.md`, `plugins/rider`): findings tool window with fix guidance, gutter and error-stripe marks, triage dialog (server audit trail), refresh from server, local scan via the CLI matched to server state by fingerprint, load any SARIF file, API key in the IDE password safe. Front end only, platform APIs only (also runs in IDEA/CLion). 20 unit tests in `plugins/rider/core`; CI builds the zip and runs the Plugin Verifier. In review (branch `step3/rider-plugin`, PR 11).
+- [ ] Owner: install the plugin zip in Rider and try it against the server (no IDE UI in the agent sandbox).
+- [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, filter by severity/engine, re-highlight after edits shift lines.
+- [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
+- [ ] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file.
 - [ ] VEX export (CycloneDX VEX / CSAF VEX) from triage decisions for dependency findings.
 - [ ] Accepted-risk expiry job and notifications.
 - [ ] Cross-engine deduplication on the server (same path, line and CWE).
@@ -137,6 +141,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Rider plugin (ADR 0012). Front-end IntelliJ Platform plugin in Kotlin, built against Rider 2026.2.5 (the 2026.2+ platform needs JDK 25 to build; install `openjdk-25-jdk-headless` via apt). The owner allowed JetBrains and Gradle download hosts in the agent environment; the Plugin Verifier still needs plugins.jetbrains.com, so it runs in CI only. Platform UI tests were dropped for now because the IntelliJ test framework needs a Rider solution host when the target is Rider.
 
 - **2026-12-19** — Step 3 started: YouTrack two-way sync (server). New columns via migration `YouTrackSync`. 10 new tests against an in-memory YouTrack API.
 

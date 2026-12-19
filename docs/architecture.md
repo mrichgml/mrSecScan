@@ -36,7 +36,7 @@ Status: **draft for review** (step 1). Stack and licence confirmed in ADRs 0002 
 | Server / API | REST API, ingestion, finding identity, policy, triage, audit log | ASP.NET Core on .NET 10 |
 | Intel sync worker | Mirrors OSV, NVD, GitHub Advisories, CISA KEV, EPSS, SPDX licence list; builds offline bundles | .NET worker service |
 | Web portal | Internal UI (projects, findings, SBOMs, reports) and public vulnerability disclosure form | ASP.NET Core + Blazor |
-| Rider plugin | Shows server findings inline, triage actions, fix guidance, local scan trigger | IntelliJ Platform (Kotlin) frontend; ReSharper (C#) backend only if needed |
+| Rider plugin | Shows server findings inline, triage actions, fix guidance, local scan trigger | IntelliJ Platform (Kotlin) front end only (ADR 0012) |
 | TeamCity plugin | Build runner + build feature: run CLI, publish reports tab, quality gate, link to server | TeamCity plugin SDK (Kotlin) |
 | YouTrack integration | Create/update issues from findings, sync state both ways, deduplicate | YouTrack REST API + webhooks, server-side |
 | Reporting | HTML/PDF/CSV reports, SBOM/VEX/CSAF exports, compliance evidence packs | Server module |
@@ -73,5 +73,5 @@ mrSecScan follows its own rules: it scans itself in CI, publishes its own SBOM w
 ## Open questions
 
 - Blazor vs a TypeScript SPA for the portal (affects contributor pool).
-- Whether the Rider plugin needs a ReSharper backend component or can work from the frontend alone.
+- ~~Whether the Rider plugin needs a ReSharper backend component~~ Resolved: front end only (ADR 0012).
 - Database choice is PostgreSQL only; SQLite for CLI-only mode?

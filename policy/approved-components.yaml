@@ -146,3 +146,51 @@ components:
     pinned: tests/MrSecScan.Tests/packages.lock.json
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Kotlin (compiler, Gradle plugin, standard library)
+    kind: library
+    licence: Apache-2.0
+    usage: build_tool (stdlib is provided by the IDE at run time, not bundled)
+    source: https://github.com/JetBrains/kotlin
+    pinned: 2.4.0 (plugins/rider/build.gradle.kts)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: IntelliJ Platform Gradle Plugin
+    kind: tool
+    licence: Apache-2.0
+    usage: build_tool
+    source: https://github.com/JetBrains/intellij-platform-gradle-plugin
+    pinned: 2.20.1
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: IntelliJ Platform APIs (via the Rider SDK)
+    kind: library
+    licence: Apache-2.0 (IntelliJ Platform, github.com/JetBrains/intellij-community); the Rider SDK used to compile is a JetBrains product and is not redistributed (ADR 0012)
+    usage: provided_by_ide
+    source: https://github.com/JetBrains/intellij-community
+    pinned: Rider 2026.2.5, since-build 262
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Gson
+    kind: library
+    licence: Apache-2.0
+    usage: provided_by_ide (compileOnly in plugins/rider/core; the IDE bundles it)
+    source: https://github.com/google/gson
+    pinned: 2.13.2 for compiling and tests
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Gradle (wrapper)
+    kind: tool
+    licence: Apache-2.0
+    usage: build_tool
+    source: https://gradle.org
+    pinned: 9.2.1 with distributionSha256Sum (plugins/rider/gradle/wrapper)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: JUnit 5
+    kind: library
+    licence: EPL-2.0
+    usage: test_only
+    source: https://junit.org
+    pinned: 5.13.4
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19

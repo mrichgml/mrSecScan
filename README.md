@@ -34,6 +34,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Deployment](docs/deployment.md) (container images, Docker Compose, Helm)
 - [TeamCity](docs/teamcity.md) (meta-runner, Kotlin DSL, what shows up in builds)
 - [YouTrack](docs/youtrack.md) (two-way issue sync)
+- [Rider plugin](docs/rider.md)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project
