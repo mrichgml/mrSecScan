@@ -1,0 +1,17 @@
+rules:
+  - id: mrsecscan.csharp.xxe-xml-resolver
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      XML external entities can be resolved (XmlUrlResolver or DtdProcessing.Parse), which allows
+      XXE attacks: file disclosure and server-side request forgery. Leave XmlResolver null and DTD
+      processing prohibited for untrusted XML.
+    metadata:
+      cwe: CWE-611
+      mrsecscan-severity: high
+      references: [https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html]
+    pattern-either:
+      - pattern: $X.XmlResolver = new XmlUrlResolver()
+      - pattern: new $T { ..., XmlResolver = new XmlUrlResolver(), ... }
+      - pattern: $X.DtdProcessing = DtdProcessing.Parse
+      - pattern: new $T { ..., DtdProcessing = DtdProcessing.Parse, ... }

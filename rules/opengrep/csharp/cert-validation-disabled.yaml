@@ -1,0 +1,24 @@
+rules:
+  - id: mrsecscan.csharp.cert-validation-disabled
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      TLS certificate validation is disabled: this callback accepts every certificate, so
+      connections can be intercepted. Remove the callback or validate the certificate chain.
+    metadata:
+      cwe: CWE-295
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/295.html]
+    pattern-either:
+      - pattern: |
+          $X.ServerCertificateCustomValidationCallback = ($A, $B, $C, $D) => true
+      - pattern: |
+          new $T { ..., ServerCertificateCustomValidationCallback = ($A, $B, $C, $D) => true, ... }
+      - pattern: |
+          ServicePointManager.ServerCertificateValidationCallback = ($A, $B, $C, $D) => true
+      - pattern: |
+          $X.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator
+      - pattern: |
+          new $T { ..., ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator, ... }
+      - pattern: |
+          new RemoteCertificateValidationCallback(($A, $B, $C, $D) => true)

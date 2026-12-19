@@ -1,0 +1,20 @@
+rules:
+  - id: mrsecscan.csharp.open-redirect
+    languages: [csharp]
+    severity: WARNING
+    message: >-
+      A request parameter is used as a redirect target. An attacker can send users to a malicious
+      site. Use LocalRedirect, or check Url.IsLocalUrl before redirecting.
+    metadata:
+      cwe: CWE-601
+      mrsecscan-severity: medium
+      references: [https://learn.microsoft.com/aspnet/core/security/preventing-open-redirects]
+    patterns:
+      - pattern-inside: |
+          public $R $ACTION(..., string $URL, ...) { ... }
+      - pattern-either:
+          - pattern: Redirect($URL)
+          - pattern: RedirectPermanent($URL)
+          - pattern: new RedirectResult($URL)
+      - pattern-not-inside: |
+          if (<... Url.IsLocalUrl($URL) ...>) { ... }

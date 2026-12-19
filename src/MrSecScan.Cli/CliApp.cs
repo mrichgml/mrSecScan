@@ -9,6 +9,7 @@ using MrSecScan.Core.Sbom;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
 using MrSecScan.Engines.Java;
+using MrSecScan.Engines.Opengrep;
 using MrSecScan.Engines.Sca;
 
 namespace MrSecScan.Cli;
@@ -70,6 +71,7 @@ public static class CliApp
         new RoslynAnalyzersAdapter(runner),
         new SpotBugsAdapter(runner),
         new PmdAdapter(runner),
+        new OpengrepAdapter(runner),
         new OsvScannerAdapter(runner, kev),
     ];
 

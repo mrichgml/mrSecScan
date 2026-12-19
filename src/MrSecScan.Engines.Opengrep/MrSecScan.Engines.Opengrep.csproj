@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MrSecScan.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MrSecScan.Core\MrSecScan.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Ship the mrSecScan rule pack (rules/opengrep, Apache-2.0) next to the binaries. Rule test files are not copied. -->
+  <ItemGroup>
+    <None Include="..\..\rules\opengrep\**\*.yaml" Link="rules\opengrep\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

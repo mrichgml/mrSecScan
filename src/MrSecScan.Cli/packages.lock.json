@@ -31,6 +31,12 @@
           "MrSecScan.Core": "[0.1.0, )"
         }
       },
+      "mrsecscan.engines.opengrep": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[0.1.0, )"
+        }
+      },
       "mrsecscan.engines.sca": {
         "type": "Project",
         "dependencies": {
