@@ -132,6 +132,13 @@ public static class SarifWriter
             }
         }
 
+        if (raw.Licence is { } licenceDetails)
+        {
+            properties["purl"] = licenceDetails.Purl;
+            properties["licence"] = licenceDetails.Expression;
+            properties["policyResult"] = licenceDetails.Decision.ToString().ToLowerInvariant();
+        }
+
         return new JsonObject
         {
             ["ruleId"] = raw.RuleId,

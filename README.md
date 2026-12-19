@@ -28,7 +28,8 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Findings data model](docs/data-model.md)
 - [Compliance requirements matrix](docs/compliance/requirements-matrix.md)
 - [Roadmap](docs/roadmap.md)
-- [Open source policy](docs/open-source-policy.md)
+- [Open source policy](docs/open-source-policy.md) (rules for mrSecScan's own dependencies)
+- [Licence policy](docs/licence-policy.md) (how mrSecScan checks the licences of your dependencies)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project

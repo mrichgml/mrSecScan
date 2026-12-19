@@ -1,5 +1,6 @@
 using MrSecScan.Core;
 using MrSecScan.Core.Engines;
+using MrSecScan.Core.Licensing;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
 using MrSecScan.Core.Sarif;
@@ -34,6 +35,9 @@ public static class CliApp
                                             (critical, high, medium, low, info)
           --sbom <file>                     Write a CycloneDX 1.6 SBOM (needs the osv-scanner engine)
           --kev <file>                      CISA KEV catalogue JSON; listed CVEs raise severity
+          --licence-policy <file>           Licence policy YAML (default: built-in policy, see
+                                            docs/licence-policy.md)
+          --no-licence-check                Do not evaluate component licences
           --strict                          Exit 1 if any engine reports a warning (e.g. could not
                                             reach the vulnerability database), so CI gates never
                                             pass on incomplete results
@@ -125,6 +129,8 @@ public static class CliApp
         Severity? failOn = null;
         string? sbomFile = null;
         var strict = false;
+        var licencePolicy = LicencePolicy.Default;
+        var licenceCheck = true;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -149,6 +155,22 @@ public static class CliApp
                         return ExitUsage;
                     }
 
+                    break;
+                case "--licence-policy":
+                    var policyFile = Next();
+                    try
+                    {
+                        licencePolicy = LicencePolicy.Load(policyFile ?? string.Empty);
+                    }
+                    catch (Exception ex) when (ex is IOException or FormatException or UnauthorizedAccessException or YamlDotNet.Core.YamlException)
+                    {
+                        await error.WriteLineAsync($"Could not read licence policy '{policyFile}': {ex.Message}").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    break;
+                case "--no-licence-check":
+                    licenceCheck = false;
                     break;
                 case "--strict":
                     strict = true;
@@ -212,7 +234,8 @@ public static class CliApp
             }
         }
 
-        var result = await new Scanner(chosen).ScanAsync(new ScanContext(root, compileCommands), cancellationToken).ConfigureAwait(false);
+        var evaluator = licenceCheck ? new LicenceEvaluator(licencePolicy) : null;
+        var result = await new Scanner(chosen, evaluator).ScanAsync(new ScanContext(root, compileCommands), cancellationToken).ConfigureAwait(false);
         await File.WriteAllTextAsync(outputFile, SarifWriter.Write(result), cancellationToken).ConfigureAwait(false);
 
         foreach (var run in result.Runs)

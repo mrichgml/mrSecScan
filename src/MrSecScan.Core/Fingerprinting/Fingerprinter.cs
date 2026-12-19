@@ -12,6 +12,7 @@ namespace MrSecScan.Core.Fingerprinting;
 ///   fingerprint = sha256("v1|" + ruleId + "|" + logicalLocation + "|" + path + "|" + snippetHash + "|" + n)
 /// where n is the 0-based index among findings in the same scan that would otherwise collide.
 /// The line number is deliberately excluded so that code moving within a file keeps its identity.
+/// Licence findings use: sha256("v1|lic|" + manifest path + "|" + purl without version + "|" + expression).
 /// Dependency vulnerabilities use: sha256("v1|dep|" + manifest path + "|" + purl without version + "|" + advisory id).
 /// </summary>
 public sealed partial class Fingerprinter(string root)
@@ -38,6 +39,11 @@ public sealed partial class Fingerprinter(string root)
                 // Identity is the component (without version) plus advisory, per docs/data-model.md.
                 snippetHash = string.Empty;
                 baseKey = string.Join('|', "v1", "dep", raw.Location.Path, dependency.PurlWithoutVersion, raw.RuleId);
+            }
+            else if (raw.Kind == FindingKind.Licence && raw.Licence is { } licence)
+            {
+                snippetHash = string.Empty;
+                baseKey = string.Join('|', "v1", "lic", raw.Location.Path, licence.PurlWithoutVersion, licence.Expression ?? "none");
             }
             else
             {

@@ -112,4 +112,35 @@ public class CliSbomTests
 
         Assert.Equal(CliApp.ExitPolicyFailed, code);
     }
+
+    [Fact]
+    public async Task Bad_licence_policy_is_usage_error()
+    {
+        using var dir = new TempDirectory();
+        var policy = dir.Write("p.yaml", "version: 9");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(["scan", dir.Path, "--licence-policy", policy], output, error, [new FakeEngine("x")], CancellationToken.None);
+
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("licence policy", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Licence_findings_can_fail_the_gate_or_be_turned_off()
+    {
+        using var dir = new TempDirectory();
+        var engine = new FakeEngine("inventory")
+        {
+            Components = [new Component("pkg:maven/g/a@1", "Maven", "g", "a", "1", "pom.xml", [], ["AGPL-3.0-only"])],
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var sarif = Path.Combine(dir.Path, "o.sarif");
+
+        Assert.Equal(CliApp.ExitPolicyFailed, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high"], output, error, [engine], CancellationToken.None));
+        Assert.Contains("licence-forbidden", await File.ReadAllTextAsync(sarif), StringComparison.Ordinal);
+        Assert.Equal(CliApp.ExitOk, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high", "--no-licence-check"], output, error, [engine], CancellationToken.None));
+    }
 }

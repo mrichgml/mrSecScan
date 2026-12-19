@@ -17,7 +17,17 @@ public sealed record RawFinding(
     SourceLocation Location,
     IReadOnlyList<string> Cwes,
     FindingKind Kind = FindingKind.Sast,
-    DependencyDetails? Dependency = null);
+    DependencyDetails? Dependency = null,
+    LicenceDetails? Licence = null);
+
+/// <summary>A component whose licence is not allowed outright by policy.</summary>
+/// <param name="Purl">Package URL including version.</param>
+/// <param name="Expression">SPDX expression found, or null if none.</param>
+/// <param name="Decision">Policy outcome.</param>
+public sealed record LicenceDetails(string Purl, string? Expression, Licensing.LicenceDecision Decision)
+{
+    public string PurlWithoutVersion => new DependencyDetails(Purl, [], null, [], false).PurlWithoutVersion;
+}
 
 public enum FindingKind
 {
