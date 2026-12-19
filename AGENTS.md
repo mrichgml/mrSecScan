@@ -21,6 +21,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/server.md`, `src/MrSecScan.Server` | Server API, PostgreSQL schema (EF Core migrations), triage rules |
 | `docs/deployment.md`, `deploy/` | Dockerfiles, Docker Compose, Helm chart |
 | `docs/teamcity.md`, `deploy/teamcity`, `Core/Reporting/TeamCityMessages.cs` | TeamCity meta-runner, Kotlin DSL example, service messages |
+| `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |
 | `rules/opengrep` | mrSecScan's own Opengrep rules (Apache-2.0) with rule tests; see its README |
 
 ## Rules

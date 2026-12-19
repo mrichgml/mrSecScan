@@ -79,6 +79,8 @@ All `/api` routes need the `X-Api-Key` header.
 | `GET /api/projects/{id}/findings?state=&severity=&kind=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |
 | `POST /api/findings/{id}/triage` | `{state, reason, expires}` |
+| `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
+| `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 
 ## Tests
 

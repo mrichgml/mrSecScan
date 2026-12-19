@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
+using MrSecScan.Server.Integrations.YouTrack;
 
 namespace MrSecScan.Server.Api;
 
@@ -78,6 +79,42 @@ public static class Endpoints
             var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, request.Sbom, Actor(user), ct).ConfigureAwait(false);
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
         }).DisableAntiforgery();
+
+        api.MapPut("/projects/{id:guid}/youtrack", async (Guid id, YouTrackSettingsRequest request, AppDbContext db, CancellationToken ct) =>
+        {
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var minSeverity = request.MinSeverity ?? "high";
+            if (!Severities.Contains(minSeverity))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["minSeverity"] = ["Use critical, high, medium, low or info."] });
+            }
+
+            if (request.Project is { } shortName && (shortName.Length is 0 or > 100 || !shortName.All(c => char.IsLetterOrDigit(c) || c is '_' or '-')))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["project"] = ["Use the YouTrack project short name (letters, digits, _ and -)."] });
+            }
+
+            project.YouTrackProject = request.Project;
+            project.YouTrackMinSeverity = minSeverity;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Results.Ok(ToDto(project));
+        });
+
+        api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, CancellationToken ct) =>
+        {
+            if (!options.CurrentValue.IsConfigured)
+            {
+                return Results.Problem("YouTrack is not configured on this server (MrSecScan:YouTrack:BaseUrl and Token).", statusCode: 409);
+            }
+
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            return project is null ? Results.NotFound() : Results.Ok(await sync.SyncAsync(project, ct).ConfigureAwait(false));
+        });
 
         api.MapGet("/projects/{id:guid}/scans", async (Guid id, AppDbContext db, CancellationToken ct) =>
             await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).Take(100)
@@ -181,8 +218,8 @@ public static class Endpoints
 
     private static string Actor(ClaimsPrincipal user) => user.Identity?.Name ?? "unknown";
 
-    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt);
+    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity);
 
     private static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
-        f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId);
+        f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState);
 }

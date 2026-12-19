@@ -42,8 +42,13 @@ public sealed class ServerFixture : WebApplicationFactory<ScanIngestionService>
 
     private string ConnectionString => new NpgsqlConnectionStringBuilder(BaseConnectionString) { Database = _database }.ConnectionString;
 
+    /// <summary>Extra host configuration for a test (settings, replaced services).</summary>
+    public Action<IWebHostBuilder>? Configure { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
+        Configure?.Invoke(builder);
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
         builder.UseSetting("MrSecScan:ApiKeys:0:Name", "ci-bot");
@@ -82,7 +87,7 @@ public sealed class ServerApiTests : IAsyncLifetime
 
     public async Task DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
 
-    private static string Sarif(params (string Engine, string Rule, string Path, int Line, Severity Severity)[] items)
+    internal static string Sarif(params (string Engine, string Rule, string Path, int Line, Severity Severity)[] items)
     {
         var raws = items.Select(i => new RawFinding(i.Engine, i.Rule, $"{i.Rule} in {i.Path}", i.Severity, new SourceLocation(i.Path, i.Line, null, null), ["CWE-476"])).ToList();
         var findings = raws.Select(r => new Finding(r, Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(r.RuleId + r.Location.Path))), new string('b', 64))).ToList();
@@ -92,14 +97,14 @@ public sealed class ServerApiTests : IAsyncLifetime
         return SarifWriter.Write(new ScanResult("/repo", now, now, engines, findings));
     }
 
-    private static async Task<IngestionSummary> UploadAsync(HttpClient client, string sarif, string branch = "main")
+    internal static async Task<IngestionSummary> UploadAsync(HttpClient client, string sarif, string branch = "main")
     {
         var response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("demo", branch, "abc123", sarif, null));
         Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         return (await response.Content.ReadFromJsonAsync<IngestionSummary>())!;
     }
 
-    private static async Task<List<FindingDto>> FindingsAsync(HttpClient client, Guid projectId, string query = "") =>
+    internal static async Task<List<FindingDto>> FindingsAsync(HttpClient client, Guid projectId, string query = "") =>
         (await client.GetFromJsonAsync<List<FindingDto>>($"/api/projects/{projectId}/findings{query}"))!;
 
     [RequiresPostgresFact]

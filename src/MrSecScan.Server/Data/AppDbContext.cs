@@ -22,6 +22,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasIndex(p => p.Name).IsUnique();
             e.Property(p => p.Name).HasMaxLength(200);
             e.Property(p => p.DefaultBranch).HasMaxLength(200);
+            e.Property(p => p.YouTrackProject).HasMaxLength(100);
+            e.Property(p => p.YouTrackMinSeverity).HasMaxLength(16).HasDefaultValue("high");
         });
 
         modelBuilder.Entity<Scan>(e =>
@@ -42,6 +44,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(f => f.State).HasMaxLength(32);
             e.Property(f => f.Severity).HasMaxLength(16);
             e.Property(f => f.Kind).HasMaxLength(32);
+            e.Property(f => f.YouTrackIssueId).HasMaxLength(64);
+            e.Property(f => f.YouTrackLastState).HasMaxLength(100);
+            e.Property(f => f.YouTrackPushedState).HasMaxLength(32);
+            e.HasIndex(f => f.YouTrackIssueId);
         });
 
         modelBuilder.Entity<FindingOccurrence>(e =>
