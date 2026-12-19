@@ -38,14 +38,15 @@ jobs:
       - name: Test
         run: dotnet test --no-build -c Release --logger "trx;LogFileName=results.trx"
 
-      - name: Scan C++ fixture with the CLI
+      - name: Scan fixtures with the CLI
         run: |
-          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/cpp -o fixture.sarif
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/cpp -o fixture-cpp.sarif
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/csharp -o fixture-csharp.sarif
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: results
           path: |
-            fixture.sarif
+            fixture-*.sarif
             tests/**/TestResults/*.trx

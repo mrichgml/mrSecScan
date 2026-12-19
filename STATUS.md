@@ -8,7 +8,8 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 **Step 2 of 4: Core scanning service** — in progress (owner go-ahead 2026-12-19).
 Step 1 (foundation and compliance map) is complete.
-First slice (PR from branch `step2/core-and-cpp`): .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI.
+Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
+In review: C# scanning (branch `step2/csharp`).
 
 ## Owner requirements (do not drop)
 
@@ -59,7 +60,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
 - [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
-- [ ] C# adapters: Roslyn analyzers, Security Code Scan (check maintenance first). Fixture `fixtures/csharp`.
+- [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
+- [ ] Opengrep rules for C# known misses (HttpClientHandler cert bypass, XmlUrlResolver XXE, open redirect).
+- [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
 - [ ] Java adapters: SpotBugs + FindSecBugs, PMD. Fixture `fixtures/java`.
 - [ ] Opengrep adapter + initial rule set (hard-coded credentials, injection).
 - [ ] SBOM generation (Syft / CycloneDX tools) and SBOM minimum-elements validator.
@@ -87,6 +90,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — C# scanning: Roslyn security analyzers adapter (builds with `AnalysisModeSecurity=All`, injects a targets file to collect per-project SARIF error logs). 58 tests passing. ADR 0005 defers Security Code Scan (no release since 2022).
 - **2026-12-19** — Licence check on PR 1 flagged xunit.abstractions 2.0.3 as non-standard (old licenseUrl). Verified Apache-2.0; added documented override in `osv-scanner.toml`.
 - **2026-12-19** — Step 2 first slice: .NET 10 solution, core model, fingerprinting v1, SARIF writer, clang-tidy + Cppcheck adapters, CLI, C++ fixture; 45 tests passing locally (clang-tidy 18.1.3, Cppcheck 2.13.0). Branch `step2/core-and-cpp`.
 - **2026-12-19** — Owner confirmed Apache 2.0 (ADR 0002) and .NET 10 + Kotlin stack (ADR 0004); both ADRs now Accepted.

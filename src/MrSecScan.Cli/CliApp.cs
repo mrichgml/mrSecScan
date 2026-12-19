@@ -4,6 +4,7 @@ using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
 using MrSecScan.Core.Sarif;
 using MrSecScan.Engines.Cpp;
+using MrSecScan.Engines.DotNet;
 
 namespace MrSecScan.Cli;
 
@@ -36,6 +37,7 @@ public static class CliApp
     [
         new ClangTidyAdapter(runner),
         new CppcheckAdapter(runner),
+        new RoslynAnalyzersAdapter(runner),
     ];
 
     public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken) =>

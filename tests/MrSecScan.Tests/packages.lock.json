@@ -103,13 +103,20 @@
         "type": "Project",
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )",
-          "MrSecScan.Engines.Cpp": "[1.0.0, )"
+          "MrSecScan.Engines.Cpp": "[1.0.0, )",
+          "MrSecScan.Engines.DotNet": "[1.0.0, )"
         }
       },
       "mrsecscan.core": {
         "type": "Project"
       },
       "mrsecscan.engines.cpp": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[1.0.0, )"
+        }
+      },
+      "mrsecscan.engines.dotnet": {
         "type": "Project",
         "dependencies": {
           "MrSecScan.Core": "[1.0.0, )"

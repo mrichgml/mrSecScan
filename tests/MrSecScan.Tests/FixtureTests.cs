@@ -2,28 +2,31 @@ using System.Text.Json;
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Processes;
 using MrSecScan.Engines.Cpp;
+using MrSecScan.Engines.DotNet;
 
 namespace MrSecScan.Tests;
 
 /// <summary>
-/// Runs the real engines against fixtures/cpp and checks every expected finding is still reported.
+/// Runs the real engines against the fixtures and checks every expected finding is still reported.
 /// Guards against engine upgrades or adapter changes silently losing detections.
 /// </summary>
-public class CppFixtureTests
+public class FixtureTests
 {
-    private static readonly string FixtureRoot = Path.Combine(Repo.Root, "fixtures", "cpp");
-
     [RequiresToolFact("clang-tidy")]
-    public Task ClangTidy_finds_all_expected_issues() => AssertExpected(new ClangTidyAdapter(new ProcessRunner()));
+    public Task ClangTidy_finds_all_expected_issues() => AssertExpected("cpp", new ClangTidyAdapter(new ProcessRunner()));
 
     [RequiresToolFact("cppcheck")]
-    public Task Cppcheck_finds_all_expected_issues() => AssertExpected(new CppcheckAdapter(new ProcessRunner()));
+    public Task Cppcheck_finds_all_expected_issues() => AssertExpected("cpp", new CppcheckAdapter(new ProcessRunner()));
 
-    private static async Task AssertExpected(IEngineAdapter engine)
+    [RequiresToolFact("dotnet")]
+    public Task Roslyn_finds_all_expected_issues() => AssertExpected("csharp", new RoslynAnalyzersAdapter(new ProcessRunner()));
+
+    private static async Task AssertExpected(string fixture, IEngineAdapter engine)
     {
-        var run = await engine.RunAsync(new ScanContext(FixtureRoot), CancellationToken.None);
+        var fixtureRoot = Path.Combine(Repo.Root, "fixtures", fixture);
+        var run = await engine.RunAsync(new ScanContext(fixtureRoot), CancellationToken.None);
 
-        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(FixtureRoot, "expected.json")));
+        using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(fixtureRoot, "expected.json")));
         var expected = doc.RootElement.GetProperty("expected").EnumerateArray()
             .Where(e => e.GetProperty("engine").GetString() == engine.Name)
             .ToList();
