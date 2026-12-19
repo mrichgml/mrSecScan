@@ -1,0 +1,77 @@
+# Default values for mrsecscan. See docs/deployment.md.
+
+image:
+  # No public registry yet: build deploy/docker/server.Dockerfile and push it to your own registry.
+  repository: mrsecscan-server
+  tag: ""            # defaults to the chart appVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+replicaCount: 1
+
+# PostgreSQL connection. Use an external, managed or operator-run PostgreSQL (14+) in production.
+database:
+  # Name of an existing Secret holding the full Npgsql connection string, e.g.
+  #   kubectl create secret generic mrsecscan-db --from-literal=connectionString='Host=...;Database=mrsecscan;Username=...;Password=...'
+  existingSecret: ""
+  existingSecretKey: connectionString
+  # Or let the chart build the string (the password still comes from a Secret).
+  host: ""
+  port: 5432
+  name: mrsecscan
+  username: mrsecscan
+  passwordSecret: ""          # existing Secret name
+  passwordSecretKey: password
+  sslMode: Require
+
+# Apply EF Core migrations when the server starts (EF Core takes a database lock, so replicas are safe).
+migrateOnStartup: true
+
+# API keys: Secret with keys named after the key's owner and values = lower-case hex SHA-256 of the key, e.g.
+#   kubectl create secret generic mrsecscan-api-keys --from-literal=teamcity=$(printf '%s' "$KEY" | sha256sum | cut -d' ' -f1)
+apiKeys:
+  existingSecret: ""
+  # Owner names to read from the Secret (one entry per key).
+  names: []
+
+# Development only: a single-replica PostgreSQL inside the release (no backups, no HA).
+devPostgres:
+  enabled: false
+  image: postgres:16
+  storage: 5Gi
+  storageClassName: ""
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: mrsecscan.example.org
+      paths: ["/"]
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+podSecurityContext:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: [ALL]
+
+extraEnv: []
+nodeSelector: {}
+tolerations: []
+affinity: {}

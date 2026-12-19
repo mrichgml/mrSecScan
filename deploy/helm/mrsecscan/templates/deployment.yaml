@@ -1,0 +1,115 @@
+{{- $db := .Values.database -}}
+{{- if and (not $db.existingSecret) (not $db.host) (not .Values.devPostgres.enabled) -}}
+{{- fail "Set database.existingSecret, database.host (+ passwordSecret), or devPostgres.enabled=true" -}}
+{{- end -}}
+{{- if and $db.host (not $db.existingSecret) (not $db.passwordSecret) -}}
+{{- fail "database.host needs database.passwordSecret" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "mrsecscan.fullname" . }}
+  labels:
+    {{- include "mrsecscan.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "mrsecscan.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "mrsecscan.selectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: server
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            {{- if $db.existingSecret }}
+            - name: ConnectionStrings__Default
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $db.existingSecret }}
+                  key: {{ $db.existingSecretKey }}
+            {{- else }}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  {{- if $db.host }}
+                  name: {{ $db.passwordSecret }}
+                  key: {{ $db.passwordSecretKey }}
+                  {{- else }}
+                  name: {{ include "mrsecscan.devPostgresName" . }}
+                  key: password
+                  {{- end }}
+            - name: ConnectionStrings__Default
+              {{- if $db.host }}
+              value: "Host={{ $db.host }};Port={{ $db.port }};Database={{ $db.name }};Username={{ $db.username }};Password=$(DB_PASSWORD);SSL Mode={{ $db.sslMode }}"
+              {{- else }}
+              value: "Host={{ include "mrsecscan.devPostgresName" . }};Port=5432;Database=mrsecscan;Username=mrsecscan;Password=$(DB_PASSWORD)"
+              {{- end }}
+            {{- end }}
+            - name: MrSecScan__MigrateOnStartup
+              value: {{ .Values.migrateOnStartup | quote }}
+            {{- range $i, $name := .Values.apiKeys.names }}
+            - name: MrSecScan__ApiKeys__{{ $i }}__Name
+              value: {{ $name | quote }}
+            - name: MrSecScan__ApiKeys__{{ $i }}__Sha256
+              valueFrom:
+                secretKeyRef:
+                  name: {{ required "apiKeys.existingSecret is required when apiKeys.names is set" $.Values.apiKeys.existingSecret }}
+                  key: {{ $name }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

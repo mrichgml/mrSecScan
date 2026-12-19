@@ -51,6 +51,8 @@ public static class CliApp
                                             marks missing findings as fixed
           --commit <sha>                    Commit scanned
           --sbom <file>                     CycloneDX SBOM to store with the scan
+          --allow-http                      Allow plain http to a non-local server (private
+                                            networks only, e.g. Docker Compose)
 
         Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error,
         3 upload failed.

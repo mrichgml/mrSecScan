@@ -1,0 +1,68 @@
+# mrSecScan on a single machine: PostgreSQL + server, plus the scanner as an on-demand tool.
+# See docs/deployment.md. Quick start (from this directory):
+#   ./generate-env.sh > .env       # creates passwords and an API key; prints the key once
+#   docker compose up -d --build
+#   curl http://127.0.0.1:8080/health
+name: mrsecscan
+
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mrsecscan
+      POSTGRES_USER: mrsecscan
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mrsecscan -d mrsecscan"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [backend]
+
+  server:
+    image: ${MRSECSCAN_SERVER_IMAGE:-mrsecscan-server:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/server.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=postgres;Database=mrsecscan;Username=mrsecscan;Password=${POSTGRES_PASSWORD}"
+      MrSecScan__ApiKeys__0__Name: ${MRSECSCAN_API_KEY_NAME:-ci}
+      MrSecScan__ApiKeys__0__Sha256: ${MRSECSCAN_API_KEY_SHA256:?set MRSECSCAN_API_KEY_SHA256 in .env}
+    # Bound to localhost: put a TLS reverse proxy in front before exposing it to other machines.
+    ports:
+      - "${MRSECSCAN_BIND:-127.0.0.1}:${MRSECSCAN_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    networks: [backend, frontend]
+
+  # On-demand scanner. Example (scans the directory in SCAN_DIR and uploads to the server):
+  #   SCAN_DIR=$PWD/my-repo docker compose run --rm scanner scan /src -o /src/mrsecscan.sarif
+  #   SCAN_DIR=$PWD/my-repo docker compose run --rm -e MRSECSCAN_API_KEY=<key> scanner \
+  #     upload /src/mrsecscan.sarif --server http://server:8080 --allow-http --project my-repo --branch main
+  scanner:
+    image: ${MRSECSCAN_SCANNER_IMAGE:-mrsecscan-scanner:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+    profiles: [tools]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+volumes:
+  pgdata:
+
+networks:
+  backend:
+    internal: true
+  frontend:

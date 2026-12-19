@@ -98,6 +98,38 @@ components:
     pinned: 10.0.16 (tests/MrSecScan.Tests/packages.lock.json)
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: .NET container images (mcr.microsoft.com/dotnet/sdk, aspnet)
+    kind: tool
+    licence: MIT (.NET); Ubuntu 24.04 base packages under their own open source licences
+    usage: base image (deploy/docker)
+    source: https://github.com/dotnet/dotnet-docker
+    pinned: "10.0 tag; pin by digest when images are published"
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: OpenJDK 21 and Apache Maven (Ubuntu packages)
+    kind: tool
+    licence: GPL-2.0-only WITH Classpath-exception-2.0 / Apache-2.0
+    usage: separate_process (scanner image; builds Java code for SpotBugs)
+    source: https://packages.ubuntu.com/noble/openjdk-21-jdk-headless, https://maven.apache.org/
+    pinned: Ubuntu 24.04 packages
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: golang image (build stage only, compiles OSV-Scanner)
+    kind: tool
+    licence: BSD-3-Clause
+    usage: build_only
+    source: https://hub.docker.com/_/golang
+    pinned: "1.27"
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Helm, kind, azure/setup-helm, helm/kind-action
+    kind: tool
+    licence: Apache-2.0 / Apache-2.0 / MIT / Apache-2.0
+    usage: ci_only (chart lint and install test)
+    source: https://helm.sh, https://kind.sigs.k8s.io
+    pinned: helm v3.19.0, kind v0.30.0
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

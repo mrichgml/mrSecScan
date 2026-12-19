@@ -1,0 +1,13 @@
+mrSecScan server installed as {{ include "mrsecscan.fullname" . }}.
+{{- if .Values.devPostgres.enabled }}
+
+WARNING: devPostgres is for evaluation only (single replica, no backups). Use an external PostgreSQL in production.
+{{- end }}
+{{- if not .Values.apiKeys.names }}
+
+No API keys configured: uploads and API calls will be rejected. See apiKeys in values.yaml.
+{{- end }}
+
+Check it:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mrsecscan.fullname" . }} 8080:{{ .Values.service.port }}
+  curl http://127.0.0.1:8080/health

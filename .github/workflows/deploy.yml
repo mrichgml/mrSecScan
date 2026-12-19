@@ -1,0 +1,86 @@
+name: deploy
+
+# Builds the container images and tests the Docker Compose and Helm deployments.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build images
+        run: |
+          docker build -f deploy/docker/server.Dockerfile -t mrsecscan-server:local .
+          docker build -f deploy/docker/scanner.Dockerfile -t mrsecscan-scanner:local .
+
+      - name: Scanner image runs every engine
+        run: |
+          docker run --rm mrsecscan-scanner:local engines | tee engines.txt
+          ! grep -q "not installed" engines.txt
+
+      - name: Compose up, scan the C++ fixture in the scanner container, upload
+        working-directory: deploy/compose
+        run: |
+          ./generate-env.sh > .env 2> key.txt
+          KEY="$(sed 's/.*: //' key.txt)"
+          docker compose up -d --no-build --wait
+          curl -fsS http://127.0.0.1:8080/health
+          cp -r ../../fixtures/cpp /tmp/cpp && chmod -R a+rwX /tmp/cpp
+          SCAN_DIR=/tmp/cpp docker compose run --rm scanner scan /src -o /src/mrsecscan.sarif
+          SCAN_DIR=/tmp/cpp docker compose run --rm -e MRSECSCAN_API_KEY="$KEY" scanner \
+            upload /src/mrsecscan.sarif --server http://server:8080 --allow-http --project cpp-fixture --branch main
+          curl -fsS -H "X-Api-Key: $KEY" http://127.0.0.1:8080/api/projects | grep -q cpp-fixture
+
+      - name: Logs
+        if: failure()
+        working-directory: deploy/compose
+        run: docker compose logs
+
+  helm:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+
+      - name: Lint and render
+        run: |
+          helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml
+          helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/external-values.yaml
+          helm template t deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml > /dev/null
+          if helm template t deploy/helm/mrsecscan > /dev/null 2>&1; then echo "expected missing-database error"; exit 1; fi
+
+      - uses: helm/kind-action@v1
+        with:
+          version: v0.30.0
+          cluster_name: mrsecscan
+
+      - name: Install into kind and check health
+        run: |
+          docker build -f deploy/docker/server.Dockerfile -t mrsecscan-server:ci .
+          kind load docker-image mrsecscan-server:ci --name mrsecscan
+          KEY="$(openssl rand -hex 32)"
+          kubectl create secret generic mrsecscan-api-keys --from-literal=ci="$(printf '%s' "$KEY" | sha256sum | cut -d' ' -f1)"
+          helm install mrs deploy/helm/mrsecscan --set image.tag=ci --set devPostgres.enabled=true \
+            --set apiKeys.existingSecret=mrsecscan-api-keys --set "apiKeys.names={ci}" --wait --timeout 5m
+          kubectl port-forward svc/mrs-mrsecscan 8080:80 &
+          sleep 5
+          curl -fsS http://127.0.0.1:8080/health
+          curl -fsS -H "X-Api-Key: $KEY" http://127.0.0.1:8080/api/projects
+
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -o wide
+          kubectl describe pods
+          kubectl logs -l app.kubernetes.io/instance=mrs --all-containers --tail=200

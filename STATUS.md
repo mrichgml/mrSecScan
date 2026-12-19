@@ -13,7 +13,8 @@ Done on main: C# scanning (PR 2).
 Done on main: Java scanning (PR 3).
 Done on main: SBOM and known-vulnerability matching (PR 4).
 Done on main: licence policy engine (PR 5).
-In review: server API + PostgreSQL + CLI upload (branch `step2/server`, PR 6).
+Done on main: server API + PostgreSQL + CLI upload (PR 6).
+In review: container images, Docker Compose and Helm (branch `step2/deploy`, PR 7).
 
 ## Owner requirements (do not drop)
 
@@ -91,7 +92,14 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
 - [ ] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients).
 - [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
-- [ ] Docker Compose + Helm chart; container image bundling the engines.
+- [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all six engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
+- [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
+- [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
+- [x] Server `/health/live` liveness endpoint (no DB check); `/health` is readiness. CLI `upload --allow-http` for private networks.
+- [ ] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines.
+- [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
+- [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
+- [ ] Helm: NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, values JSON schema.
 - [ ] TeamCity build runner + quality gate (CLI `--fail-on` already provides the gate logic).
 
 ## Later steps (summary)
@@ -112,6 +120,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Deployment: server and scanner images, Docker Compose, Helm chart, deploy CI workflow (image build, Compose end-to-end, kind install). Verified locally with Docker: all 6 engines run in the scanner image (C++ fixture 15 findings, C# 9, Java scanned), Compose upload works, `helm lint`/`template` pass. A local kind install was not possible in the agent sandbox; CI covers it. Sandbox note: start Docker with `sudo dockerd &`; builds need `--network=host --build-arg HTTPS_PROXY=$HTTPS_PROXY --secret id=extra_ca,src=$HOME/.ccr/ca-bundle.crt`.
 
 - **2026-12-19** — Server first slice: ASP.NET Core API + PostgreSQL (EF Core 10.0.16, Npgsql 10.0.4; NuGet's latest are 11.x for net11, so pin 10.x), migrations, upload/findings/triage endpoints, API-key auth, CLI `upload` command, 8 PostgreSQL integration tests (skipped unless `MRSECSCAN_TEST_POSTGRES` is set); 146 tests passing locally (+1 online test in CI) + CI postgres service and server smoke test. ADR 0007. Generated migrations are excluded from analyzers via `Data/Migrations/.editorconfig`.
 

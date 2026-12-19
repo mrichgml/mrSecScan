@@ -1,0 +1,3 @@
+database:
+  host: postgres.example.internal
+  passwordSecret: mrsecscan-db

@@ -15,3 +15,6 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Local deployment secrets
+deploy/compose/.env
