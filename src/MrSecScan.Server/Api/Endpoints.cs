@@ -5,6 +5,7 @@ using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Server.Vex;
 
 namespace MrSecScan.Server.Api;
@@ -179,6 +180,22 @@ public static class Endpoints
                 ? Results.Text(CsafVexWriter.Write(input, options.Value), CsafVexWriter.MediaType)
                 : Results.Text(CycloneDxVexWriter.Write(input), CycloneDxVexWriter.MediaType);
         });
+
+        api.MapGet("/accepted-risks", async (int? expiringWithinDays, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        {
+            var query = db.Findings.Where(f => f.State == FindingStates.AcceptedRisk);
+            if (expiringWithinDays is { } days)
+            {
+                var until = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(Math.Max(days, 0));
+                query = query.Where(f => f.AcceptedRiskExpires <= until);
+            }
+
+            return await query.OrderBy(f => f.AcceptedRiskExpires).ThenBy(f => f.Path).Take(1000)
+                .Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false);
+        });
+
+        api.MapPost("/accepted-risks/check", async (RiskExpiryService service, CancellationToken ct) =>
+            Results.Ok(await service.RunAsync(ct).ConfigureAwait(false)));
 
         api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
             await db.Findings.FindAsync([id], ct).ConfigureAwait(false) is { } f ? Results.Ok(ToDto(f)) : Results.NotFound());

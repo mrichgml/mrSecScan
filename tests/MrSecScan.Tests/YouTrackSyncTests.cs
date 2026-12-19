@@ -20,6 +20,8 @@ internal sealed class FakeYouTrack : HttpMessageHandler
 
     public List<(string Issue, string Command, string? Comment)> Commands { get; } = [];
 
+    public List<(string Issue, string Text)> Comments { get; } = [];
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         if (request.Headers.Authorization?.ToString() != "Bearer " + Token)
@@ -61,6 +63,12 @@ internal sealed class FakeYouTrack : HttpMessageHandler
                 Issues[issue] = Issues[issue] with { State = command["State ".Length..] };
             }
 
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
+
+        if (request.Method == HttpMethod.Post && path.StartsWith("/api/issues/", StringComparison.Ordinal) && path.EndsWith("/comments", StringComparison.Ordinal))
+        {
+            Comments.Add((path["/api/issues/".Length..^"/comments".Length], body!["text"]!.GetValue<string>()));
             return new HttpResponseMessage(HttpStatusCode.OK);
         }
 

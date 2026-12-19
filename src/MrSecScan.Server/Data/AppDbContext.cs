@@ -43,6 +43,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(f => f.Fingerprint).HasMaxLength(64);
             e.Property(f => f.State).HasMaxLength(32);
             e.Property(f => f.VexJustification).HasMaxLength(64);
+            e.Property(f => f.YouTrackPendingCommand).HasMaxLength(200);
+            e.Property(f => f.YouTrackPendingComment).HasMaxLength(4000);
             // Defaults so the migration can add these to existing rows.
             e.Property(f => f.Aliases).HasDefaultValueSql("'{}'::text[]");
             e.Property(f => f.FixedVersions).HasDefaultValueSql("'{}'::text[]");

@@ -38,6 +38,7 @@ services:
       # Optional YouTrack sync (docs/youtrack.md)
       MrSecScan__YouTrack__BaseUrl: ${YOUTRACK_URL:-}
       MrSecScan__YouTrack__Token: ${YOUTRACK_TOKEN:-}
+      MrSecScan__Notifications__WebhookUrl: ${NOTIFY_WEBHOOK_URL:-}
     # Bound to localhost: put a TLS reverse proxy in front before exposing it to other machines.
     ports:
       - "${MRSECSCAN_BIND:-127.0.0.1}:${MRSECSCAN_PORT:-8080}:8080"

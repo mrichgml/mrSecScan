@@ -63,6 +63,28 @@ Every state change, by a scan or a person, is written to an append-only history 
 
 A finding in state `fixed` cannot be triaged; a scan reopens it if it comes back.
 
+## Accepted-risk expiry
+
+Accepting a risk is never permanent. A background job (hourly by default) checks every accepted risk:
+
+- **Before expiry** (14 days by default) it sends an `accepted_risk.expiring` notification and, if the finding is
+  linked to YouTrack, adds a comment to the issue at the next sync. Each expiry date is warned about once; a
+  failed notification is retried at the next run.
+- **On the expiry date** it moves the finding back to `confirmed`, with the old reason kept in the new reason and
+  an audit entry by actor `mrsecscan`. It sends `accepted_risk.expired`, and the next YouTrack sync applies the
+  reopened command (`ReopenedCommand`, default `State Reopened`) with a comment. Any VEX justification is cleared,
+  so the VEX export says "affected" again until someone decides.
+
+`GET /api/accepted-risks?expiringWithinDays=30` lists accepted risks across all projects, soonest first, for a
+review meeting. `POST /api/accepted-risks/check` runs the job now.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MrSecScan:RiskExpiry:CheckIntervalMinutes` | 60 | How often the job runs; 0 turns it off. |
+| `MrSecScan:RiskExpiry:WarnDaysBefore` | 14 | Days of warning; 0 turns warnings off. |
+| `MrSecScan:Notifications:WebhookUrl` | empty | URL that receives a JSON POST per event. The body has `event`, `text`, `project`, `findingId`, `title`, `severity`, `path`, `line`, `expires` and `youTrackIssueId`. The `text` field makes it work with Slack and Mattermost incoming webhooks as is. |
+| `MrSecScan:Notifications:AllowHttp` | false | Allow a plain http webhook on a private network. |
+
 ## API
 
 All `/api` routes need the `X-Api-Key` header.
@@ -81,6 +103,8 @@ All `/api` routes need the `X-Api-Key` header.
 | `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
 | `GET /api/projects/{id}/vex?format=cyclonedx\|csaf` | VEX document from the triage state of dependency findings, see [vex.md](vex.md) |
 | `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
+| `GET /api/accepted-risks?expiringWithinDays=` | Accepted risks across projects, soonest expiry first |
+| `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 
 ## Tests

@@ -40,6 +40,9 @@ public sealed class YouTrackClient(HttpClient http, IOptionsMonitor<YouTrackOpti
         SendAsync<JsonElement?>(HttpMethod.Post, "api/commands",
             new { query = command, issues = new[] { new { idReadable = issueId } }, comment }, ct);
 
+    public Task AddCommentAsync(string issueId, string text, CancellationToken ct) =>
+        SendAsync<JsonElement?>(HttpMethod.Post, $"api/issues/{Uri.EscapeDataString(issueId)}/comments", new { text }, ct);
+
     public async Task<YouTrackIssue?> GetIssueAsync(string issueId, CancellationToken ct)
     {
         var issue = await SendAsync<IssueDto>(HttpMethod.Get,
