@@ -1,0 +1,17 @@
+{
+  "description": "Findings each engine must report on fixtures/cpp. Tests fail if any is missing. Extra findings are allowed.",
+  "expected": [
+    { "engine": "clang-tidy", "ruleId": "clang-analyzer-security.insecureAPI.strcpy", "path": "src/buffers.cpp", "line": 7, "cwe": "CWE-120" },
+    { "engine": "clang-tidy", "ruleId": "clang-diagnostic-format-security", "path": "src/buffers.cpp", "line": 17, "cwe": "CWE-134" },
+    { "engine": "clang-tidy", "ruleId": "cert-env33-c", "path": "src/commands.cpp", "line": 7, "cwe": "CWE-78" },
+    { "engine": "clang-tidy", "ruleId": "clang-analyzer-unix.Malloc", "path": "src/memory.cpp", "line": 9, "cwe": "CWE-416" },
+    { "engine": "clang-tidy", "ruleId": "clang-analyzer-unix.Malloc", "path": "src/memory.cpp", "line": 15, "cwe": "CWE-401" },
+    { "engine": "clang-tidy", "ruleId": "clang-analyzer-core.NullDereference", "path": "src/memory.cpp", "line": 20, "cwe": "CWE-476" },
+    { "engine": "clang-tidy", "ruleId": "clang-analyzer-core.UndefinedBinaryOperatorResult", "path": "src/memory.cpp", "line": 27, "cwe": "CWE-457" },
+    { "engine": "cppcheck", "ruleId": "arrayIndexOutOfBounds", "path": "src/buffers.cpp", "line": 13, "cwe": "CWE-788" },
+    { "engine": "cppcheck", "ruleId": "deallocret", "path": "src/memory.cpp", "line": 9, "cwe": "CWE-672" },
+    { "engine": "cppcheck", "ruleId": "memleak", "path": "src/memory.cpp", "line": 15, "cwe": "CWE-401" },
+    { "engine": "cppcheck", "ruleId": "nullPointer", "path": "src/memory.cpp", "line": 20, "cwe": "CWE-476" },
+    { "engine": "cppcheck", "ruleId": "uninitvar", "path": "src/memory.cpp", "line": 27, "cwe": "CWE-457" }
+  ]
+}

@@ -1,0 +1,9 @@
+# OSV-Scanner overrides. Every entry needs a reason and a verified source.
+# Used by .github/workflows/dependency-check.yml via --config.
+
+[[PackageOverrides]]
+name = "xunit.abstractions"
+version = "2.0.3"
+ecosystem = "NuGet"
+license.override = ["Apache-2.0"]
+reason = "Old package uses a licenseUrl instead of an SPDX expression, so it reads as non-standard. The xUnit project is Apache-2.0 (https://github.com/xunit/xunit). Test-only dependency. Verified 2026-12-19. Remove when moving to xunit.v3."

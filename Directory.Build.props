@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <!-- Lock files let OSV-Scanner check licences and vulnerabilities of every NuGet package -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Authors>The mrSecScan contributors</Authors>
+    <Copyright>Copyright 2026 The mrSecScan contributors</Copyright>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/mrichgml/mrSecScan</RepositoryUrl>
+  </PropertyGroup>
+</Project>

@@ -6,8 +6,9 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 1 of 4: Foundation and compliance map** — complete, licence and stack confirmed by owner.
-Next: **Step 2: Core scanning service** (not started; owner go-ahead needed).
+**Step 2 of 4: Core scanning service** — in progress (owner go-ahead 2026-12-19).
+Step 1 (foundation and compliance map) is complete.
+First slice (PR from branch `step2/core-and-cpp`): .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI.
 
 ## Owner requirements (do not drop)
 
@@ -46,20 +47,27 @@ Next: **Step 2: Core scanning service** (not started; owner go-ahead needed).
 
 Order matters; C++ first because it has the biggest gap to Coverity.
 
-- [ ] Solution skeleton: `src/MrSecScan.Cli`, `src/MrSecScan.Core`, `src/MrSecScan.Server`, `tests/` (.NET 10); build + test workflow.
-- [ ] Engine adapter interface + SARIF validation tests.
-- [ ] Fixture projects with known issues: `fixtures/cpp`, `fixtures/csharp`, `fixtures/java` (later rust, fsharp).
-- [ ] C++ adapters: clang-tidy / Clang Static Analyzer, Cppcheck.
-- [ ] C# adapters: Roslyn analyzers, Security Code Scan (check maintenance first).
-- [ ] Java adapters: SpotBugs + FindSecBugs, PMD.
+- [x] Solution skeleton (`MrSecScan.slnx`, .NET 10): `src/MrSecScan.Core`, `src/MrSecScan.Engines.Cpp`, `src/MrSecScan.Cli`, `tests/MrSecScan.Tests`; `build.yml` workflow.
+- [x] Engine adapter interface (`IEngineAdapter`), process runner (no shell), unified severity + CWE floor.
+- [x] SARIF 2.1.0 writer with `partialFingerprints` (`mrSecScan/v1`).
+- [x] Fingerprinting v1 per `docs/data-model.md` (`Fingerprinting/Fingerprinter.cs`).
+- [x] C++ fixture `fixtures/cpp` with 8 planted defects + `expected.json`; fixture regression tests.
+- [x] C++ adapters: clang-tidy (Clang Static Analyzer + CERT + bugprone + format-security), Cppcheck (XML v2). All 8 defects detected.
+- [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
+- [ ] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip).
+- [ ] Validate SARIF output against the official JSON schema in tests.
+- [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
+- [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
+- [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
+- [ ] C# adapters: Roslyn analyzers, Security Code Scan (check maintenance first). Fixture `fixtures/csharp`.
+- [ ] Java adapters: SpotBugs + FindSecBugs, PMD. Fixture `fixtures/java`.
 - [ ] Opengrep adapter + initial rule set (hard-coded credentials, injection).
 - [ ] SBOM generation (Syft / CycloneDX tools) and SBOM minimum-elements validator.
 - [ ] Vulnerability matching (Grype + OSV-Scanner) with dedup.
 - [ ] Licence policy engine reading `policy/licence-policy.yaml` format.
-- [ ] Fingerprinting implementation per `docs/data-model.md`.
 - [ ] Server API + PostgreSQL schema; upload endpoint.
-- [ ] Docker Compose + Helm chart.
-- [ ] TeamCity build runner + quality gate.
+- [ ] Docker Compose + Helm chart; container image bundling the engines.
+- [ ] TeamCity build runner + quality gate (CLI `--fail-on` already provides the gate logic).
 
 ## Later steps (summary)
 
@@ -74,9 +82,13 @@ See `docs/roadmap.md`.
 - F# security analysis is thin.
 - Security Code Scan maintenance status unverified.
 - UK CS&R Bill not yet law; revisit matrix when enacted.
+- OSV-Scanner exits 0 even if its licence (deps.dev) or vulnerability (osv.dev) lookups fail; `dependency-check` now fails the job when "Error running" appears in its output.
+- Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
 
+- **2026-12-19** — Licence check on PR 1 flagged xunit.abstractions 2.0.3 as non-standard (old licenseUrl). Verified Apache-2.0; added documented override in `osv-scanner.toml`.
+- **2026-12-19** — Step 2 first slice: .NET 10 solution, core model, fingerprinting v1, SARIF writer, clang-tidy + Cppcheck adapters, CLI, C++ fixture; 45 tests passing locally (clang-tidy 18.1.3, Cppcheck 2.13.0). Branch `step2/core-and-cpp`.
 - **2026-12-19** — Owner confirmed Apache 2.0 (ADR 0002) and .NET 10 + Kotlin stack (ADR 0004); both ADRs now Accepted.
 - **2026-12-19** — Fixed CI: osv-scanner `--licenses` accepts plain SPDX IDs only, so `Apache-2.0 WITH LLVM-exception` removed from allowlist; actions bumped to Node 24 versions; Go 1.27 (osv-scanner 2.8.0 needs >= 1.27.3).
 - **2026-12-19** — Step 1 delivered: repo, docs, policy, CI check, handoff files. Verified OSV-Scanner 2.8.0 flags (`--licenses`, `--allow-no-lockfiles`) locally. Legislation dates checked against public sources (see matrix).

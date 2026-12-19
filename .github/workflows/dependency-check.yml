@@ -31,8 +31,15 @@ jobs:
       - name: Licence and vulnerability scan
         run: |
           licences=$(grep -vE '^\s*(#|$)' policy/allowed-licences.txt | paste -sd, -)
+          set -o pipefail
           "$(go env GOPATH)/bin/osv-scanner" scan source \
             --recursive \
             --allow-no-lockfiles \
             --licenses="$licences" \
-            .
+            --config=osv-scanner.toml \
+            . 2>&1 | tee osv-output.txt
+          # OSV-Scanner exits 0 when its licence/vulnerability lookups fail; treat that as a failure.
+          if grep -q "Error running" osv-output.txt; then
+            echo "::error::OSV-Scanner could not complete its licence or vulnerability lookups."
+            exit 1
+          fi

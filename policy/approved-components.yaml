@@ -1,13 +1,36 @@
-# Register of third-party engines, tools and data sets adopted by mrSecScan.
+# Register of third-party engines, tools, libraries and data sets adopted by mrSecScan.
 # Add an entry (with verified licence and source URL) BEFORE using a component.
 # Candidates not yet adopted are listed in docs/engines.md.
-components: []
-# Example entry:
-# - name: Syft
-#   kind: tool            # tool | library | rules | data
-#   licence: Apache-2.0
-#   usage: separate_process
-#   source: https://github.com/anchore/syft
-#   pinned: sha256:...
-#   verified_by: <name>
-#   verified_on: YYYY-MM-DD
+components:
+  - name: clang-tidy (incl. Clang Static Analyzer)
+    kind: tool
+    licence: Apache-2.0 WITH LLVM-exception
+    usage: separate_process
+    source: https://clang.llvm.org/extra/clang-tidy/
+    pinned: distro package (Ubuntu 24.04 clang-tidy 18.x); pin in container image later
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: Cppcheck
+    kind: tool
+    licence: GPL-3.0-or-later
+    usage: separate_process
+    source: https://cppcheck.sourceforge.io/
+    pinned: distro package (Ubuntu 24.04 cppcheck 2.13.0); pin in container image later
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: OSV-Scanner
+    kind: tool
+    licence: Apache-2.0
+    usage: ci_only
+    source: https://github.com/google/osv-scanner
+    pinned: v2.8.0
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19
+  - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
+    kind: library
+    licence: Apache-2.0 / MIT / MIT
+    usage: test_only
+    source: https://www.nuget.org/
+    pinned: tests/MrSecScan.Tests/packages.lock.json
+    verified_by: Claude (agent)
+    verified_on: 2026-12-19

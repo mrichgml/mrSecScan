@@ -4,7 +4,7 @@ An open source toolset for **static application security testing (SAST)**, **sof
 
 mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style composition analysis using only open source components, plus the workflow around them: triage, fixing, reporting, and a portal where people can report vulnerabilities. It is designed to help organisations meet cyber security legislation such as the EU Cyber Resilience Act, NIS2, the UK PSTI Act and the UK Cyber Security and Resilience Bill.
 
-> **Status:** early design (step 1 of 4). No runnable code yet. See [STATUS.md](STATUS.md) for what is done and what is next.
+> **Status:** step 2 of 4 in progress. The CLI can scan C/C++ today. See [STATUS.md](STATUS.md) for what is done and what is next.
 
 ## What it will do
 
@@ -38,3 +38,14 @@ Humans and AI agents should start with [AGENTS.md](AGENTS.md) and [STATUS.md](ST
 ## Licence
 
 Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Try it (early preview)
+
+Requires the .NET 10 SDK, plus `clang-tidy` and/or `cppcheck` on PATH for C/C++.
+
+```
+dotnet run --project src/MrSecScan.Cli -- engines
+dotnet run --project src/MrSecScan.Cli -- scan fixtures/cpp -o results.sarif --fail-on high
+```
+
+Open `results.sarif` in any SARIF viewer (for example the Qodana or SARIF plugins for JetBrains IDEs, or VS Code's SARIF Viewer).
