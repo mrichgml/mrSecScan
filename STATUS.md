@@ -12,7 +12,8 @@ Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engin
 Done on main: C# scanning (PR 2).
 Done on main: Java scanning (PR 3).
 Done on main: SBOM and known-vulnerability matching (PR 4).
-In review: licence policy engine (branch `step2/licence-policy`).
+Done on main: licence policy engine (PR 5).
+In review: server API + PostgreSQL + CLI upload (branch `step2/server`, PR 6).
 
 ## Owner requirements (do not drop)
 
@@ -81,7 +82,15 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
 - [ ] File-level licence detection for vendored C/C++ code (ScanCode Toolkit).
 - [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only) and NOTICE/attribution file generation (step 4).
-- [ ] Server API + PostgreSQL schema; upload endpoint.
+- [x] Server API + PostgreSQL schema (`src/MrSecScan.Server`, EF Core 10 + Npgsql, migrations at start-up): projects, scans (SARIF/SBOM stored as jsonb), findings keyed by fingerprint, append-only triage history. Default-branch scans mark fixed/reopened (only for engines that ran); branch scans never fix. Triage API with reason/expiry rules. API-key auth (SHA-256 hashes in config). ADR 0007, `docs/server.md`.
+- [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
+- [ ] OIDC sign-in for people + per-project roles (API keys are interim; any key can read/triage every project).
+- [ ] API key management (create/revoke via API with hashed storage in DB) instead of config only.
+- [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
+- [ ] Accepted-risk expiry job (reopen or flag findings whose `accepted_risk` expiry has passed).
+- [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
+- [ ] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients).
+- [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
 - [ ] Docker Compose + Helm chart; container image bundling the engines.
 - [ ] TeamCity build runner + quality gate (CLI `--fail-on` already provides the gate logic).
 
@@ -93,6 +102,7 @@ See `docs/roadmap.md`.
 
 ## Known risks and gaps
 
+- Server auth is API keys only (ADR 0007) — do not expose the server to untrusted networks until OIDC and roles land.
 - C++ depth vs Coverity (inter-procedural analysis) — mitigated by Clang SA, CodeChecker CTU later.
 - No open equivalent of Black Duck snippet knowledge base — ScanCode file-level detection only.
 - F# security analysis is thin.
@@ -102,6 +112,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Server first slice: ASP.NET Core API + PostgreSQL (EF Core 10.0.16, Npgsql 10.0.4; NuGet's latest are 11.x for net11, so pin 10.x), migrations, upload/findings/triage endpoints, API-key auth, CLI `upload` command, 8 PostgreSQL integration tests (skipped unless `MRSECSCAN_TEST_POSTGRES` is set); 146 tests passing locally (+1 online test in CI) + CI postgres service and server smoke test. ADR 0007. Generated migrations are excluded from analyzers via `Data/Migrations/.editorconfig`.
 
 - **2026-12-19** — Default licence policy ignores Maven `provided` scope (CI showed jakarta.servlet-api flagged for review although the runtime supplies it).
 - **2026-12-19** — Licence policy engine: SPDX parser, YAML policy with overrides, evaluator wired into scanner after inventory; OSV-Scanner now called with `--licenses`. YamlDotNet 18.1.1 (MIT) added. 123 tests passing locally (+1 online test in CI).

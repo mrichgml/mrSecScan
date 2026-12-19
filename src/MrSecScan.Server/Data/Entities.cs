@@ -1,0 +1,144 @@
+namespace MrSecScan.Server.Data;
+
+public sealed class Project
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public required string Name { get; set; }
+
+    public string? RepositoryUrl { get; set; }
+
+    /// <summary>Only scans of this branch mark findings fixed or reopened.</summary>
+    public string DefaultBranch { get; set; } = "main";
+
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public sealed class Scan
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+
+    public Project? Project { get; set; }
+
+    public required string Branch { get; set; }
+
+    public string? Commit { get; set; }
+
+    public DateTimeOffset UploadedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public string UploadedBy { get; set; } = string.Empty;
+
+    /// <summary>Engines that ran in this scan. Only their findings can be auto-fixed.</summary>
+    public List<string> Engines { get; set; } = [];
+
+    public int TotalFindings { get; set; }
+
+    public int NewFindings { get; set; }
+
+    public int FixedFindings { get; set; }
+
+    public int ReopenedFindings { get; set; }
+
+    /// <summary>Original SARIF, kept for audit. Moves to object storage later.</summary>
+    public required string Sarif { get; set; }
+
+    /// <summary>CycloneDX SBOM, if uploaded.</summary>
+    public string? Sbom { get; set; }
+}
+
+public sealed class Finding
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+
+    public required string Fingerprint { get; set; }
+
+    /// <summary>sast | dependency_vuln | licence.</summary>
+    public required string Kind { get; set; }
+
+    public required string Engine { get; set; }
+
+    public required string RuleId { get; set; }
+
+    public required string Title { get; set; }
+
+    public required string Severity { get; set; }
+
+    public string State { get; set; } = FindingStates.New;
+
+    public string? StateReason { get; set; }
+
+    public DateOnly? AcceptedRiskExpires { get; set; }
+
+    public required string Path { get; set; }
+
+    public int Line { get; set; }
+
+    public List<string> Cwes { get; set; } = [];
+
+    public string? Purl { get; set; }
+
+    public DateTimeOffset FirstSeen { get; set; }
+
+    public DateTimeOffset LastSeen { get; set; }
+
+    public Guid LastScanId { get; set; }
+
+    public string? YouTrackIssueId { get; set; }
+}
+
+public sealed class FindingOccurrence
+{
+    public long Id { get; set; }
+
+    public Guid FindingId { get; set; }
+
+    public Guid ScanId { get; set; }
+
+    public required string Path { get; set; }
+
+    public int Line { get; set; }
+}
+
+/// <summary>Append-only audit of every state change, manual or automatic.</summary>
+public sealed class TriageEvent
+{
+    public long Id { get; set; }
+
+    public Guid FindingId { get; set; }
+
+    public string? FromState { get; set; }
+
+    public required string ToState { get; set; }
+
+    public required string Actor { get; set; }
+
+    public string? Reason { get; set; }
+
+    public DateTimeOffset At { get; set; } = DateTimeOffset.UtcNow;
+}
+
+public static class FindingStates
+{
+    public const string New = "new";
+    public const string Confirmed = "confirmed";
+    public const string FalsePositive = "false_positive";
+    public const string AcceptedRisk = "accepted_risk";
+    public const string WontFix = "wont_fix";
+    public const string Fixed = "fixed";
+    public const string Reopened = "reopened";
+
+    public const string SystemActor = "mrsecscan";
+
+    /// <summary>States a person may set. fixed and reopened are set only by scans.</summary>
+    public static readonly IReadOnlySet<string> Manual = new HashSet<string> { New, Confirmed, FalsePositive, AcceptedRisk, WontFix };
+
+    /// <summary>States that need a written reason.</summary>
+    public static readonly IReadOnlySet<string> NeedReason = new HashSet<string> { FalsePositive, AcceptedRisk, WontFix };
+
+    /// <summary>States that still need attention. A list (not a set) so EF Core can translate <c>Contains</c> to SQL.</summary>
+    public static readonly IReadOnlyList<string> Open = [New, Confirmed, Reopened];
+}

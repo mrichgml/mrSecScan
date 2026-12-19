@@ -1,0 +1,21 @@
+namespace MrSecScan.Server.Api;
+
+public sealed record CreateProjectRequest(string Name, string? RepositoryUrl, string? DefaultBranch);
+
+public sealed record ProjectDto(Guid Id, string Name, string? RepositoryUrl, string DefaultBranch, DateTimeOffset CreatedAt);
+
+/// <param name="Project">Project name; created on first upload if it does not exist.</param>
+/// <param name="Sarif">SARIF 2.1.0 produced by the mrSecScan CLI.</param>
+/// <param name="Sbom">Optional CycloneDX SBOM.</param>
+public sealed record UploadScanRequest(string Project, string? Branch, string? Commit, string Sarif, string? Sbom);
+
+public sealed record ScanDto(Guid Id, Guid ProjectId, string Branch, string? Commit, DateTimeOffset UploadedAt, string UploadedBy,
+    IReadOnlyList<string> Engines, int Total, int New, int Fixed, int Reopened, bool HasSbom);
+
+public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, string Kind, string Engine, string RuleId, string Title,
+    string Severity, string State, string? StateReason, DateOnly? AcceptedRiskExpires, string Path, int Line,
+    IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId);
+
+public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires);
+
+public sealed record TriageEventDto(string? FromState, string ToState, string Actor, string? Reason, DateTimeOffset At);

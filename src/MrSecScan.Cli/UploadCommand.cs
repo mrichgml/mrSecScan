@@ -1,0 +1,140 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+
+namespace MrSecScan.Cli;
+
+/// <summary>
+/// <c>mrsecscan upload</c>: sends a SARIF file (and optional SBOM) to an mrSecScan server.
+/// The API key is read from the MRSECSCAN_API_KEY environment variable, never from the command line,
+/// so it does not end up in shell history or CI logs.
+/// </summary>
+internal static class UploadCommand
+{
+    public const string ApiKeyVariable = "MRSECSCAN_API_KEY";
+
+    private sealed record UploadBody(string Project, string Branch, string? Commit, string Sarif, string? Sbom);
+
+    private sealed record UploadSummary(Guid ScanId, Guid ProjectId, int Total, int New, int Fixed, int Reopened, Dictionary<string, int> OpenBySeverity);
+
+    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, HttpClient http, string? apiKey, CancellationToken cancellationToken)
+    {
+        string? sarifFile = null, server = null, project = null, branch = null, commit = null, sbomFile = null;
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            string? Next() => i + 1 < args.Length ? args[++i] : null;
+            switch (arg)
+            {
+                case "--server":
+                    server = Next();
+                    break;
+                case "--project":
+                    project = Next();
+                    break;
+                case "--branch":
+                    branch = Next();
+                    break;
+                case "--commit":
+                    commit = Next();
+                    break;
+                case "--sbom":
+                    sbomFile = Next();
+                    break;
+                default:
+                    if (arg.StartsWith('-') || sarifFile is not null)
+                    {
+                        await error.WriteLineAsync($"Unexpected argument '{arg}'.").ConfigureAwait(false);
+                        return CliApp.ExitUsage;
+                    }
+
+                    sarifFile = arg;
+                    break;
+            }
+        }
+
+        if (sarifFile is null || string.IsNullOrWhiteSpace(server) || string.IsNullOrWhiteSpace(project) || string.IsNullOrWhiteSpace(branch))
+        {
+            await error.WriteLineAsync("upload needs: <sarif-file> --server <url> --project <name> --branch <name>.").ConfigureAwait(false);
+            return CliApp.ExitUsage;
+        }
+
+        if (string.IsNullOrEmpty(apiKey))
+        {
+            await error.WriteLineAsync($"Set the {ApiKeyVariable} environment variable to an API key for the server.").ConfigureAwait(false);
+            return CliApp.ExitUsage;
+        }
+
+        if (!Uri.TryCreate(server, UriKind.Absolute, out var baseUri) || (baseUri.Scheme != Uri.UriSchemeHttps && !(baseUri.Scheme == Uri.UriSchemeHttp && baseUri.IsLoopback)))
+        {
+            await error.WriteLineAsync("--server must be an https:// URL (plain http is only allowed for localhost), so the API key is never sent in clear text.").ConfigureAwait(false);
+            return CliApp.ExitUsage;
+        }
+
+        string sarif;
+        string? sbom = null;
+        try
+        {
+            sarif = await File.ReadAllTextAsync(sarifFile, cancellationToken).ConfigureAwait(false);
+            if (sbomFile is not null)
+            {
+                sbom = await File.ReadAllTextAsync(sbomFile, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            await error.WriteLineAsync($"Could not read input: {ex.Message}").ConfigureAwait(false);
+            return CliApp.ExitUsage;
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(baseUri, "api/scans"))
+        {
+            Content = JsonContent.Create(new UploadBody(project, branch, commit, sarif, sbom)),
+        };
+        request.Headers.Add("X-Api-Key", apiKey);
+
+        HttpResponseMessage response;
+        try
+        {
+            response = await http.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex)
+        {
+            await error.WriteLineAsync($"Upload failed: {ex.Message}").ConfigureAwait(false);
+            return CliApp.ExitUploadFailed;
+        }
+
+        using (response)
+        {
+            if (response.StatusCode != HttpStatusCode.Created)
+            {
+                var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+                await error.WriteLineAsync($"Upload failed: {(int)response.StatusCode} {response.ReasonPhrase} {Truncate(body)}").ConfigureAwait(false);
+                return CliApp.ExitUploadFailed;
+            }
+
+            UploadSummary? summary;
+            try
+            {
+                summary = await response.Content.ReadFromJsonAsync<UploadSummary>(cancellationToken).ConfigureAwait(false);
+            }
+            catch (JsonException)
+            {
+                summary = null;
+            }
+
+            if (summary is null)
+            {
+                await output.WriteLineAsync("Uploaded.").ConfigureAwait(false);
+                return CliApp.ExitOk;
+            }
+
+            var open = string.Join(", ", summary.OpenBySeverity.Select(kv => $"{kv.Key}: {kv.Value}"));
+            await output.WriteLineAsync($"Uploaded scan {summary.ScanId}: {summary.Total} finding(s), {summary.New} new, {summary.Fixed} fixed, {summary.Reopened} reopened.").ConfigureAwait(false);
+            await output.WriteLineAsync($"Open in project: {(open.Length == 0 ? "none" : open)}").ConfigureAwait(false);
+            return CliApp.ExitOk;
+        }
+    }
+
+    private static string Truncate(string text) => text.Length > 500 ? text[..500] + "..." : text;
+}

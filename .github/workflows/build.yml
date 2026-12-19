@@ -12,11 +12,27 @@ permissions:
 jobs:
   build-test:
     runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mrsecscan
+          POSTGRES_PASSWORD: mrsecscan
+          POSTGRES_DB: mrsecscan
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mrsecscan"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env:
       DOTNET_NOLOGO: "1"
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       # Fail, rather than skip, fixture tests whose engine is missing.
       MRSECSCAN_REQUIRE_ALL_ENGINES: "1"
+      # Server integration tests create and drop their own databases here (CI-only throwaway credentials).
+      MRSECSCAN_TEST_POSTGRES: "Host=localhost;Username=mrsecscan;Password=mrsecscan"
     steps:
       - uses: actions/checkout@v5
 
@@ -64,6 +80,19 @@ jobs:
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/java -o fixture-java.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o fixture-deps.sarif --sbom fixture-deps.cdx.json --strict
 
+      - name: Server smoke test (start server, upload fixture results with the CLI)
+        env:
+          ConnectionStrings__Default: "Host=localhost;Database=mrsecscan;Username=mrsecscan;Password=mrsecscan"
+          MrSecScan__ApiKeys__0__Name: "ci-smoke"
+        run: |
+          export MRSECSCAN_API_KEY="$(openssl rand -hex 32)"
+          export MrSecScan__ApiKeys__0__Sha256="$(printf '%s' "$MRSECSCAN_API_KEY" | sha256sum | cut -d' ' -f1)"
+          dotnet run --no-build -c Release --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080 > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:5080/health && break; sleep 2; done
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- upload fixture-cpp.sarif --server http://127.0.0.1:5080 --project fixtures --branch main --commit "$GITHUB_SHA"
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- upload fixture-deps.sarif --server http://127.0.0.1:5080 --project fixtures-deps --branch main --sbom fixture-deps.cdx.json
+          curl -fsS -H "X-Api-Key: $MRSECSCAN_API_KEY" http://127.0.0.1:5080/api/projects
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -71,4 +100,5 @@ jobs:
           path: |
             fixture-*.sarif
             fixture-*.cdx.json
+            server.log
             tests/**/TestResults/*.trx
