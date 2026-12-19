@@ -79,6 +79,12 @@ public sealed class Finding
 
     public DateOnly? AcceptedRiskExpires { get; set; }
 
+    /// <summary>
+    /// Set when another engine reports the same problem (same file, line and CWE): the primary finding of the group.
+    /// Recomputed on every upload; see <see cref="Ingestion.Deduplicator"/>.
+    /// </summary>
+    public Guid? DuplicateOfId { get; set; }
+
     /// <summary>The expiry date that an "expiring soon" warning was last sent for, so each date is warned once.</summary>
     public DateOnly? RiskExpiryWarnedFor { get; set; }
 

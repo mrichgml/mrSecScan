@@ -52,6 +52,18 @@ Branch scans never mark findings fixed, so a feature branch that skips a directo
 
 Every state change, by a scan or a person, is written to an append-only history (`triage_events`) with actor, time and reason. This is the audit trail for CRA vulnerability handling evidence.
 
+## Duplicates across engines
+
+Several engines often report the same problem. After each upload the server groups SAST findings from different
+engines at the same file and line that share a CWE ([ADR 0014](adr/0014-cross-engine-dedup.md)). The most severe
+(then oldest) finding is the primary; the others carry `duplicateOfId`.
+
+- Lists and open counts show primaries only; add `includeDuplicates=true` to see all.
+  `GET /api/findings/{id}/duplicates` lists the other engines' reports of a primary.
+- Triage on a primary is copied to its duplicates (audited). A duplicate that appears later takes the decision
+  already made on the primary.
+- YouTrack issues are raised for primaries only.
+
 ## Triage rules
 
 | State | Set by | Needs |
@@ -98,7 +110,8 @@ All `/api` routes need the `X-Api-Key` header.
 | `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity |
 | `GET /api/projects/{id}/scans` | Latest 100 scans |
 | `GET /api/scans/{id}/sarif`, `/sbom` | Stored originals |
-| `GET /api/projects/{id}/findings?state=&severity=&kind=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened |
+| `GET /api/projects/{id}/findings?state=&severity=&kind=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. Duplicates from other engines are left out unless `includeDuplicates=true` |
+| `GET /api/findings/{id}/duplicates` | Other engines' reports of the same problem |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |
 | `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
 | `GET /api/projects/{id}/vex?format=cyclonedx\|csaf` | VEX document from the triage state of dependency findings, see [vex.md](vex.md) |

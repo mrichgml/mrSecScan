@@ -24,4 +24,13 @@ class FindingMergerTest {
         assertEquals("new", merged[1].state)
         assertEquals("reopened", merged[2].state)
     }
+
+    @Test
+    fun `leaves out findings the server groups as duplicates`() {
+        val merged = FindingMerger.merge(
+            listOf(finding("a"), finding("b")),
+            listOf(finding("a", "id-a"), finding("b", "id-b").copy(duplicateOfId = "id-a")),
+        )
+        assertEquals(listOf("a"), merged.map { it.fingerprint })
+    }
 }

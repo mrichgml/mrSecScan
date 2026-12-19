@@ -6,7 +6,7 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 3 of 4: Triage, YouTrack and Rider** — in progress (owner go-ahead 2026-12-19). Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**Step 3 of 4: Triage, YouTrack and Rider** — feature-complete with PR 14 (owner go-ahead 2026-12-19). Next: step 4 (portal and reporting). Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -122,9 +122,10 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). Merged (PR 12).
 - [ ] Rider plugin: VEX justification in the triage dialog.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
-- [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. In review (branch `step3/risk-expiry`, PR 13).
+- [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. Merged (PR 13).
 - [ ] Notifications: email (SMTP) and Microsoft Teams formats; per-project webhook; digest instead of one message per finding.
-- [ ] Cross-engine deduplication on the server (same path, line and CWE).
+- [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. In review (branch `step3/dedup`, PR 14).
+- [ ] Dedup: line tolerance and CWE equivalence table if real projects need them; group in the Rider plugin's local-only mode; show "also reported by" in the Rider details pane.
 
 ## Later steps (summary)
 
@@ -144,6 +145,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Cross-engine dedup (ADR 0014). Measured on fixtures: 9 same-problem pairs (C++ 4, C# 2, Java 3); two C++ same-line pairs have different CWEs and stay separate. Step 3 items all done.
 
 - **2026-12-19** — Accepted-risk expiry job, webhook notifications and queued YouTrack notes. Tests use a movable `TimeProvider` (`TestClock`) and fake webhook/YouTrack handlers. Local PostgreSQL in the agent sandbox stops now and then: `sudo service postgresql start`.
 

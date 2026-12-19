@@ -42,6 +42,9 @@ namespace MrSecScan.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text[]");
 
+                    b.Property<Guid?>("DuplicateOfId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Engine")
                         .IsRequired()
                         .HasColumnType("text");
@@ -133,6 +136,8 @@ namespace MrSecScan.Server.Data.Migrations
                         .HasColumnType("character varying(32)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DuplicateOfId");
 
                     b.HasIndex("YouTrackIssueId");
 

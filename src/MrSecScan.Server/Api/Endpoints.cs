@@ -134,9 +134,14 @@ public static class Endpoints
                 ? Results.Text(sbom, "application/vnd.cyclonedx+json")
                 : Results.NotFound());
 
-        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
+        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, bool? includeDuplicates, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
         {
             var query = db.Findings.Where(f => f.ProjectId == id);
+            if (includeDuplicates != true)
+            {
+                query = query.Where(f => f.DuplicateOfId == null);
+            }
+
             if (state == "open")
             {
                 query = query.Where(f => FindingStates.Open.Contains(f.State));
@@ -200,6 +205,9 @@ public static class Endpoints
         api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
             await db.Findings.FindAsync([id], ct).ConfigureAwait(false) is { } f ? Results.Ok(ToDto(f)) : Results.NotFound());
 
+        api.MapGet("/findings/{id:guid}/duplicates", async (Guid id, AppDbContext db, CancellationToken ct) =>
+            await db.Findings.Where(f => f.DuplicateOfId == id).OrderBy(f => f.Engine).Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false));
+
         api.MapGet("/findings/{id:guid}/history", async (Guid id, AppDbContext db, CancellationToken ct) =>
             await db.TriageEvents.Where(t => t.FindingId == id).OrderBy(t => t.At).ThenBy(t => t.Id)
                 .Select(t => new TriageEventDto(t.FromState, t.ToState, t.Actor, t.Reason, t.At)).ToListAsync(ct).ConfigureAwait(false));
@@ -228,6 +236,23 @@ public static class Endpoints
             finding.StateReason = request.Reason;
             finding.AcceptedRiskExpires = request.State == FindingStates.AcceptedRisk ? request.Expires : null;
             finding.VexJustification = request.Justification;
+
+            // A decision on the primary finding of a duplicate group applies to the other engines' reports too.
+            var duplicates = await db.Findings.Where(f => f.DuplicateOfId == finding.Id && f.State != FindingStates.Fixed).ToListAsync(ct).ConfigureAwait(false);
+            foreach (var duplicate in duplicates.Where(d => d.State != request.State || d.StateReason != request.Reason))
+            {
+                db.TriageEvents.Add(new TriageEvent
+                {
+                    FindingId = duplicate.Id, FromState = duplicate.State, ToState = request.State, Actor = Actor(user),
+                    Reason = $"Same problem as finding {finding.Id} ({finding.Engine} {finding.RuleId}): {request.Reason}".TrimEnd(' ', ':'),
+                    At = clock.GetUtcNow(),
+                });
+                duplicate.State = request.State;
+                duplicate.StateReason = request.Reason;
+                duplicate.AcceptedRiskExpires = finding.AcceptedRiskExpires;
+                duplicate.VexJustification = request.Justification;
+            }
+
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(finding));
         });
@@ -273,5 +298,5 @@ public static class Endpoints
 
     private static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
         f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,
-        f.Aliases, f.FixedVersions, f.VexJustification);
+        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId);
 }

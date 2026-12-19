@@ -46,6 +46,8 @@ data class Finding(
     val stateReason: String? = null,
     val acceptedRiskExpires: String? = null,
     val youTrackIssueId: String? = null,
+    /** Server id of the primary finding when another engine reports the same problem (ADR 0014). */
+    val duplicateOfId: String? = null,
 ) {
     val isOpen: Boolean get() = state in TriageStates.OPEN
 }

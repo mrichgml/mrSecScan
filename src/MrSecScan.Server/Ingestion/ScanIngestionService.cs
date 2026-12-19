@@ -9,7 +9,8 @@ public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, in
 /// Applies an uploaded scan to the project's findings:
 /// new fingerprints create findings; known ones are refreshed; on the default branch, findings that
 /// come back after being fixed are reopened, and open findings from engines that ran but are no
-/// longer reported are marked fixed. Every state change is written to the triage history.
+/// longer reported are marked fixed. Every state change is written to the triage history. Afterwards findings that
+/// several engines report for the same problem are grouped (<see cref="Deduplicator"/>).
 /// </summary>
 public sealed class ScanIngestionService(AppDbContext db)
 {
@@ -68,6 +69,7 @@ public sealed class ScanIngestionService(AppDbContext db)
                     LastScanId = scan.Id,
                 };
                 db.Findings.Add(finding);
+                existing[finding.Fingerprint] = finding;
                 AddEvent(finding, null, FindingStates.New, $"First found in scan {scan.Id} ({branch}).");
                 scan.NewFindings++;
             }
@@ -108,10 +110,26 @@ public sealed class ScanIngestionService(AppDbContext db)
             }
         }
 
+        Deduplicator.Assign(existing.Values);
+
+        // A new report of a problem that someone already triaged (through another engine's finding) takes that decision.
+        var byId = existing.Values.ToDictionary(f => f.Id);
+        foreach (var duplicate in existing.Values.Where(f => f.DuplicateOfId is not null && f.State == FindingStates.New))
+        {
+            var primary = byId[duplicate.DuplicateOfId!.Value];
+            if (FindingStates.Manual.Contains(primary.State) && primary.State != FindingStates.New)
+            {
+                AddEvent(duplicate, duplicate.State, primary.State, $"Same problem as finding {primary.Id} ({primary.Engine} {primary.RuleId}), which is {primary.State}.");
+                duplicate.State = primary.State;
+                duplicate.StateReason = primary.StateReason;
+                duplicate.AcceptedRiskExpires = primary.AcceptedRiskExpires;
+                duplicate.VexJustification = primary.VexJustification;
+            }
+        }
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-        var open = await db.Findings.Where(f => f.ProjectId == project.Id && FindingStates.Open.Contains(f.State))
+        var open = await db.Findings.Where(f => f.ProjectId == project.Id && FindingStates.Open.Contains(f.State) && f.DuplicateOfId == null)
             .GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken).ConfigureAwait(false);
 

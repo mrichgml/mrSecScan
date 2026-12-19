@@ -41,12 +41,19 @@ class ServerClient(
         }
 
     /** Fetches findings page by page (the server returns at most 500 a call), most severe first. */
-    fun findings(projectId: String, state: String? = "open", pageSize: Int = 500, limit: Int = 5000): List<Finding> {
+    fun findings(
+        projectId: String,
+        state: String? = "open",
+        pageSize: Int = 500,
+        limit: Int = 5000,
+        includeDuplicates: Boolean = false,
+    ): List<Finding> {
         val all = mutableListOf<Finding>()
         while (all.size < limit) {
             val query = buildString {
                 append("skip=").append(all.size).append("&take=").append(pageSize)
                 if (state != null) append("&state=").append(encode(state))
+                if (includeDuplicates) append("&includeDuplicates=true")
             }
             val page = getArray("api/projects/${encode(projectId)}/findings?$query").map { toFinding(it.asJsonObject) }
             all += page
@@ -123,6 +130,7 @@ class ServerClient(
             stateReason = json.string("stateReason"),
             acceptedRiskExpires = json.string("acceptedRiskExpires"),
             youTrackIssueId = json.string("youTrackIssueId"),
+            duplicateOfId = json.string("duplicateOfId"),
         )
     }
 }
