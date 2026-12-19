@@ -6,7 +6,7 @@ Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 3 of 4: Triage, YouTrack and Rider** — feature-complete with PR 14 (owner go-ahead 2026-12-19). Next: step 4 (portal and reporting). Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**Step 4 of 4: Portal and reporting** — in progress. First part: public vulnerability report portal + security.txt (PR 15, ADR 0015). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -45,7 +45,7 @@ Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete
 
 ## Decisions waiting for the owner
 
-1. Blazor vs TypeScript SPA for the portal (ADR 0004 open question; decide before step 4).
+- None. (Portal technology decided 2026-12-19: Blazor, ADR 0015.)
 
 ## Owner actions pending
 
@@ -127,6 +127,16 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. In review (branch `step3/dedup`, PR 14).
 - [ ] Dedup: line tolerance and CWE equivalence table if real projects need them; group in the Rider plugin's local-only mode; show "also reported by" in the Rider details pane.
 
+## Next up (Step 4: portal and reporting)
+
+- [x] Public vulnerability report portal (ADR 0015, `docs/portal.md`): Blazor static SSR pages in the server (report form, status check with tracking id + secret code, disclosure policy), `/.well-known/security.txt` (RFC 9116), honeypot, per-address rate limit, anti-forgery, strict CSP; reports API for the security team with audited status changes and notes; webhook on new reports. Migration `DisclosureReports`. Checked in Chromium with Playwright.
+- [ ] CRA Article 14 reporting clock: actively exploited vulnerabilities and severe incidents (24 h early warning, 72 h notification, 14 days / 1 month final report), draft ENISA single reporting platform notifications, NIS2 Art. 23 equivalent.
+- [ ] Staff portal: OIDC sign-in, per-project roles, report inbox, findings dashboards (interactive server rendering only behind sign-in).
+- [ ] Reports: compliance evidence pack (SBOM, VEX, policy, triage history), NOTICE/attribution generation, time-to-fix metrics.
+- [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
+- [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
+- [ ] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions.
+
 ## Later steps (summary)
 
 - Step 3: triage workflow, VEX, YouTrack two-way sync, Rider plugin.
@@ -145,6 +155,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-19** — Step 4 started (owner chose Blazor). Public report portal and security.txt, ADR 0015. Gotchas: with `[SupplyParameterFromForm]` on a nullable `Input` plus a `Form => Input!` accessor, the field names come from the accessor, so set `Name = "Form"` on the attribute; `[EmailAddress]` rejects the empty string a browser posts for an empty optional field, so use `[RegularExpression]` (which allows empty). 6 new tests post real forms with the anti-forgery token through `WebApplicationFactory`; 218 tests pass locally (1 skipped: OSV only in CI).
 
 - **2026-12-19** — Cross-engine dedup (ADR 0014). Measured on fixtures: 9 same-problem pairs (C++ 4, C# 2, Java 3); two C++ same-line pairs have different CWEs and stay separate. Step 3 items all done.
 

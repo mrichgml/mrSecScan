@@ -24,6 +24,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |
 | `docs/vex.md`, `src/MrSecScan.Server/Vex`, `tools/ci/vex-validator` | VEX export (CycloneDX, CSAF) and its CI validators |
 | `docs/rider.md`, `plugins/rider` | Rider plugin (Kotlin, Gradle); `plugins/rider/core` has the IDE-free code and its unit tests |
+| `docs/portal.md`, `src/MrSecScan.Server/Portal`, `src/MrSecScan.Server/Disclosure` | Public portal (Blazor static SSR), vulnerability report intake, security.txt, reports API |
 | `rules/opengrep` | mrSecScan's own Opengrep rules (Apache-2.0) with rule tests; see its README |
 
 ## Rules

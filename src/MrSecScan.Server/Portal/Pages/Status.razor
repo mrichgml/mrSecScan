@@ -1,0 +1,68 @@
+@page "/security/report/status"
+@inject ReportService Reports
+
+<PageTitle>Check a report</PageTitle>
+
+<h1>Check the status of a report</h1>
+
+@if (_report is not null)
+{
+    <dl class="receipt">
+        <dt>Report</dt>
+        <dd><code>@_report.TrackingId</code>: @_report.Title</dd>
+        <dt>Received</dt>
+        <dd>@_report.ReceivedAt.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</dd>
+        <dt>Status</dt>
+        <dd id="status">@ReportStatuses.Label(_report.Status)</dd>
+        <dt>Last update</dt>
+        <dd>@_report.UpdatedAt.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture)</dd>
+    </dl>
+    @if (!string.IsNullOrWhiteSpace(_report.NoteToReporter))
+    {
+        <h2>Message from the security team</h2>
+        <p class="note">@_report.NoteToReporter</p>
+    }
+}
+else if (_notFound)
+{
+    <p class="error" role="alert">No report matches that tracking id and secret code.</p>
+}
+
+<EditForm Model="Form" FormName="status" OnValidSubmit="LookUpAsync" method="post">
+    <DataAnnotationsValidator />
+    <label for="tracking">Tracking id</label>
+    <InputText id="tracking" @bind-Value="Form.TrackingId" maxlength="20" required />
+    <label for="code">Secret code</label>
+    <InputText id="code" type="password" @bind-Value="Form.AccessToken" maxlength="100" required autocomplete="off" />
+    <button type="submit">Show status</button>
+</EditForm>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "status", Name = "Form")]
+    private StatusInput? Input { get; set; }
+
+    private StatusInput Form => Input!;
+
+    protected override void OnInitialized() => Input ??= new StatusInput();
+
+    private VulnerabilityReport? _report;
+    private bool _notFound;
+
+    private async Task LookUpAsync()
+    {
+        _report = await Reports.FindForReporterAsync(Form.TrackingId, Form.AccessToken, HttpContext?.RequestAborted ?? default);
+        _notFound = _report is null;
+    }
+
+    private sealed class StatusInput
+    {
+        [Required, StringLength(20)]
+        public string? TrackingId { get; set; }
+
+        [Required, StringLength(100)]
+        public string? AccessToken { get; set; }
+    }
+}

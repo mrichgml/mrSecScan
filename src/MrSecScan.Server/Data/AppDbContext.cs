@@ -14,9 +14,43 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<TriageEvent> TriageEvents => Set<TriageEvent>();
 
+    public DbSet<Disclosure.VulnerabilityReport> VulnerabilityReports => Set<Disclosure.VulnerabilityReport>();
+
+    public DbSet<Disclosure.VulnerabilityReportEvent> VulnerabilityReportEvents => Set<Disclosure.VulnerabilityReportEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.Entity<Disclosure.VulnerabilityReport>(e =>
+        {
+            e.HasIndex(r => r.TrackingId).IsUnique();
+            e.HasIndex(r => new { r.Status, r.ReceivedAt });
+            e.Property(r => r.TrackingId).HasMaxLength(20);
+            e.Property(r => r.AccessTokenHash).HasMaxLength(64);
+            e.Property(r => r.Title).HasMaxLength(Disclosure.ReportLimits.Title);
+            e.Property(r => r.Description).HasMaxLength(Disclosure.ReportLimits.Description);
+            e.Property(r => r.AffectedProduct).HasMaxLength(Disclosure.ReportLimits.ShortText);
+            e.Property(r => r.AffectedVersions).HasMaxLength(Disclosure.ReportLimits.ShortText);
+            e.Property(r => r.ReporterSeverity).HasMaxLength(16);
+            e.Property(r => r.ReporterName).HasMaxLength(Disclosure.ReportLimits.ShortText);
+            e.Property(r => r.ReporterEmail).HasMaxLength(Disclosure.ReportLimits.ShortText);
+            e.Property(r => r.CreditAs).HasMaxLength(Disclosure.ReportLimits.ShortText);
+            e.Property(r => r.Status).HasMaxLength(32);
+            e.Property(r => r.NoteToReporter).HasMaxLength(Disclosure.ReportLimits.Note);
+            e.HasOne<Project>().WithMany().HasForeignKey(r => r.ProjectId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Disclosure.VulnerabilityReportEvent>(e =>
+        {
+            e.HasIndex(x => new { x.ReportId, x.At });
+            e.HasOne<Disclosure.VulnerabilityReport>().WithMany().HasForeignKey(x => x.ReportId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.ToStatus).HasMaxLength(32);
+            e.Property(x => x.FromStatus).HasMaxLength(32);
+            e.Property(x => x.Actor).HasMaxLength(200);
+            e.Property(x => x.NoteToReporter).HasMaxLength(Disclosure.ReportLimits.Note);
+            e.Property(x => x.InternalNote).HasMaxLength(Disclosure.ReportLimits.Note);
+        });
+
         modelBuilder.Entity<Project>(e =>
         {
             e.HasIndex(p => p.Name).IsUnique();

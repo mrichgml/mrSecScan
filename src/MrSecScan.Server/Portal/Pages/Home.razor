@@ -1,0 +1,14 @@
+@page "/"
+@inject IOptions<PortalOptions> Options
+
+<PageTitle>@Options.Value.OrganisationName security</PageTitle>
+
+<h1>Security at @Options.Value.OrganisationName</h1>
+<p>
+    If you think you have found a security vulnerability in one of our products or services, please tell us. We read
+    every report, and we work with reporters to fix problems before they are made public.
+</p>
+<p class="actions">
+    <a class="button" href="security/report">Report a vulnerability</a>
+    <a href="security/policy">Read our disclosure policy</a>
+</p>
