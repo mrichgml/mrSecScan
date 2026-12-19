@@ -36,6 +36,7 @@ jobs:
             --recursive \
             --allow-no-lockfiles \
             --licenses="$licences" \
+            --config=osv-scanner.toml \
             . 2>&1 | tee osv-output.txt
           # OSV-Scanner exits 0 when its licence/vulnerability lookups fail; treat that as a failure.
           if grep -q "Error running" osv-output.txt; then

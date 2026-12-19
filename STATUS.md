@@ -54,6 +54,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] C++ fixture `fixtures/cpp` with 8 planted defects + `expected.json`; fixture regression tests.
 - [x] C++ adapters: clang-tidy (Clang Static Analyzer + CERT + bugprone + format-security), Cppcheck (XML v2). All 8 defects detected.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
+- [ ] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip).
 - [ ] Validate SARIF output against the official JSON schema in tests.
 - [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
@@ -86,6 +87,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-19** — Licence check on PR 1 flagged xunit.abstractions 2.0.3 as non-standard (old licenseUrl). Verified Apache-2.0; added documented override in `osv-scanner.toml`.
 - **2026-12-19** — Step 2 first slice: .NET 10 solution, core model, fingerprinting v1, SARIF writer, clang-tidy + Cppcheck adapters, CLI, C++ fixture; 45 tests passing locally (clang-tidy 18.1.3, Cppcheck 2.13.0). Branch `step2/core-and-cpp`.
 - **2026-12-19** — Owner confirmed Apache 2.0 (ADR 0002) and .NET 10 + Kotlin stack (ADR 0004); both ADRs now Accepted.
 - **2026-12-19** — Fixed CI: osv-scanner `--licenses` accepts plain SPDX IDs only, so `Apache-2.0 WITH LLVM-exception` removed from allowlist; actions bumped to Node 24 versions; Go 1.27 (osv-scanner 2.8.0 needs >= 1.27.3).
