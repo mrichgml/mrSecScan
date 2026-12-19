@@ -156,7 +156,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
-- **2026-12-19** — Step 4 started (owner chose Blazor). Public report portal and security.txt, ADR 0015. Gotchas: with `[SupplyParameterFromForm]` on a nullable `Input` plus a `Form => Input!` accessor, the field names come from the accessor, so set `Name = "Form"` on the attribute; `[EmailAddress]` rejects the empty string a browser posts for an empty optional field, so use `[RegularExpression]` (which allows empty). 6 new tests post real forms with the anti-forgery token through `WebApplicationFactory`; 218 tests pass locally (1 skipped: OSV only in CI).
+- **2026-12-19** — Step 4 started (owner chose Blazor). Public report portal and security.txt, ADR 0015. Gotchas: with `[SupplyParameterFromForm]` on a nullable `Input` plus a `Form => Input!` accessor, the field names come from the accessor, so set `Name = "Form"` on the attribute; `[EmailAddress]` rejects the empty string a browser posts for an empty optional field, so use `[RegularExpression]` (which allows empty). 6 new tests post real forms with the anti-forgery token through `WebApplicationFactory`; 218 tests pass locally (1 skipped: OSV only in CI). The server csproj sets `RequiresAspNetWebAssets=true`: without it, the Dockerfile's csproj-only restore misses the implicit `Microsoft.AspNetCore.App.Internal.Assets` package and locked-mode restore fails (NU1004).
 
 - **2026-12-19** — Cross-engine dedup (ADR 0014). Measured on fixtures: 9 same-problem pairs (C++ 4, C# 2, Java 3); two C++ same-line pairs have different CWEs and stay separate. Step 3 items all done.
 
