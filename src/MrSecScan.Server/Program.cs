@@ -5,6 +5,7 @@ using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Vex;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +17,8 @@ builder.Services.AddScoped<ScanIngestionService>();
 builder.Services.Configure<YouTrackOptions>(builder.Configuration.GetSection(YouTrackOptions.Section));
 builder.Services.AddHttpClient<YouTrackClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<YouTrackSyncService>();
+builder.Services.Configure<VexOptions>(builder.Configuration.GetSection(VexOptions.Section));
+builder.Services.AddScoped<VexService>();
 builder.Services.AddHostedService<YouTrackSyncWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)

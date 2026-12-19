@@ -13,7 +13,9 @@ public sealed record UploadedFinding(
     string Path,
     int Line,
     IReadOnlyList<string> Cwes,
-    string? Purl);
+    string? Purl,
+    IReadOnlyList<string>? Aliases = null,
+    IReadOnlyList<string>? FixedVersions = null);
 
 public sealed record UploadedScan(IReadOnlyList<string> Engines, IReadOnlyList<UploadedFinding> Findings);
 
@@ -80,6 +82,11 @@ public static class SarifReader
             ? c.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList()
             : [];
 
+        List<string> Strings(string name) =>
+            props.ValueKind == JsonValueKind.Object && props.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array
+                ? a.EnumerateArray().Select(x => x.GetString()).OfType<string>().ToList()
+                : [];
+
         var physical = result.GetProperty("locations")[0].GetProperty("physicalLocation");
         var path = physical.GetProperty("artifactLocation").GetProperty("uri").GetString() ?? string.Empty;
         var line = physical.TryGetProperty("region", out var region) && region.TryGetProperty("startLine", out var sl) ? sl.GetInt32() : 1;
@@ -95,6 +102,8 @@ public static class SarifReader
             path,
             line,
             cwes,
-            props.ValueKind == JsonValueKind.Object && props.TryGetProperty("purl", out var purl) ? purl.GetString() : null);
+            props.ValueKind == JsonValueKind.Object && props.TryGetProperty("purl", out var purl) ? purl.GetString() : null,
+            Strings("aliases"),
+            Strings("fixedVersions"));
     }
 }

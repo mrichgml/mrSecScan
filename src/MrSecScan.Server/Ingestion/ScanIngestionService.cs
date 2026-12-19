@@ -61,6 +61,8 @@ public sealed class ScanIngestionService(AppDbContext db)
                     Line = item.Line,
                     Cwes = [.. item.Cwes],
                     Purl = item.Purl,
+                    Aliases = [.. item.Aliases ?? []],
+                    FixedVersions = [.. item.FixedVersions ?? []],
                     FirstSeen = now,
                     LastSeen = now,
                     LastScanId = scan.Id,
@@ -76,6 +78,8 @@ public sealed class ScanIngestionService(AppDbContext db)
                 finding.Path = item.Path;
                 finding.Line = item.Line;
                 finding.Cwes = [.. item.Cwes];
+                finding.Aliases = [.. item.Aliases ?? []];
+                finding.FixedVersions = [.. item.FixedVersions ?? []];
                 finding.LastSeen = now;
                 finding.LastScanId = scan.Id;
                 if (isDefaultBranch && finding.State == FindingStates.Fixed)
@@ -83,6 +87,7 @@ public sealed class ScanIngestionService(AppDbContext db)
                     AddEvent(finding, finding.State, FindingStates.Reopened, $"Reported again in scan {scan.Id}.");
                     finding.State = FindingStates.Reopened;
                     finding.StateReason = null;
+                    finding.VexJustification = null;
                     scan.ReopenedFindings++;
                 }
             }
@@ -98,6 +103,7 @@ public sealed class ScanIngestionService(AppDbContext db)
                 AddEvent(finding, finding.State, FindingStates.Fixed, $"Not reported by {finding.Engine} in scan {scan.Id}.");
                 finding.State = FindingStates.Fixed;
                 finding.StateReason = null;
+                finding.VexJustification = null;
                 scan.FixedFindings++;
             }
         }

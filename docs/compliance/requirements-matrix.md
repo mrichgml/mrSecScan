@@ -27,7 +27,7 @@ Supporting standards: ETSI EN 303 645 (consumer IoT), IEC 62443-4-1 (secure prod
 | Annex I Part I(2)(a) | No known exploitable vulnerabilities at release | Release gate in TeamCity: block on unresolved critical/high and any KEV-listed vulns | 2 | Gate result per build, release report |
 | Annex I Part I | Secure by design, minimise attack surface | SAST rules mapped to CWE Top 25 / OWASP | 2 | SAST trend report |
 | Annex I Part II(1) | Identify and document components, including an SBOM in a commonly used machine-readable format covering at least top-level dependencies | CycloneDX/SPDX SBOM per build, stored and versioned | 2 | SBOM archive per release |
-| Annex I Part II(2) | Address and remediate vulnerabilities without delay, including via security updates | Triage workflow, YouTrack sync, SLA tracking by severity | 3 | Time-to-fix report |
+| Annex I Part II(2) | Address and remediate vulnerabilities without delay, including via security updates | Triage workflow, YouTrack sync, VEX export (CycloneDX/CSAF) of exploitability decisions, SLA tracking by severity | 3 | VEX documents, time-to-fix report |
 | Annex I Part II(3) | Regular effective tests and reviews of security | Scheduled scans, scan on every build | 2 | Scan history |
 | Annex I Part II(4) | Publicly disclose fixed vulnerabilities (description, impact, severity, remediation) | CSAF advisory generation and publishing | 4 | Published advisories |
 | Annex I Part II(5) | Coordinated vulnerability disclosure policy | Portal disclosure policy page + intake form | 4 | Policy page, intake log |

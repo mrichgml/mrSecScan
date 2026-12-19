@@ -78,7 +78,8 @@ All `/api` routes need the `X-Api-Key` header.
 | `GET /api/scans/{id}/sarif`, `/sbom` | Stored originals |
 | `GET /api/projects/{id}/findings?state=&severity=&kind=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |
-| `POST /api/findings/{id}/triage` | `{state, reason, expires}` |
+| `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
+| `GET /api/projects/{id}/vex?format=cyclonedx\|csaf` | VEX document from the triage state of dependency findings, see [vex.md](vex.md) |
 | `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 

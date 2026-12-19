@@ -42,6 +42,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.HasOne<Project>().WithMany().HasForeignKey(f => f.ProjectId).OnDelete(DeleteBehavior.Cascade);
             e.Property(f => f.Fingerprint).HasMaxLength(64);
             e.Property(f => f.State).HasMaxLength(32);
+            e.Property(f => f.VexJustification).HasMaxLength(64);
+            // Defaults so the migration can add these to existing rows.
+            e.Property(f => f.Aliases).HasDefaultValueSql("'{}'::text[]");
+            e.Property(f => f.FixedVersions).HasDefaultValueSql("'{}'::text[]");
             e.Property(f => f.Severity).HasMaxLength(16);
             e.Property(f => f.Kind).HasMaxLength(32);
             e.Property(f => f.YouTrackIssueId).HasMaxLength(64);
