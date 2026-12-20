@@ -20,6 +20,8 @@ object FindingMerger {
                 acceptedRiskExpires = known.acceptedRiskExpires,
                 youTrackIssueId = known.youTrackIssueId,
                 duplicateOfId = known.duplicateOfId,
+                kind = known.kind.ifBlank { finding.kind },
+                vexJustification = known.vexJustification,
             )
         }
     }

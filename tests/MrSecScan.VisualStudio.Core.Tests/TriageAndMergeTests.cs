@@ -52,12 +52,46 @@ public class TriageAndMergeTests
     }
 
     [Fact]
+    public void AcceptsAnOptionalVexJustificationOnADependencyFinding()
+    {
+        Assert.Empty(TriageStates.Validate(
+            new(TriageStates.FalsePositive, "zipObjectDeep is never called", null, "code_not_reachable"),
+            Today,
+            FindingKinds.DependencyVuln));
+        Assert.Empty(TriageStates.Validate(
+            new(TriageStates.AcceptedRisk, "Internal tool only", Today.AddDays(30), "protected_at_perimeter"),
+            Today,
+            FindingKinds.DependencyVuln));
+        Assert.Empty(TriageStates.Validate(new(TriageStates.WontFix, "Legacy", null), Today, FindingKinds.DependencyVuln));
+    }
+
+    [Theory]
+    [InlineData(TriageStates.FalsePositive, "because", FindingKinds.DependencyVuln, "Justification must be one of")]
+    [InlineData(TriageStates.Confirmed, "code_not_present", FindingKinds.DependencyVuln, "not affected")]
+    [InlineData(TriageStates.FalsePositive, "code_not_reachable", "sast", "only to dependency findings")]
+    public void RejectsAJustificationTheServerWouldRefuse(string state, string justification, string kind, string expected)
+    {
+        var reason = state is TriageStates.FalsePositive or TriageStates.WontFix or TriageStates.AcceptedRisk ? "reason" : null;
+        var errors = TriageStates.Validate(new(state, reason, null, justification), Today, kind);
+        Assert.Contains(errors, e => e.Contains(expected, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void DropsAJustificationThatDoesNotBelongOnTheFinding()
+    {
+        var request = new TriageRequest(TriageStates.FalsePositive, "guarded", null, " code_not_reachable ");
+        Assert.Equal("code_not_reachable", TriageStates.ForFinding(request, FindingKinds.DependencyVuln).Justification);
+        Assert.Null(TriageStates.ForFinding(request, "sast").Justification);
+        Assert.Null(TriageStates.ForFinding(request with { Justification = "  " }, FindingKinds.DependencyVuln).Justification);
+    }
+
+    [Fact]
     public void MergeTakesServerStateByFingerprint()
     {
         var local = new[] { Make("a"), Make("b"), Make("c"), Make("d") };
         var server = new[]
         {
-            Make("a", TriageStates.Confirmed, "id-a") with { YouTrackIssueId = "SEC-9" },
+            Make("a", TriageStates.Confirmed, "id-a") with { YouTrackIssueId = "SEC-9", Kind = FindingKinds.DependencyVuln, VexJustification = "code_not_reachable" },
             Make("b", TriageStates.Fixed, "id-b"),
             Make("c", TriageStates.New, "id-c", duplicateOf: "id-a"),
         };
@@ -65,7 +99,7 @@ public class TriageAndMergeTests
         var merged = FindingMerger.Merge(local, server);
 
         Assert.Equal(["a", "b", "d"], merged.Select(f => f.Fingerprint));
-        Assert.Equal(("id-a", TriageStates.Confirmed, "SEC-9"), (merged[0].Id, merged[0].State, merged[0].YouTrackIssueId));
+        Assert.Equal(("id-a", TriageStates.Confirmed, "SEC-9", FindingKinds.DependencyVuln, "code_not_reachable"), (merged[0].Id, merged[0].State, merged[0].YouTrackIssueId, merged[0].Kind, merged[0].VexJustification));
         Assert.Equal(TriageStates.Reopened, merged[1].State);
         Assert.Null(merged[2].Id);
     }

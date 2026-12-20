@@ -3,6 +3,7 @@ package io.github.mrichgml.mrsecscan.core
 import com.sun.net.httpserver.HttpServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -44,7 +45,8 @@ class ServerClientTest {
     private fun finding(id: String, state: String) =
         """{"id":"$id","projectId":"p1","fingerprint":"fp-$id","kind":"sast","engine":"cppcheck","ruleId":"nullPointer",
            "title":"Null pointer","severity":"high","state":"$state","stateReason":null,"acceptedRiskExpires":null,
-           "path":"src/a.cpp","line":12,"cwes":["CWE-476"],"purl":null,"youTrackIssueId":"SEC-7"}"""
+           "path":"src/a.cpp","line":12,"cwes":["CWE-476"],"purl":null,"youTrackIssueId":"SEC-7",
+           "vexJustification":"code_not_reachable"}"""
 
     @Test
     fun `lists projects with the API key`() {
@@ -65,6 +67,7 @@ class ServerClientTest {
         assertEquals("GET /api/projects/p1/findings?skip=0&take=500&includeDuplicates=true", requests.last())
         assertEquals(Severity.HIGH, findings.first().severity)
         assertEquals("SEC-7", findings.first().youTrackIssueId)
+        assertEquals("code_not_reachable", findings.first().vexJustification)
         assertTrue(findings.all { it.isOpen })
     }
 
@@ -73,6 +76,17 @@ class ServerClientTest {
         val updated = ServerClient(url, "key").triage("f1", TriageRequest("false_positive", "Guarded above", null))
         assertEquals("false_positive", updated.state)
         assertTrue(bodies.last().contains("\"reason\":\"Guarded above\""))
+        assertFalse(bodies.last().contains("justification"))
+    }
+
+    @Test
+    fun `sends a VEX justification with triage when one is given`() {
+        ServerClient(url, "key").triage(
+            "f1",
+            TriageRequest("false_positive", "Not reachable", null, "code_not_reachable"),
+        )
+        assertTrue(bodies.last().contains("\"justification\":\"code_not_reachable\""))
+        assertEquals("code_not_reachable", ServerClient(url, "key").triage("f1", TriageRequest("false_positive", "Not reachable", null, "code_not_reachable")).vexJustification)
     }
 
     @Test

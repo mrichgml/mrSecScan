@@ -22,7 +22,7 @@ public sealed class ServerClientTests
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
     private static string FindingJson(int i) =>
-        $$"""{ "id": "id-{{i}}", "fingerprint": "fp-{{i}}", "engine": "roslyn", "ruleId": "CA3001", "title": "t", "severity": "high", "state": "confirmed", "kind": "sast", "path": "a.cs", "line": {{i}}, "cwes": ["CWE-89"], "youTrackIssueId": "SEC-1" }""";
+        $$"""{ "id": "id-{{i}}", "fingerprint": "fp-{{i}}", "engine": "roslyn", "ruleId": "CA3001", "title": "t", "severity": "high", "state": "confirmed", "kind": "sast", "path": "a.cs", "line": {{i}}, "cwes": ["CWE-89"], "youTrackIssueId": "SEC-1", "vexJustification": "code_not_reachable" }""";
 
     [Theory]
     [InlineData("http://example.com", false)]
@@ -76,6 +76,7 @@ public sealed class ServerClientTests
         Assert.Equal(TriageStates.Confirmed, first.State);
         Assert.Equal("SEC-1", first.YouTrackIssueId);
         Assert.Equal(["CWE-89"], first.Cwes);
+        Assert.Equal("code_not_reachable", first.VexJustification);
     }
 
     [Fact]
@@ -92,7 +93,25 @@ public sealed class ServerClientTests
         Assert.Contains("\"state\":\"accepted_risk\"", body, StringComparison.Ordinal);
         Assert.Contains("\"expires\":\"2027-03-01\"", body, StringComparison.Ordinal);
         Assert.Contains("\"reason\":\"Mitigated by WAF\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("justification", body, StringComparison.Ordinal);
         Assert.Equal(TriageStates.AcceptedRisk, result.State);
+    }
+
+    [Fact]
+    public async Task PostsTriageWithAVexJustification()
+    {
+        using var handler = new FakeHandler((_, _) => Json(FindingJson(7).Replace("confirmed", "false_positive", StringComparison.Ordinal).Replace("sast", "dependency_vuln", StringComparison.Ordinal)));
+        using var client = new ServerClient("https://server.example", "k", handler: handler);
+
+        var result = await client.TriageAsync(
+            "id-7",
+            new TriageRequest(TriageStates.FalsePositive, "Not reachable", null, "code_not_reachable"),
+            TestContext.Current.CancellationToken);
+
+        var (_, body) = Assert.Single(handler.Requests);
+        Assert.Contains("\"justification\":\"code_not_reachable\"", body, StringComparison.Ordinal);
+        Assert.Equal("code_not_reachable", result.VexJustification);
+        Assert.Equal(FindingKinds.DependencyVuln, result.Kind);
     }
 
     [Fact]

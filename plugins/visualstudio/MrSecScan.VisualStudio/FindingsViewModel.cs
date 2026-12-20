@@ -18,6 +18,8 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
     private IReadOnlyList<Finding> shown = [];
     private int selectedIndex = -1;
     private bool showTriaged;
+    private int severityFilterIndex;
+    private int engineFilterIndex;
     private string status = "";
     private bool isBusy;
     private string detailTitle = "";
@@ -26,10 +28,14 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
     private string detailHistory = "";
     private bool hasSelection;
     private bool canTriage;
+    private bool canJustify;
     private int triageStateIndex;
+    private int justificationIndex;
     private string triageReason = "";
     private string triageExpires = "";
     private string triageMessage = "";
+    private string selectedEngine = FindingFilters.All;
+    private bool updatingFilters;
 
     public FindingsViewModel(VisualStudioExtensibility extensibility, FindingsService service)
     {
@@ -57,6 +63,16 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
 
     [DataMember]
     public IReadOnlyList<string> TriageStateLabels { get; } = TriageStates.Manual.Select(TriageStates.Label).ToList();
+
+    [DataMember]
+    public IReadOnlyList<string> SeverityFilterLabels { get; } =
+        ["All", "critical", "high", "medium", "low", "info"];
+
+    [DataMember]
+    public ObservableList<string> EngineFilterLabels { get; } = ["All"];
+
+    [DataMember]
+    public IReadOnlyList<string> JustificationLabels { get; } = ["None", .. VexJustifications.All];
 
     [DataMember]
     public IAsyncCommand RefreshCommand { get; }
@@ -103,6 +119,36 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
     }
 
     [DataMember]
+    public int SeverityFilterIndex
+    {
+        get => this.severityFilterIndex;
+        set
+        {
+            if (this.SetProperty(ref this.severityFilterIndex, value) && !this.updatingFilters)
+            {
+                this.OnServiceChanged(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    [DataMember]
+    public int EngineFilterIndex
+    {
+        get => this.engineFilterIndex;
+        set
+        {
+            if (this.SetProperty(ref this.engineFilterIndex, value))
+            {
+                this.selectedEngine = value > 0 && value < this.EngineFilterLabels.Count ? this.EngineFilterLabels[value] : FindingFilters.All;
+                if (!this.updatingFilters)
+                {
+                    this.OnServiceChanged(this, EventArgs.Empty);
+                }
+            }
+        }
+    }
+
+    [DataMember]
     public string Status { get => this.status; set => this.SetProperty(ref this.status, value); }
 
     [DataMember]
@@ -126,8 +172,25 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
     [DataMember]
     public bool CanTriage { get => this.canTriage; set => this.SetProperty(ref this.canTriage, value); }
 
+    /// <summary>True when the selected finding is a dependency vulnerability, so the VEX justification control is shown.</summary>
     [DataMember]
-    public int TriageStateIndex { get => this.triageStateIndex; set => this.SetProperty(ref this.triageStateIndex, value); }
+    public bool CanJustify { get => this.canJustify; set => this.SetProperty(ref this.canJustify, value); }
+
+    [DataMember]
+    public int TriageStateIndex
+    {
+        get => this.triageStateIndex;
+        set
+        {
+            if (this.SetProperty(ref this.triageStateIndex, value))
+            {
+                this.RefreshJustificationEnabled();
+            }
+        }
+    }
+
+    [DataMember]
+    public int JustificationIndex { get => this.justificationIndex; set => this.SetProperty(ref this.justificationIndex, value); }
 
     [DataMember]
     public string TriageReason { get => this.triageReason; set => this.SetProperty(ref this.triageReason, value); }
@@ -155,7 +218,11 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
     private void OnServiceChanged(object? sender, EventArgs e)
     {
         var previous = this.Selected?.Fingerprint;
-        this.shown = this.service.Findings.Where(f => this.showTriaged || f.IsOpen).ToList();
+        this.RefreshEngineChoices();
+        var severity = this.severityFilterIndex > 0 && this.severityFilterIndex < this.SeverityFilterLabels.Count
+            ? this.SeverityFilterLabels[this.severityFilterIndex]
+            : FindingFilters.All;
+        this.shown = FindingFilters.Apply(this.service.Findings, this.showTriaged, severity, this.selectedEngine);
         this.Rows.Clear();
         this.Rows.AddRange(this.shown.Select(FindingRow.From));
         this.Status = this.service.Status;
@@ -179,6 +246,8 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
         {
             this.HasSelection = false;
             this.CanTriage = false;
+            this.CanJustify = false;
+            this.JustificationIndex = 0;
             this.DetailTitle = "";
             this.DetailMeta = "";
             this.DetailGuidance = "";
@@ -196,6 +265,11 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
         if (finding.AcceptedRiskExpires is { Length: > 0 } expires)
         {
             meta += $" · expires {expires}";
+        }
+
+        if (finding.VexJustification is { Length: > 0 } justification)
+        {
+            meta += $" · VEX {justification}";
         }
 
         if (finding.YouTrackIssueId is { Length: > 0 } issue)
@@ -221,8 +295,13 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
         this.CanTriage = finding.Id is not null && finding.State != TriageStates.Fixed;
         var stateIndex = TriageStates.Manual.ToList().IndexOf(finding.State);
         this.TriageStateIndex = stateIndex < 0 ? 0 : stateIndex;
+        this.RefreshJustificationEnabled();
         this.TriageReason = finding.StateReason ?? "";
         this.TriageExpires = finding.AcceptedRiskExpires ?? DateTime.Today.AddDays(90).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var justificationIndex = finding.VexJustification is { Length: > 0 } current
+            ? VexJustifications.All.ToList().IndexOf(current) + 1
+            : 0;
+        this.JustificationIndex = justificationIndex < 1 ? 0 : justificationIndex;
         if (finding.Id is null)
         {
             this.TriageMessage = "Local result: the server does not know this finding yet, so it cannot be triaged.";
@@ -262,9 +341,15 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
         }
 
         var reason = string.IsNullOrWhiteSpace(this.TriageReason) ? null : this.TriageReason.Trim();
+        var justification = finding.IsDependency
+            && TriageStates.JustificationStates.Contains(state)
+            && this.JustificationIndex > 0
+            && this.JustificationIndex < this.JustificationLabels.Count
+            ? this.JustificationLabels[this.JustificationIndex]
+            : null;
         try
         {
-            var updated = await this.service.TriageAsync(finding, new TriageRequest(state, reason, expires), cancellationToken);
+            var updated = await this.service.TriageAsync(finding, new TriageRequest(state, reason, expires, justification), cancellationToken);
             this.TriageMessage = $"Saved: {TriageStates.Label(updated.State)}.";
         }
         catch (Exception ex) when (ex is UserMessageException or ServerException or HttpRequestException or TaskCanceledException)
@@ -285,6 +370,47 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
         {
             await this.service.LoadSarifAsync(path, cancellationToken);
         }
+    }
+
+    private void RefreshEngineChoices()
+    {
+        var engines = FindingFilters.Engines(this.service.Findings.Where(f => this.showTriaged || f.IsOpen));
+        this.EngineFilterLabels.Clear();
+        this.EngineFilterLabels.Add("All");
+        foreach (var engine in engines)
+        {
+            this.EngineFilterLabels.Add(engine);
+        }
+
+        var index = 0;
+        if (!string.Equals(this.selectedEngine, FindingFilters.All, StringComparison.OrdinalIgnoreCase))
+        {
+            var found = engines.ToList().FindIndex(e => e == this.selectedEngine);
+            index = found < 0 ? 0 : found + 1;
+        }
+
+        if (index == 0)
+        {
+            this.selectedEngine = FindingFilters.All;
+        }
+
+        this.updatingFilters = true;
+        try
+        {
+            this.engineFilterIndex = -1;
+            this.EngineFilterIndex = index;
+        }
+        finally
+        {
+            this.updatingFilters = false;
+        }
+    }
+
+    private void RefreshJustificationEnabled()
+    {
+        var finding = this.Selected;
+        var state = TriageStates.Manual[Math.Clamp(this.TriageStateIndex, 0, TriageStates.Manual.Count - 1)];
+        this.CanJustify = finding is { IsDependency: true } && TriageStates.JustificationStates.Contains(state);
     }
 
     private Task OpenSelectedAsync(CancellationToken cancellationToken) =>

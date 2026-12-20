@@ -67,6 +67,7 @@ class ServerClient(
             addProperty("state", request.state)
             addProperty("reason", request.reason)
             addProperty("expires", request.expires?.toString())
+            request.justification?.takeIf { it.isNotBlank() }?.let { addProperty("justification", it) }
         }
         val response = send(
             HttpRequest.newBuilder(base.resolve("api/findings/${encode(findingId)}/triage"))
@@ -131,6 +132,7 @@ class ServerClient(
             acceptedRiskExpires = json.string("acceptedRiskExpires"),
             youTrackIssueId = json.string("youTrackIssueId"),
             duplicateOfId = json.string("duplicateOfId"),
+            vexJustification = json.string("vexJustification"),
         )
     }
 }

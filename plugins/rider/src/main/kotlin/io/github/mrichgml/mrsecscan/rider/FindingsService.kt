@@ -18,6 +18,7 @@ import io.github.mrichgml.mrsecscan.core.FindingMerger
 import io.github.mrichgml.mrsecscan.core.SarifReader
 import io.github.mrichgml.mrsecscan.core.ScanCommand
 import io.github.mrichgml.mrsecscan.core.TriageRequest
+import io.github.mrichgml.mrsecscan.core.TriageStates
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -126,8 +127,13 @@ class FindingsService(private val project: Project) {
         val id = finding.id ?: return
         object : Task.Backgroundable(project, "Updating triage", false) {
             override fun run(indicator: ProgressIndicator) {
-                val updated = settings.client().triage(id, request)
-                val merged = finding.copy(state = updated.state, stateReason = updated.stateReason, acceptedRiskExpires = updated.acceptedRiskExpires)
+                val updated = settings.client().triage(id, TriageStates.forFinding(request, finding.kind))
+                val merged = finding.copy(
+                    state = updated.state,
+                    stateReason = updated.stateReason,
+                    acceptedRiskExpires = updated.acceptedRiskExpires,
+                    vexJustification = updated.vexJustification,
+                )
                 publish(findings.map { if (it.fingerprint == finding.fingerprint) merged else it }, source)
                 notify("Marked as ${io.github.mrichgml.mrsecscan.core.TriageStates.label(updated.state)}: ${finding.title}", NotificationType.INFORMATION)
             }

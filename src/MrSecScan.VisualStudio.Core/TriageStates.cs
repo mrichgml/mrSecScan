@@ -16,6 +16,10 @@ public static class TriageStates
 
     public static IReadOnlySet<string> Open { get; } = new HashSet<string>(StringComparer.Ordinal) { New, Confirmed, Reopened };
 
+    /// <summary>States that may carry a VEX justification: they say the product is not affected.</summary>
+    public static IReadOnlySet<string> JustificationStates { get; } =
+        new HashSet<string>(StringComparer.Ordinal) { FalsePositive, WontFix, AcceptedRisk };
+
     public static string Label(string state) => state switch
     {
         New => "New",
@@ -29,7 +33,8 @@ public static class TriageStates
     };
 
     /// <summary>Returns problems with the request, or an empty list if the server should accept it.</summary>
-    public static IReadOnlyList<string> Validate(TriageRequest request, DateOnly today)
+    /// <param name="findingKind">The finding's <c>kind</c> when known; a justification is allowed only on <c>dependency_vuln</c>.</param>
+    public static IReadOnlyList<string> Validate(TriageRequest request, DateOnly today, string? findingKind = null)
     {
         ArgumentNullException.ThrowIfNull(request);
         var errors = new List<string>();
@@ -56,10 +61,62 @@ public static class TriageStates
             }
         }
 
+        var justification = string.IsNullOrWhiteSpace(request.Justification) ? null : request.Justification.Trim();
+        if (justification is not null)
+        {
+            if (findingKind is not null && findingKind != FindingKinds.DependencyVuln)
+            {
+                errors.Add("A VEX justification applies only to dependency findings.");
+            }
+            else if (!VexJustifications.All.Contains(justification))
+            {
+                errors.Add($"Justification must be one of: {string.Join(", ", VexJustifications.All)}.");
+            }
+            else if (!JustificationStates.Contains(request.State))
+            {
+                errors.Add("A VEX justification says why the product is not affected; use it with false positive, won't fix or accepted risk.");
+            }
+        }
+
         return errors;
+    }
+
+    /// <summary>Drops a justification that does not belong on this finding, so it is never posted for SAST or licence findings.</summary>
+    public static TriageRequest ForFinding(TriageRequest request, string kind)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        if (kind == FindingKinds.DependencyVuln)
+        {
+            var justification = string.IsNullOrWhiteSpace(request.Justification) ? null : request.Justification.Trim();
+            return request with { Justification = justification };
+        }
+
+        return request with { Justification = null };
     }
 }
 
-public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires);
+/// <summary>CycloneDX 1.6 <c>impactAnalysisJustification</c> values the server accepts on dependency findings.</summary>
+public static class VexJustifications
+{
+    public static IReadOnlyList<string> All { get; } =
+    [
+        "code_not_present",
+        "code_not_reachable",
+        "requires_configuration",
+        "requires_dependency",
+        "requires_environment",
+        "protected_by_compiler",
+        "protected_at_runtime",
+        "protected_at_perimeter",
+        "protected_by_mitigating_control",
+    ];
+}
+
+public static class FindingKinds
+{
+    public const string DependencyVuln = "dependency_vuln";
+}
+
+public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires, string? Justification = null);
 
 public sealed record TriageEvent(string? FromState, string ToState, string Actor, string? Reason, string At);

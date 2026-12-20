@@ -34,6 +34,8 @@ public static class FindingMerger
                 AcceptedRiskExpires = known.AcceptedRiskExpires,
                 YouTrackIssueId = known.YouTrackIssueId,
                 DuplicateOfId = known.DuplicateOfId,
+                Kind = string.IsNullOrWhiteSpace(known.Kind) ? finding.Kind : known.Kind,
+                VexJustification = known.VexJustification,
             };
         }).ToList();
     }

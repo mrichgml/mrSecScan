@@ -101,7 +101,8 @@ internal sealed class FindingsService : IDisposable
             throw new UserMessageException("This finding is not on the server yet. Upload the scan (for example from CI), then refresh.");
         }
 
-        var problems = TriageStates.Validate(request, DateOnly.FromDateTime(DateTime.Now));
+        request = TriageStates.ForFinding(request, finding.Kind);
+        var problems = TriageStates.Validate(request, DateOnly.FromDateTime(DateTime.Now), finding.Kind);
         if (problems.Count > 0)
         {
             throw new UserMessageException(string.Join(" ", problems));
@@ -117,6 +118,7 @@ internal sealed class FindingsService : IDisposable
             StateReason = updated.StateReason,
             AcceptedRiskExpires = updated.AcceptedRiskExpires,
             YouTrackIssueId = updated.YouTrackIssueId,
+            VexJustification = updated.VexJustification,
         };
         await this.ShowAsync(this.Findings.Select(f => f.Id == finding.Id ? merged : f).ToList(), $"{TriageStates.Label(merged.State)}: {merged.Title}", cancellationToken);
         return merged;

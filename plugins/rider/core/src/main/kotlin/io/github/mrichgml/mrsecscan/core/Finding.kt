@@ -48,6 +48,9 @@ data class Finding(
     val youTrackIssueId: String? = null,
     /** Server id of the primary finding when another engine reports the same problem (ADR 0014). */
     val duplicateOfId: String? = null,
+    /** Optional VEX justification recorded with triage of a dependency finding. */
+    val vexJustification: String? = null,
 ) {
     val isOpen: Boolean get() = state in TriageStates.OPEN
+    val isDependency: Boolean get() = kind == FindingKinds.DEPENDENCY_VULN
 }

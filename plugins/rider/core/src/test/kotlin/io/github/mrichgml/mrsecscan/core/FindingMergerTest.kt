@@ -14,12 +14,17 @@ class FindingMergerTest {
     fun `takes id and triage state from the server by fingerprint`() {
         val merged = FindingMerger.merge(
             listOf(finding("a"), finding("b"), finding("c")),
-            listOf(finding("a", "id-a", "false_positive").copy(stateReason = "guarded", youTrackIssueId = "SEC-1"), finding("c", "id-c", "fixed")),
+            listOf(
+                finding("a", "id-a", "false_positive").copy(stateReason = "guarded", youTrackIssueId = "SEC-1", kind = "dependency_vuln", vexJustification = "code_not_reachable"),
+                finding("c", "id-c", "fixed"),
+            ),
         )
         assertEquals("id-a", merged[0].id)
         assertEquals("false_positive", merged[0].state)
         assertEquals("guarded", merged[0].stateReason)
         assertEquals("SEC-1", merged[0].youTrackIssueId)
+        assertEquals("dependency_vuln", merged[0].kind)
+        assertEquals("code_not_reachable", merged[0].vexJustification)
         assertNull(merged[1].id)
         assertEquals("new", merged[1].state)
         assertEquals("reopened", merged[2].state)
