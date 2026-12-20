@@ -117,9 +117,9 @@ public sealed class YouTrackSyncTests : IAsyncLifetime
         };
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         await _server.DisposeAsync();
         _youTrack.Dispose();

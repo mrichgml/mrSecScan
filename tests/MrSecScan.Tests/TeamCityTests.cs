@@ -71,7 +71,7 @@ public class TeamCityTests
         using var error = new StringWriter();
 
         var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--fail-on", "high", "--teamcity"],
-            output, error, [new FakeEngine("fake", finding)], CancellationToken.None);
+            output, error, [new FakeEngine("fake", finding)], TestContext.Current.CancellationToken);
 
         Assert.Equal(CliApp.ExitPolicyFailed, code);
         var text = output.ToString();
@@ -85,7 +85,7 @@ public class TeamCityTests
         using var dir = new TempDirectory();
         using var output = new StringWriter();
         await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif")], output, TextWriter.Null,
-            [new FakeEngine("fake", new RawFinding("fake", "rule", "msg", Severity.High, new SourceLocation("a.cpp", 1), []))], CancellationToken.None);
+            [new FakeEngine("fake", new RawFinding("fake", "rule", "msg", Severity.High, new SourceLocation("a.cpp", 1), []))], TestContext.Current.CancellationToken);
         Assert.DoesNotContain("##teamcity", output.ToString(), StringComparison.Ordinal);
     }
 }

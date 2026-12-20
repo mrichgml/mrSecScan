@@ -16,25 +16,25 @@ namespace MrSecScan.Tests;
 /// </summary>
 public class FixtureTests
 {
-    [RequiresToolFact("clang-tidy")]
+    [RequiresToolFact(["clang-tidy"])]
     public Task ClangTidy_finds_all_expected_issues() => AssertExpected("cpp", new ClangTidyAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("cppcheck")]
+    [RequiresToolFact(["cppcheck"])]
     public Task Cppcheck_finds_all_expected_issues() => AssertExpected("cpp", new CppcheckAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("dotnet")]
+    [RequiresToolFact(["dotnet"])]
     public Task Roslyn_finds_all_expected_issues() => AssertExpected("csharp", new RoslynAnalyzersAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("mrsecscan-spotbugs", "mvn")]
+    [RequiresToolFact(["mrsecscan-spotbugs", "mvn"])]
     public Task SpotBugs_finds_all_expected_issues() => AssertExpected("java", new SpotBugsAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("mrsecscan-pmd")]
+    [RequiresToolFact(["mrsecscan-pmd"])]
     public Task Pmd_finds_all_expected_issues() => AssertExpected("java", new PmdAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("cargo")]
+    [RequiresToolFact(["cargo"])]
     public Task Clippy_finds_all_expected_issues() => AssertExpected("rust", new ClippyAdapter(new ProcessRunner()));
 
-    [RequiresToolFact("dotnet-fsharplint")]
+    [RequiresToolFact(["dotnet-fsharplint"])]
     public Task FSharpLint_finds_all_expected_issues() => AssertExpected("fsharp", new FSharpLintAdapter(new ProcessRunner()));
 
     [RequiresToolTheory("opengrep")]
@@ -48,7 +48,7 @@ public class FixtureTests
     private static async Task AssertExpected(string fixture, IEngineAdapter engine)
     {
         var fixtureRoot = Path.Combine(Repo.Root, "fixtures", fixture);
-        var run = await engine.RunAsync(new ScanContext(fixtureRoot), CancellationToken.None);
+        var run = await engine.RunAsync(new ScanContext(fixtureRoot), TestContext.Current.CancellationToken);
 
         using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(fixtureRoot, "expected.json")));
         var expected = doc.RootElement.GetProperty("expected").EnumerateArray()

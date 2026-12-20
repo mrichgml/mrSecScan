@@ -181,7 +181,7 @@ public class ScaTests
     {
         var root = Path.Combine(Repo.Root, "fixtures", "deps");
         var kev = KevCatalog.Parse("""{ "vulnerabilities": [ { "cveID": "CVE-2021-44228" } ] }""");
-        var run = await new OsvScannerAdapter(new ProcessRunner(), kev).RunAsync(new ScanContext(root), CancellationToken.None);
+        var run = await new OsvScannerAdapter(new ProcessRunner(), kev).RunAsync(new ScanContext(root), TestContext.Current.CancellationToken);
 
         Assert.True(run.Warnings.Count == 0, string.Join('\n', run.Warnings));
         Assert.Contains(run.Components!, c => c.Purl == "pkg:nuget/newtonsoft.json@12.0.1" || c.Purl == "pkg:nuget/Newtonsoft.Json@12.0.1");
@@ -197,7 +197,7 @@ public class ScaTests
     public async Task Finds_packages_and_advisories_in_cargo_lock()
     {
         var root = Path.Combine(Repo.Root, "fixtures", "rust");
-        var run = await new OsvScannerAdapter(new ProcessRunner()).RunAsync(new ScanContext(root), CancellationToken.None);
+        var run = await new OsvScannerAdapter(new ProcessRunner()).RunAsync(new ScanContext(root), TestContext.Current.CancellationToken);
 
         Assert.True(run.Warnings.Count == 0, string.Join('\n', run.Warnings));
         Assert.Contains(run.Components!, c => c.Name == "time" && c.Version == "0.1.44" && c.SourcePath.Replace('\\', '/') == "Cargo.lock");

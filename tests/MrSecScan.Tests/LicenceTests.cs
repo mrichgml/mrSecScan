@@ -148,7 +148,7 @@ public class LicenceEvaluatorTests
         using var dir = new TempDirectory();
         var engine = new FakeEngine("inventory") { Components = [C("gpl", ["GPL-3.0-only"])] };
 
-        var result = await new Scanner([engine], new LicenceEvaluator(LicencePolicy.Default, Today)).ScanAsync(new ScanContext(dir.Path), CancellationToken.None);
+        var result = await new Scanner([engine], new LicenceEvaluator(LicencePolicy.Default, Today)).ScanAsync(new ScanContext(dir.Path), TestContext.Current.CancellationToken);
 
         Assert.Contains(result.Runs, r => r.Engine == LicenceEvaluator.EngineName);
         Assert.Contains(result.Findings, f => f.Raw.RuleId == "licence-forbidden");
@@ -158,7 +158,7 @@ public class LicenceEvaluatorTests
     public async Task Scanner_skips_licence_run_without_inventory()
     {
         using var dir = new TempDirectory();
-        var result = await new Scanner([new FakeEngine("sast")], new LicenceEvaluator(LicencePolicy.Default, Today)).ScanAsync(new ScanContext(dir.Path), CancellationToken.None);
+        var result = await new Scanner([new FakeEngine("sast")], new LicenceEvaluator(LicencePolicy.Default, Today)).ScanAsync(new ScanContext(dir.Path), TestContext.Current.CancellationToken);
         Assert.DoesNotContain(result.Runs, r => r.Engine == LicenceEvaluator.EngineName);
     }
 }

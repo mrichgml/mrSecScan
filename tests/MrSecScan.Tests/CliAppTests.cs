@@ -12,7 +12,7 @@ public class CliAppTests
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
-        var code = await CliApp.RunAsync(args, output, error, engines, CancellationToken.None);
+        var code = await CliApp.RunAsync(args, output, error, engines, TestContext.Current.CancellationToken);
         return (code, output.ToString(), error.ToString());
     }
 
@@ -93,10 +93,10 @@ public class CliSbomTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--sbom", sbom], output, error, [engine], CancellationToken.None);
+        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--sbom", sbom], output, error, [engine], TestContext.Current.CancellationToken);
 
         Assert.Equal(CliApp.ExitOk, code);
-        Assert.Contains("\"purl\": \"pkg:maven/g/a@1\"", await File.ReadAllTextAsync(sbom), StringComparison.Ordinal);
+        Assert.Contains("\"purl\": \"pkg:maven/g/a@1\"", await File.ReadAllTextAsync(sbom, TestContext.Current.CancellationToken), StringComparison.Ordinal);
         Assert.Contains("[gap] Dependency relationship", output.ToString(), StringComparison.Ordinal);
     }
 
@@ -108,7 +108,7 @@ public class CliSbomTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--strict"], output, error, [engine], CancellationToken.None);
+        var code = await CliApp.RunAsync(["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--strict"], output, error, [engine], TestContext.Current.CancellationToken);
 
         Assert.Equal(CliApp.ExitPolicyFailed, code);
     }
@@ -121,7 +121,7 @@ public class CliSbomTests
         using var output = new StringWriter();
         using var error = new StringWriter();
 
-        var code = await CliApp.RunAsync(["scan", dir.Path, "--licence-policy", policy], output, error, [new FakeEngine("x")], CancellationToken.None);
+        var code = await CliApp.RunAsync(["scan", dir.Path, "--licence-policy", policy], output, error, [new FakeEngine("x")], TestContext.Current.CancellationToken);
 
         Assert.Equal(CliApp.ExitUsage, code);
         Assert.Contains("licence policy", error.ToString(), StringComparison.Ordinal);
@@ -139,8 +139,8 @@ public class CliSbomTests
         using var error = new StringWriter();
         var sarif = Path.Combine(dir.Path, "o.sarif");
 
-        Assert.Equal(CliApp.ExitPolicyFailed, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high"], output, error, [engine], CancellationToken.None));
-        Assert.Contains("licence-forbidden", await File.ReadAllTextAsync(sarif), StringComparison.Ordinal);
-        Assert.Equal(CliApp.ExitOk, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high", "--no-licence-check"], output, error, [engine], CancellationToken.None));
+        Assert.Equal(CliApp.ExitPolicyFailed, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high"], output, error, [engine], TestContext.Current.CancellationToken));
+        Assert.Contains("licence-forbidden", await File.ReadAllTextAsync(sarif, TestContext.Current.CancellationToken), StringComparison.Ordinal);
+        Assert.Equal(CliApp.ExitOk, await CliApp.RunAsync(["scan", dir.Path, "-o", sarif, "--fail-on", "high", "--no-licence-check"], output, error, [engine], TestContext.Current.CancellationToken));
     }
 }

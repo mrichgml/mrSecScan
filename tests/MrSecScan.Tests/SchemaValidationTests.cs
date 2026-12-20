@@ -131,12 +131,12 @@ public class SchemaValidationTests
             ["scan", Path.Combine(Repo.Root, "fixtures", fixture), "-o", sarif, "--no-licence-check"],
             output,
             error,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
         Assert.True(code is CliApp.ExitOk or CliApp.ExitPolicyFailed, error.ToString());
-        OfficialSchemas.AssertValid(OfficialSchemas.Sarif, await File.ReadAllTextAsync(sarif));
+        OfficialSchemas.AssertValid(OfficialSchemas.Sarif, await File.ReadAllTextAsync(sarif, TestContext.Current.CancellationToken));
     }
 
-    [RequiresToolFact("osv-scanner")]
+    [RequiresToolFact(["osv-scanner"])]
     public async Task Fixture_sbom_matches_the_official_schema()
     {
         using var dir = new TempDirectory();
@@ -148,10 +148,10 @@ public class SchemaValidationTests
             ["scan", Path.Combine(Repo.Root, "fixtures", "deps"), "-e", "osv-scanner", "-o", sarif, "--sbom", sbom, "--strict"],
             output,
             error,
-            CancellationToken.None);
+            TestContext.Current.CancellationToken);
         Assert.True(code is CliApp.ExitOk or CliApp.ExitPolicyFailed, error.ToString());
-        OfficialSchemas.AssertValid(OfficialSchemas.Sarif, await File.ReadAllTextAsync(sarif));
-        OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, await File.ReadAllTextAsync(sbom));
+        OfficialSchemas.AssertValid(OfficialSchemas.Sarif, await File.ReadAllTextAsync(sarif, TestContext.Current.CancellationToken));
+        OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, await File.ReadAllTextAsync(sbom, TestContext.Current.CancellationToken));
     }
 
     private static VexOptions Publisher() => new()

@@ -171,14 +171,14 @@ components:
     verified_by: Auto (agent)
     verified_on: 2026-12-20
     notes: Licence checked 2026-12-20 against the v0.27.2 LICENSE file (MIT, copyright 2014-2026 FSharpLint contributors) and the NuGet catalog licenseExpression MIT. Originally GPL; relicensed to MIT in 2017.
-  - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
+  - name: xUnit v3, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT
     usage: test_only
-    source: https://www.nuget.org/
-    pinned: tests/MrSecScan.Tests/packages.lock.json
-    verified_by: Claude (agent)
-    verified_on: 2026-12-19
+    source: https://www.nuget.org/ (xunit.v3.mtp-off, xunit.runner.visualstudio, xunit.analyzers)
+    pinned: xunit.v3.mtp-off 4.0.4, xunit.runner.visualstudio 4.0.2, xunit.analyzers 2.4.0 (tests/*/packages.lock.json). mtp-off keeps VSTest so CI can keep `dotnet test` and the TRX logger on the .NET 10 SDK. Verified 2026-12-20 against the NuGet licence expressions (Apache-2.0 for the xUnit packages).
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Kotlin (compiler, Gradle plugin, standard library)
     kind: library
     licence: Apache-2.0

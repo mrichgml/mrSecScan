@@ -98,9 +98,9 @@ public sealed class RegulatoryApiTests : IAsyncLifetime
         };
     }
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public async Task DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
 
     [RequiresPostgresFact]
     public async Task ClockAlertsOncePerStageAndRecordsSubmissions()
