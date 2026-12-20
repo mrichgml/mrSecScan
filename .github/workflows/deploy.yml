@@ -28,6 +28,8 @@ concurrency:
 jobs:
   compose:
     runs-on: ubuntu-24.04
+    # The scanner image normally builds in about 10 minutes; stop a hung network download instead of waiting an hour.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
 
