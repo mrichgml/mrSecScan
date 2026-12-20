@@ -118,6 +118,8 @@ All `/api` routes need the `X-Api-Key` header.
 | `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
 | `GET /api/accepted-risks?expiringWithinDays=` | Accepted risks across projects, soonest expiry first |
 | `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
+| `GET /api/reports?status=`, `GET /api/reports/{id}`, `POST /api/reports/{id}` | Vulnerability reports from the public portal, see [portal.md](portal.md) |
+| `GET /.well-known/security.txt` | RFC 9116 file (no key), see [portal.md](portal.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 
 ## Tests

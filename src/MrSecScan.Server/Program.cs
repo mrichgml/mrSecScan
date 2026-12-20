@@ -1,11 +1,14 @@
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Api;
 using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Disclosure;
 using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Integrations.YouTrack;
 using MrSecScan.Server.Notifications;
+using MrSecScan.Server.Portal;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Server.Vex;
 
@@ -28,6 +31,10 @@ builder.Services.Configure<RiskExpiryOptions>(builder.Configuration.GetSection(R
 builder.Services.AddScoped<RiskExpiryService>();
 builder.Services.AddHostedService<RiskExpiryWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection(PortalOptions.Section));
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddSingleton<ReportRateLimiter>();
+builder.Services.AddRazorComponents();
 builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);
 builder.Services.AddAuthorization();
@@ -42,9 +49,32 @@ if (app.Configuration.GetSection(ServerOptions.Section).Get<ServerOptions>()?.Mi
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync().ConfigureAwait(false);
 }
 
+var trustedProxies = app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.TrustedProxies ?? [];
+if (trustedProxies.Count > 0)
+{
+    var forwarded = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+    forwarded.KnownProxies.Clear();
+    forwarded.KnownIPNetworks.Clear();
+    foreach (var proxy in trustedProxies)
+    {
+        forwarded.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
+    }
+
+    app.UseForwardedHeaders(forwarded);
+}
+
 app.UseExceptionHandler();
+app.UsePortalSecurityHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseAntiforgery();
 app.MapMrSecScanApi();
+app.MapDisclosure();
+if (app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.Enabled ?? true)
+{
+    // Public portal pages (static server-side rendering, no interactivity).
+    app.MapStaticAssets();
+    app.MapRazorComponents<App>();
+}
 
 await app.RunAsync().ConfigureAwait(false);

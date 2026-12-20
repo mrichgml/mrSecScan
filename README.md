@@ -36,6 +36,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [YouTrack](docs/youtrack.md) (two-way issue sync)
 - [Rider plugin](docs/rider.md)
 - [VEX export](docs/vex.md) (CycloneDX and CSAF)
+- [Public portal](docs/portal.md) (vulnerability reports, security.txt)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project

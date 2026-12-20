@@ -1,0 +1,23 @@
+/* mrSecScan portal: plain, accessible styles; no external fonts or scripts. */
+:root { --fg: #1d1d1f; --muted: #5f6368; --accent: #0b5cad; --bg: #ffffff; --line: #d0d4da; --error: #b3261e; }
+@media (prefers-color-scheme: dark) { :root { --fg: #e8eaed; --muted: #9aa0a6; --accent: #8ab4f8; --bg: #16181b; --line: #3c4043; --error: #f28b82; } }
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg); }
+header, main, footer { max-width: 46rem; margin: 0 auto; padding: 1rem; }
+header { display: flex; flex-wrap: wrap; gap: 1rem; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--line); }
+header nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+.brand { font-weight: 600; text-decoration: none; color: var(--fg); }
+a { color: var(--accent); }
+footer { color: var(--muted); font-size: .875rem; border-top: 1px solid var(--line); margin-top: 2rem; }
+label { display: block; margin-top: 1rem; font-weight: 500; }
+label.check { font-weight: 400; }
+input[type=text], input[type=email], input[type=password], input:not([type]), textarea, select {
+  width: 100%; padding: .5rem; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 4px; }
+fieldset { margin-top: 1.5rem; border: 1px solid var(--line); border-radius: 4px; }
+button, .button { display: inline-block; margin-top: 1.5rem; padding: .6rem 1.2rem; font: inherit; color: #fff; background: var(--accent); border: 0; border-radius: 4px; text-decoration: none; cursor: pointer; }
+.actions { display: flex; gap: 1.5rem; align-items: center; flex-wrap: wrap; }
+.error, .validation-message, .validation-errors { color: var(--error); }
+.receipt dt { font-weight: 600; margin-top: .75rem; }
+.receipt code { font-size: 1.1rem; user-select: all; }
+.note { white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: .75rem; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }

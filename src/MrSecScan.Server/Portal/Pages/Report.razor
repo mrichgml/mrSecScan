@@ -1,0 +1,142 @@
+@page "/security/report"
+@inject ReportService Reports
+@inject ReportRateLimiter Limiter
+
+<PageTitle>Report a vulnerability</PageTitle>
+
+@if (_submitted is not null)
+{
+    <h1>Thank you, your report has been received</h1>
+    <p>Keep these two values. You need both to check the status of your report. We cannot show the secret code again.</p>
+    <dl class="receipt">
+        <dt>Tracking id</dt>
+        <dd><code id="tracking-id">@_submitted.TrackingId</code></dd>
+        <dt>Secret code</dt>
+        <dd><code id="access-token">@_submitted.AccessToken</code></dd>
+    </dl>
+    <p><a href="security/report/status">Check the status of a report</a></p>
+}
+else
+{
+    <h1>Report a vulnerability</h1>
+    <p>Please read the <a href="security/policy">disclosure policy</a> first. Do not include other people's personal data.</p>
+    @if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+    }
+
+    <EditForm Model="Form" FormName="report" OnValidSubmit="SubmitAsync" method="post">
+        <DataAnnotationsValidator />
+        <ValidationSummary />
+
+        <label for="title">Short title</label>
+        <InputText id="title" @bind-Value="Form.Title" maxlength="@ReportLimits.Title" required />
+
+        <label for="product">Affected product, service or URL</label>
+        <InputText id="product" @bind-Value="Form.AffectedProduct" maxlength="@ReportLimits.ShortText" required />
+
+        <label for="versions">Affected versions (if known)</label>
+        <InputText id="versions" @bind-Value="Form.AffectedVersions" maxlength="@ReportLimits.ShortText" />
+
+        <label for="description">Description, steps to reproduce and impact</label>
+        <InputTextArea id="description" @bind-Value="Form.Description" rows="12" maxlength="@ReportLimits.Description" required />
+
+        <label for="severity">How severe do you think it is?</label>
+        <InputSelect id="severity" @bind-Value="Form.Severity">
+            @foreach (var s in ReporterSeverities.All)
+            {
+                <option value="@s">@s</option>
+            }
+        </InputSelect>
+
+        <label class="check"><InputCheckbox @bind-Value="Form.ActivelyExploited" /> I know or suspect that it is being exploited</label>
+
+        <fieldset>
+            <legend>About you (optional)</legend>
+            <label for="name">Name</label>
+            <InputText id="name" @bind-Value="Form.ReporterName" maxlength="@ReportLimits.ShortText" />
+            <label for="email">Email, if you want us to contact you</label>
+            <InputText id="email" type="email" @bind-Value="Form.ReporterEmail" maxlength="@ReportLimits.ShortText" />
+            <label for="credit">Credit me in the advisory as</label>
+            <InputText id="credit" @bind-Value="Form.CreditAs" maxlength="@ReportLimits.ShortText" />
+        </fieldset>
+
+        @* Honeypot for spam bots: hidden from people by CSS; filled in only by bots. *@
+        <div class="hp" aria-hidden="true">
+            <label for="website">Leave this empty</label>
+            <InputText id="website" @bind-Value="Form.Website" tabindex="-1" autocomplete="off" />
+        </div>
+
+        <button type="submit">Send report</button>
+    </EditForm>
+}
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "report", Name = "Form")]
+    private ReportInput? Input { get; set; }
+
+    private ReportInput Form => Input!;
+
+    protected override void OnInitialized() => Input ??= new ReportInput();
+
+    private SubmittedReport? _submitted;
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        var input = Form;
+        if (!string.IsNullOrEmpty(input.Website))
+        {
+            // Looks like a bot: answer as if it worked, store nothing.
+            _submitted = new SubmittedReport("VR-" + new string('X', 8), "not-stored");
+            return;
+        }
+
+        if (!Limiter.TryAcquire(HttpContext?.Connection.RemoteIpAddress?.ToString()))
+        {
+            if (HttpContext is not null)
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+            }
+
+            _error = "Too many reports from your network in the last hour. Please try again later.";
+            return;
+        }
+
+        _submitted = await Reports.SubmitAsync(new NewReport(input.Title!, input.Description!, input.AffectedProduct!, input.AffectedVersions,
+            input.Severity ?? "unknown", input.ActivelyExploited, input.ReporterName, input.ReporterEmail, input.CreditAs), HttpContext?.RequestAborted ?? default);
+    }
+
+    private sealed class ReportInput
+    {
+        [Required, StringLength(ReportLimits.Title, MinimumLength = 5)]
+        public string? Title { get; set; }
+
+        [Required, Display(Name = "Affected product"), StringLength(ReportLimits.ShortText, MinimumLength = 2)]
+        public string? AffectedProduct { get; set; }
+
+        [StringLength(ReportLimits.ShortText)]
+        public string? AffectedVersions { get; set; }
+
+        [Required, StringLength(ReportLimits.Description, MinimumLength = 30, ErrorMessage = "Please describe the problem in at least 30 characters.")]
+        public string? Description { get; set; }
+
+        public string? Severity { get; set; } = "unknown";
+
+        public bool ActivelyExploited { get; set; }
+
+        [StringLength(ReportLimits.ShortText)]
+        public string? ReporterName { get; set; }
+
+        [RegularExpression(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", ErrorMessage = "Please enter a valid email address, or leave it empty."), StringLength(ReportLimits.ShortText)]
+        public string? ReporterEmail { get; set; }
+
+        [StringLength(ReportLimits.ShortText)]
+        public string? CreditAs { get; set; }
+
+        public string? Website { get; set; }
+    }
+}
