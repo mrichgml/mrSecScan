@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Ingestion;
 
 namespace MrSecScan.Server.Sbom;
 
@@ -38,11 +39,7 @@ public sealed class ComponentInventoryService(AppDbContext db)
         var projects = await db.Projects.Where(p => !indexed.Contains(p.Id)).ToListAsync(cancellationToken).ConfigureAwait(false);
         foreach (var project in projects)
         {
-            var scan = await db.Scans
-                .Where(s => s.ProjectId == project.Id && s.Branch == project.DefaultBranch && s.Sbom != null)
-                .OrderByDescending(s => s.UploadedAt)
-                .FirstOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
+            var scan = await DefaultBranchScans.LatestAsync(db, project, requireSbom: true, cancellationToken).ConfigureAwait(false);
             if (scan?.Sbom is { } sbom)
             {
                 await ReplaceAsync(project.Id, scan.Id, sbom, cancellationToken).ConfigureAwait(false);

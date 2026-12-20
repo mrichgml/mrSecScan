@@ -28,6 +28,8 @@ object SecurityScan : BuildType({
                 status=0
                 mrsecscan scan . -o mrsecscan.sarif --sbom mrsecscan.cdx.json --fail-on high --teamcity || status=${'$'}?
                 if [ "${'$'}status" -gt 1 ]; then exit "${'$'}status"; fi
+                // For a classic Perforce depot, set the branch to the depot path, for example //depot/Product/MAIN.
+                // %build.vcs.number% is then the changelist. See docs/perforce.md.
                 mrsecscan upload mrsecscan.sarif --sbom mrsecscan.cdx.json \
                   --server https://mrsecscan.example.org --project "%system.teamcity.projectName%" \
                   --branch "%teamcity.build.branch%" --commit "%build.vcs.number%" --teamcity

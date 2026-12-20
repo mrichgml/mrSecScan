@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Api;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Regulatory;
 using MrSecScan.Server.Vex;
 
@@ -42,8 +43,7 @@ public sealed class EvidencePackService(
         var files = new List<(string Name, byte[] Content)>();
         void Add(string name, string text) => files.Add((name, Encoding.UTF8.GetBytes(text)));
 
-        var scan = await db.Scans.AsNoTracking().Where(s => s.ProjectId == projectId && s.Branch == project.DefaultBranch)
-            .OrderByDescending(s => s.UploadedAt).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        var scan = await DefaultBranchScans.LatestAsync(db, project, requireSbom: false, ct).ConfigureAwait(false);
         if (scan is not null)
         {
             Add("scan/latest.sarif", scan.Sarif);

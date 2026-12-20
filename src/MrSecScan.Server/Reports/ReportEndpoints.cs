@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Ingestion;
 
 namespace MrSecScan.Server.Reports;
 
@@ -24,8 +25,7 @@ public static class ReportEndpoints
                     return Results.NotFound();
                 }
 
-                var sbom = await db.Scans.Where(s => s.ProjectId == id && s.Branch == project.DefaultBranch && s.Sbom != null)
-                    .OrderByDescending(s => s.UploadedAt).Select(s => s.Sbom).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+                var sbom = (await DefaultBranchScans.LatestAsync(db, project, requireSbom: true, ct).ConfigureAwait(false))?.Sbom;
                 return sbom is null
                     ? Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "No SBOM uploaded for the default branch yet.")
                     : Results.Text(NoticeWriter.Write(project.Name, sbom, clock.GetUtcNow()), "text/plain; charset=utf-8");

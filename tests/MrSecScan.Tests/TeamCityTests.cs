@@ -88,4 +88,32 @@ public class TeamCityTests
             [new FakeEngine("fake", new RawFinding("fake", "rule", "msg", Severity.High, new SourceLocation("a.cpp", 1), []))], TestContext.Current.CancellationToken);
         Assert.DoesNotContain("##teamcity", output.ToString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Meta_runner_sends_the_branch_parameter_and_the_vcs_revision()
+    {
+        var xml = File.ReadAllText(FindRepoFile("deploy/teamcity/mrSecScan_Scan.xml"));
+        Assert.Contains("name=\"mrsecscan.branch\" value=\"%teamcity.build.branch%\"", xml, StringComparison.Ordinal);
+        Assert.Contains("--branch \"%mrsecscan.branch%\"", xml, StringComparison.Ordinal);
+        Assert.Contains("--commit \"%build.vcs.number%\"", xml, StringComparison.Ordinal);
+        Assert.Contains("--fail-on-new", xml, StringComparison.Ordinal);
+        Assert.DoesNotContain("--branch \"%teamcity.build.branch%\"", xml, StringComparison.Ordinal);
+    }
+
+    private static string FindRepoFile(string relative)
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(directory.FullName, relative);
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException(relative);
+    }
 }

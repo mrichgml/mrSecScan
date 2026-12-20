@@ -22,7 +22,29 @@ script = tree.find(".//param[@name='script.content']").text
 values = {p.get("name"): p.get("value") for p in tree.findall("./settings/parameters/param")}
 values.update({"mrsecscan.failOn": "high", "teamcity.build.branch": "main", "build.vcs.number": "ci",
                "system.teamcity.projectName": "ci"})
-script = re.sub(r"%([A-Za-z0-9_.]+)%", lambda m: values[m.group(1)], script)
+
+def resolve(text):
+    """Substitute %name% the way TeamCity does, including a parameter whose value is another parameter."""
+    def replace(match):
+        name = match.group(1)
+        if name not in values:
+            raise SystemExit(f"meta-runner references unknown parameter %{name}%")
+        return values[name]
+
+    for _ in range(8):
+        updated = re.sub(r"%([A-Za-z0-9_.]+)%", replace, text)
+        if updated == text:
+            return updated
+        text = updated
+    raise SystemExit("meta-runner parameter substitution did not settle")
+
+script = resolve(script)
+if "%teamcity.build.branch%" in script or "%mrsecscan.branch%" in script:
+    raise SystemExit("branch parameter was not substituted")
+if '--branch "main"' not in script:
+    raise SystemExit("default branch parameter did not resolve to the TeamCity branch")
+if '--commit "ci"' not in script:
+    raise SystemExit("commit was not taken from build.vcs.number")
 
 with tempfile.TemporaryDirectory() as work:
     target = Path(work) / "src"
