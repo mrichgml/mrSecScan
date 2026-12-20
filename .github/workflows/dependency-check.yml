@@ -7,12 +7,34 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Only dependency manifests, lock files and the policy change the result; the weekly run catches new advisories.
+    paths:
+      - "**/packages.lock.json"
+      - "**/*.csproj"
+      - "**/*.fsproj"
+      - "**/package.json"
+      - "**/package-lock.json"
+      - "**/pom.xml"
+      - "**/*.gradle.kts"
+      - "**/gradle.properties"
+      - "**/Cargo.lock"
+      - "**/requirements*.txt"
+      - "Directory.Build.props"
+      - "policy/**"
+      - "osv-scanner.toml"
+      - "tools/**"
+      - ".github/workflows/dependency-check.yml"
   schedule:
     - cron: "0 6 * * 1"   # weekly, catches newly published advisories
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  # A new push to a pull request cancels the run for the previous push.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   osv-scanner:

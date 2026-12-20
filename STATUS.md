@@ -40,6 +40,7 @@ Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR
 Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
 Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
 Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder (PR 40).
+Done on main: pull-request CI jobs run only when their files change, and superseded PR runs are cancelled (PR 41).
 In review: Windows CLI path handling and a windows-2025 CI job, on branch `cursor/windows-cli`.
 
 ## Owner requirements (do not drop)
@@ -73,7 +74,11 @@ In review: Windows CLI path handling and a windows-2025 CI job, on branch `curso
 
 ## Owner actions pending
 
-- Private vulnerability reporting: owner approved turning it on (2026-12-19), but agents cannot change this setting via the API proxy, and GitHub only offers it on **public** repos. Enable it in Settings → Security when the repo is made public. Until then SECURITY.md's reporting route does not work.
+- The repository is **public** since 2026-12-20 (history checked first: no secrets or personal data, only fake test values and noreply emails). Agents cannot change repository settings through the API proxy, so the owner should turn these on in Settings → Security (Advanced Security / Code security):
+  - Private vulnerability reporting (owner approved 2026-12-19; SECURITY.md's reporting route needs it).
+  - Secret scanning and push protection.
+  - Dependabot alerts.
+  - Optionally a ruleset for `main` that requires the `build-test` check and pull requests.
 
 ## Next up (Step 2: Core scanning service)
 
@@ -207,7 +212,13 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-20** — Merged `main` into `cursor/windows-cli` after PR 41 landed. `STATUS.md` kept the Windows CLI notes and the public-repository security settings. The `windows-cli` job now runs on a pull request only when the `changes` job says core files changed, same as `build-test`.
+
 - **2026-12-20** — Windows CLI on `cursor/windows-cli`. Finding paths are normalised to forward slashes before fingerprinting, including backslashes, drive letters and SARIF `file:` URIs, so a Windows scan and a Linux scan of the same file match. Engine lookup honours `PATHEXT`. CI job `windows-cli` runs on windows-2025: it builds the CLI and runs the tests that skip when PostgreSQL or a Linux-only engine is missing. The Roslyn fixture test still runs there, because `dotnet` is installed. The first windows-2025 run failed: clang-tidy treated the drive-letter colon as the diagnostic separator, SARIF URIs for paths outside the checkout were not valid URI references, engine lookup preferred a bare name over `PATHEXT`, and two tests compared Windows paths without normalising separators or case. clang-tidy on that runner also could not parse the MSVC headers (Clang 20 against an STL that wants Clang 22), so a scan with no compile database uses gcc's MinGW target when gcc is installed. Findings outside the scan root are dropped. The next windows-2025 run passed those checks. The cppcheck fixture then failed: cppcheck 2.14 on that runner exited 1 and reported nothing. Cppcheck writes command-line errors to stdout, and the adapter only read stderr. The adapter now passes paths relative to the scan root, reads the report from stderr or stdout, and puts the cppcheck error in the warning. Local Release run with cppcheck 2.13 installed: the cppcheck fixture test passed.
+
+- **2026-12-20** — Merged current `main` into `ci/trim-actions-usage` (PR 41) so the CI trim can land on PRs 32–40. `STATUS.md` was the only conflict: kept the public-repository security settings and the CI-trim log, and kept the later main log entries. Auto-merge kept the `changes` job, pull-request path filters and cancel-in-progress from this branch, plus cosign/Opengrep verification in `build.yml` and the Helm HPA checks in `deploy.yml` from main. Windows CLI work is not on main yet.
+
+- **2026-12-20** — Repository made public by the owner. CI trimmed: a `changes` job in `build.yml` runs `build-test`, `rider-plugin` and `visual-studio-extension` on a pull request only when their files change (pushes to main still run everything); `deploy.yml` and `dependency-check.yml` use pull-request path filters; new pushes cancel a PR's older runs. Docs-only PRs now run no build.
 
 - **2026-12-20** — IDE repository root on `cursor/ide-workspace-root`. Rider and Visual Studio walk up from the project or solution folder and take the nearest folder that contains `.mrsecscan`, then a file named by the `P4CONFIG` environment variable, then `.git`, then that project or solution folder. The lookup lives in `plugins/rider/core` and `src/MrSecScan.VisualStudio.Core`, with unit tests. Visual Studio core tests: 58 passed. Rider core tests: 33 passed. The Rider plugin and the Visual Studio extension compiled. The Perforce P4CONFIG page (file name, parents searched, unused when unset) was checked on 2026-12-20.
 
