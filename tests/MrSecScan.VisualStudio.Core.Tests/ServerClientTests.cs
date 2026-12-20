@@ -63,7 +63,7 @@ public sealed class ServerClientTests
         });
         using var client = new ServerClient("https://server.example/", "secret", handler: handler);
 
-        var findings = await client.FindingsAsync("p 1", pageSize: 2);
+        var findings = await client.FindingsAsync("p 1", pageSize: 2, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(3, findings.Count);
         Assert.Equal(2, handler.Requests.Count);
@@ -84,7 +84,7 @@ public sealed class ServerClientTests
         using var handler = new FakeHandler((_, _) => Json(FindingJson(7).Replace("confirmed", "accepted_risk", StringComparison.Ordinal)));
         using var client = new ServerClient("https://server.example", "k", handler: handler);
 
-        var result = await client.TriageAsync("id-7", new TriageRequest(TriageStates.AcceptedRisk, "Mitigated by WAF", new DateOnly(2027, 3, 1)));
+        var result = await client.TriageAsync("id-7", new TriageRequest(TriageStates.AcceptedRisk, "Mitigated by WAF", new DateOnly(2027, 3, 1)), TestContext.Current.CancellationToken);
 
         var (request, body) = Assert.Single(handler.Requests);
         Assert.Equal(HttpMethod.Post, request.Method);
@@ -103,8 +103,8 @@ public sealed class ServerClientTests
             : Json("""[{ "id": "p1", "name": "web", "defaultBranch": "main", "youTrackProject": "SEC" }]"""));
         using var client = new ServerClient("https://server.example", "k", handler: handler);
 
-        var history = Assert.Single(await client.HistoryAsync("f1"));
-        var project = Assert.Single(await client.ProjectsAsync());
+        var history = Assert.Single(await client.HistoryAsync("f1", TestContext.Current.CancellationToken));
+        var project = Assert.Single(await client.ProjectsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal("confirmed", history.ToState);
         Assert.Equal("alice", history.Actor);
@@ -122,7 +122,7 @@ public sealed class ServerClientTests
         using var handler = new FakeHandler((_, _) => Json(body, status));
         using var client = new ServerClient("https://server.example", "k", handler: handler);
 
-        var error = await Assert.ThrowsAsync<ServerException>(() => client.ProjectsAsync());
+        var error = await Assert.ThrowsAsync<ServerException>(() => client.ProjectsAsync(TestContext.Current.CancellationToken));
 
         Assert.Equal(expected, error.Message);
         Assert.Equal(status, error.Status);
@@ -134,6 +134,6 @@ public sealed class ServerClientTests
         using var handler = new FakeHandler((_, _) => Json("{}"));
         using var client = new ServerClient("https://server.example", "k", handler: handler);
 
-        await Assert.ThrowsAsync<ServerException>(() => client.ProjectsAsync());
+        await Assert.ThrowsAsync<ServerException>(() => client.ProjectsAsync(TestContext.Current.CancellationToken));
     }
 }

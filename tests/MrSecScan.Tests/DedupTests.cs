@@ -68,9 +68,9 @@ public sealed class DedupApiTests : IAsyncLifetime
 {
     private readonly ServerFixture _server = new();
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public async Task DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
 
     private static string Sarif(params (string Engine, string Rule, int Line, Severity Severity, string Cwe)[] items)
     {

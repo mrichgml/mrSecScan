@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.Hosting;
@@ -19,7 +20,10 @@ namespace MrSecScan.Tests;
 /// </summary>
 internal sealed class RequiresPostgresFactAttribute : FactAttribute
 {
-    public RequiresPostgresFactAttribute()
+    public RequiresPostgresFactAttribute(
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (string.IsNullOrEmpty(ServerFixture.BaseConnectionString))
         {
@@ -83,9 +87,9 @@ public sealed class ServerApiTests : IAsyncLifetime
 {
     private readonly ServerFixture _server = new();
 
-    public Task InitializeAsync() => Task.CompletedTask;
+    public ValueTask InitializeAsync() => ValueTask.CompletedTask;
 
-    public async Task DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
+    public async ValueTask DisposeAsync() => await _server.DisposeAsync().ConfigureAwait(false);
 
     internal static string Sarif(params (string Engine, string Rule, string Path, int Line, Severity Severity)[] items)
     {
@@ -231,7 +235,7 @@ public sealed class ServerApiTests : IAsyncLifetime
         using var error = new StringWriter();
         var code = await UploadCommand.RunAsync(
             [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main", "--commit", "abc", "--sbom", sbomFile, "--teamcity"],
-            output, error, http, ServerFixture.ApiKey, CancellationToken.None);
+            output, error, http, ServerFixture.ApiKey, TestContext.Current.CancellationToken);
 
         Assert.True(code == CliApp.ExitOk, error.ToString());
         Assert.Contains("1 finding(s), 1 new", output.ToString(), StringComparison.Ordinal);
@@ -245,7 +249,7 @@ public sealed class ServerApiTests : IAsyncLifetime
 
         var wrongKey = await UploadCommand.RunAsync(
             [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main"],
-            TextWriter.Null, error, http, "wrong", CancellationToken.None);
+            TextWriter.Null, error, http, "wrong", TestContext.Current.CancellationToken);
         Assert.Equal(CliApp.ExitUploadFailed, wrongKey);
     }
 
@@ -287,7 +291,7 @@ public class UploadCommandTests
     {
         using var http = new HttpClient();
         using var error = new StringWriter();
-        var code = await UploadCommand.RunAsync(args, TextWriter.Null, error, http, apiKey, CancellationToken.None);
+        var code = await UploadCommand.RunAsync(args, TextWriter.Null, error, http, apiKey, TestContext.Current.CancellationToken);
         return (code, error.ToString());
     }
 

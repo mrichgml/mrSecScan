@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
@@ -26,7 +27,11 @@ internal static class Repo
 /// </summary>
 internal sealed class RequiresToolFactAttribute : FactAttribute
 {
-    public RequiresToolFactAttribute(params string[] tools)
+    public RequiresToolFactAttribute(
+        string[] tools,
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1")
         {
@@ -45,8 +50,13 @@ internal sealed class RequiresToolFactAttribute : FactAttribute
 /// <summary>The theory form of <see cref="RequiresToolFactAttribute"/>.</summary>
 internal sealed class RequiresToolTheoryAttribute : TheoryAttribute
 {
-    public RequiresToolTheoryAttribute(params string[] tools)
+    public RequiresToolTheoryAttribute(
+        string tool,
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
+        string[] tools = [tool];
         if (Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1")
         {
             return;
@@ -64,7 +74,11 @@ internal sealed class RequiresToolTheoryAttribute : TheoryAttribute
 /// <summary>A fact that needs internet access (OSV.dev). Runs only when MRSECSCAN_ONLINE=1 or in CI.</summary>
 internal sealed class RequiresOnlineFactAttribute : FactAttribute
 {
-    public RequiresOnlineFactAttribute(string tool)
+    public RequiresOnlineFactAttribute(
+        string tool,
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         var ci = Environment.GetEnvironmentVariable("MRSECSCAN_REQUIRE_ALL_ENGINES") == "1";
         if (ci)

@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), schema tests (`cursor/schema-tests`).
+Last updated: 2026-12-20 by Auto (Composer), xUnit v3 (`cursor/xunit-v3`).
 
 ## Current phase
 
@@ -22,7 +22,8 @@ Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete
 Done on main: Rust SAST (Clippy, Opengrep Rust rules, `fixtures/rust`) (PR 19).
 Done on main: F# SAST (FSharpLint adapter, `fixtures/fsharp`) (PR 21).
 Done on main: more Opengrep rules for C#, Java and C++ (PR 22).
-In review: official schema tests for SARIF, CycloneDX and CSAF on branch `cursor/schema-tests`.
+Done on main: official schema tests for SARIF, CycloneDX and CSAF (PR 23).
+In review: xUnit v3 migration on branch `cursor/xunit-v3`.
 
 ## Owner requirements (do not drop)
 
@@ -68,7 +69,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] C++ fixture `fixtures/cpp` with 8 planted defects + `expected.json`; fixture regression tests.
 - [x] C++ adapters: clang-tidy (Clang Static Analyzer + CERT + bugprone + format-security), Cppcheck (XML v2). All 8 defects detected.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
-- [ ] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip).
+- [x] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip). Both test projects use xunit.v3.mtp-off 4.0.4 and xunit.runner.visualstudio 4.0.2. `[RequiresPostgresFact]`, `[RequiresToolFact]`, `[RequiresToolTheory]` and `[RequiresOnlineFact]` still skip when the dependency is missing.
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
@@ -148,7 +149,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
-- [ ] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions.
+- [x] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions. The test project now references EF Core 10.0.16. The v3 executable failed to start the server until the versions matched.
 
 ## Next up (Visual Studio extension, ADR 0018)
 
@@ -179,6 +180,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — xUnit v3 on `cursor/xunit-v3`. Both test projects moved from xUnit 2.9.3 to xUnit v3 4.0.4 (`xunit.v3.mtp-off`, so `dotnet test` and the CI TRX logger stay on VSTest). Custom skip attributes now pass source location to the base attribute. `IAsyncLifetime` methods return `ValueTask`. The xUnit v3 analyzers required test cancellation tokens on calls that accept them. The test project now pins EF Core 10.0.16 to match the server; without that, server tests failed to load the assembly. The xunit.abstractions licence override is gone. Local run with PostgreSQL: Visual Studio core tests 43 passed; main tests 255 passed and 7 skipped because clang-tidy, cppcheck, SpotBugs, PMD and OSV-Scanner are not installed here. Skip checks passed for a missing tool and for a missing PostgreSQL connection string.
 
 - **2026-12-20** — Schema tests on `cursor/schema-tests`. Vendored the official SARIF 2.1.0 Errata 01, CycloneDX 1.6 and CSAF 2.0 JSON schemas under `tests/schemas`, with licence notes. Tests validate writer output, fixture SARIF, and the dependency SBOM when OSV-Scanner is installed. JsonSchema.Net 8.0.5 (MIT) is the validator; later NuGet packages declare a maintenance-fee agreement. Empty CSAF VEX no longer includes `vulnerabilities: []`, which failed the schema `minItems` rule. Local schema tests: 9 passed, SBOM fixture skipped because OSV-Scanner is not installed here.
 
