@@ -33,6 +33,10 @@
     {
         <p>No open findings.</p>
     }
+    @if (_allProjects.Count > 0)
+    {
+        <p class="muted">Metrics and evidence packs: @foreach (var (id, name) in _allProjects) { <a href="staff/projects/@id">@name</a><text> </text> }</p>
+    }
     else
     {
         <table>
@@ -40,7 +44,7 @@
             <tbody>
                 @foreach (var p in _projects)
                 {
-                    <tr><td>@p.Name</td><td>@p.Count("critical")</td><td>@p.Count("high")</td><td>@p.Count("medium")</td><td>@p.Count("low")</td><td>@p.Count("info")</td></tr>
+                    <tr><td><a href="staff/projects/@p.Id">@p.Name</a></td><td>@p.Count("critical")</td><td>@p.Count("high")</td><td>@p.Count("medium")</td><td>@p.Count("low")</td><td>@p.Count("info")</td></tr>
                 }
             </tbody>
         </table>
@@ -51,6 +55,7 @@
     private List<CaseSummaryDto> _cases = [];
     private List<ReportSummaryDto> _reports = [];
     private List<ProjectCounts> _projects = [];
+    private List<(Guid Id, string Name)> _allProjects = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -63,13 +68,14 @@
             .Select(g => new { g.Key.ProjectId, g.Key.Severity, Count = g.Count() })
             .ToListAsync();
         var names = await Db.Projects.ToDictionaryAsync(p => p.Id, p => p.Name);
+        _allProjects = names.OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase).Select(kv => (kv.Key, kv.Value)).ToList();
         _projects = counts.GroupBy(c => c.ProjectId)
-            .Select(g => new ProjectCounts(names.GetValueOrDefault(g.Key, "?"), g.ToDictionary(x => x.Severity, x => x.Count)))
+            .Select(g => new ProjectCounts(g.Key, names.GetValueOrDefault(g.Key, "?"), g.ToDictionary(x => x.Severity, x => x.Count)))
             .OrderByDescending(p => p.Count("critical")).ThenByDescending(p => p.Count("high")).ThenBy(p => p.Name)
             .ToList();
     }
 
-    private sealed record ProjectCounts(string Name, Dictionary<string, int> BySeverity)
+    private sealed record ProjectCounts(Guid Id, string Name, Dictionary<string, int> BySeverity)
     {
         public int Count(string severity) => BySeverity.GetValueOrDefault(severity);
     }

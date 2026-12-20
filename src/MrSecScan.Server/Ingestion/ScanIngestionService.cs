@@ -12,13 +12,13 @@ public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, in
 /// longer reported are marked fixed. Every state change is written to the triage history. Afterwards findings that
 /// several engines report for the same problem are grouped (<see cref="Deduplicator"/>).
 /// </summary>
-public sealed class ScanIngestionService(AppDbContext db)
+public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
 {
     public async Task<IngestionSummary> IngestAsync(Project project, string branch, string? commit, UploadedScan uploaded, string sarif, string? sbom, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(uploaded);
-        var now = DateTimeOffset.UtcNow;
+        var now = clock.GetUtcNow();
         var isDefaultBranch = string.Equals(branch, project.DefaultBranch, StringComparison.Ordinal);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);

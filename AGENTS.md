@@ -27,6 +27,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/portal.md`, `src/MrSecScan.Server/Portal`, `src/MrSecScan.Server/Disclosure` | Public portal (Blazor static SSR), vulnerability report intake, security.txt, reports API |
 | `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory` | CRA Art. 14 / NIS2 Art. 23 reporting clock: cases, deadlines (`ReportingClock`), drafts, alert job |
 | `docs/staff-sign-in.md`, `src/MrSecScan.Server/Auth`, `src/MrSecScan.Server/Portal/Staff` | OIDC sign-in, roles and policies, API key roles, staff pages (dashboard, report inbox, reporting clock) |
+| `docs/compliance-reports.md`, `src/MrSecScan.Server/Reports` | Metrics (time to fix), NOTICE from the SBOM, evidence pack zip |
 | `rules/opengrep` | mrSecScan's own Opengrep rules (Apache-2.0) with rule tests; see its README |
 
 ## Rules

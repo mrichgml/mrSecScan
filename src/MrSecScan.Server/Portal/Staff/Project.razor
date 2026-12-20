@@ -1,0 +1,60 @@
+@page "/staff/projects/{Id:guid}"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@using MrSecScan.Server.Reports
+@inject MetricsService Metrics
+
+<PageTitle>@(_metrics?.Project ?? "Project")</PageTitle>
+
+@if (_metrics is null)
+{
+    <h1>Project not found</h1>
+}
+else
+{
+    <h1>@_metrics.Project</h1>
+    <p>
+        <a class="button" href="staff/projects/@Id/evidence-pack">Download evidence pack (zip)</a>
+        <a href="staff/projects/@Id/notice">Third-party notices (NOTICE)</a>
+    </p>
+    <p class="muted">The evidence pack holds the SBOM, VEX, latest scan, every finding with its triage history, these
+        metrics, reporting-clock cases and disclosure reports, with SHA-256 checksums.</p>
+
+    <h2>Open findings</h2>
+    <table id="open">
+        <thead><tr><th>Severity</th><th>Open</th><th>Over fix target</th><th>Oldest (days)</th></tr></thead>
+        <tbody>
+            @foreach (var o in _metrics.Open)
+            {
+                <tr class="@(o.OverTarget > 0 ? "overdue" : null)"><td>@o.Severity</td><td>@o.Open</td><td>@o.OverTarget</td><td>@(o.OldestDays?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</td></tr>
+            }
+        </tbody>
+    </table>
+
+    <h2>Time to fix, last @_metrics.WindowDays days</h2>
+    <table id="ttf">
+        <thead><tr><th>Severity</th><th>Fixed</th><th>Median (days)</th><th>90th percentile</th><th>Target</th><th>Within target</th></tr></thead>
+        <tbody>
+            @foreach (var t in _metrics.Fixed)
+            {
+                <tr><td>@t.Severity</td><td>@t.Count</td><td>@D(t.MedianDays)</td><td>@D(t.P90Days)</td><td>@(t.TargetDays?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—")</td><td>@(t.Count == 0 ? "—" : $"{t.WithinTarget} of {t.Count}")</td></tr>
+            }
+        </tbody>
+    </table>
+    <p class="muted">@_metrics.NewInWindow new findings in the period. Closed without a fix: @(_metrics.ClosedWithoutFix.Count == 0 ? "none" : string.Join(", ", _metrics.ClosedWithoutFix.Select(kv => $"{kv.Value} {kv.Key.Replace('_', ' ')}"))).
+        Each problem is counted once, even when several engines report it.</p>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private int? Days { get; set; }
+
+    private ProjectMetrics? _metrics;
+
+    protected override async Task OnInitializedAsync() => _metrics = await Metrics.ComputeAsync(Id, Days ?? 90, default);
+
+    private static string D(double? days) => days?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—";
+}

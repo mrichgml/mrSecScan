@@ -22,6 +22,7 @@ Each role includes the ones above it in the table. On the API, GET and HEAD need
 |---|---|
 | `/staff` | Dashboard: open reporting-clock cases with their next deadline, open vulnerability reports, open findings per project by severity |
 | `/staff/reports`, `/staff/reports/{id}` | Report inbox; triagers change status and write to the reporter (or an internal note) |
+| `/staff/projects/{id}` | Project metrics, NOTICE and evidence pack download ([compliance-reports.md](compliance-reports.md)) |
 | `/staff/cases`, `/staff/cases/{id}` | Reporting clock: deadlines per stage, the draft text for each stage, record a submission, close the case |
 
 Everything a person changes is recorded with their name (`preferred_username`, else `name`, else `email`). The

@@ -38,7 +38,7 @@ Supporting standards: ETSI EN 303 645 (consumer IoT), IEC 62443-4-1 (secure prod
 | Art. 14(1)–(2) | Notify actively exploited vulnerabilities to CSIRT/ENISA: early warning within 24 h, notification within 72 h, final report within 14 days of a fix being available | KEV and intake flag "actively exploited"; reporting clock with deadlines and draft notification content (done: `docs/reporting-clock.md`) | 4 | Timestamped clock and submitted drafts |
 | Art. 14(3)–(4) | Severe incidents: 24 h / 72 h / 1 month | Same clock, incident type | 4 | As above |
 | Art. 14(8) | Inform users of actively exploited vulnerabilities and mitigations | User notification template from advisory (done: `users_informed` draft) | 4 | Notification records |
-| Art. 31 + Annex VII | Technical documentation including vulnerability handling process and SBOM | Compliance evidence pack export | 4 | Evidence pack (PDF + machine-readable) |
+| Art. 31 + Annex VII | Technical documentation including vulnerability handling process and SBOM | Compliance evidence pack export (done: `docs/compliance-reports.md`) | 4 | Evidence pack (machine-readable zip with checksums; PDF summary not yet) |
 | Art. 24 | Open source stewards: lighter regime (security policy, cooperation) | mrSecScan's own SECURITY.md and process | 1 | SECURITY.md |
 
 ## EU NIS2

@@ -9,6 +9,7 @@ using MrSecScan.Server.Integrations.YouTrack;
 using MrSecScan.Server.Notifications;
 using MrSecScan.Server.Portal;
 using MrSecScan.Server.Regulatory;
+using MrSecScan.Server.Reports;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Server.Vex;
 
@@ -34,6 +35,9 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<ReportingClockOptions>(builder.Configuration.GetSection(ReportingClockOptions.Section));
 builder.Services.AddScoped<ReportingClockService>();
 builder.Services.AddScoped<RegulatoryCaseService>();
+builder.Services.Configure<ReportOptions>(builder.Configuration.GetSection(ReportOptions.Section));
+builder.Services.AddScoped<MetricsService>();
+builder.Services.AddScoped<EvidencePackService>();
 builder.Services.AddHostedService<ReportingClockWorker>();
 builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection(PortalOptions.Section));
 builder.Services.AddScoped<ReportService>();
@@ -75,6 +79,7 @@ app.MapMrSecScanApi();
 app.MapDisclosure();
 app.MapRegulatory();
 app.MapStaffAuthentication();
+app.MapComplianceReports();
 if (app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.Enabled ?? true)
 {
     // Public portal pages (static server-side rendering, no interactivity).
