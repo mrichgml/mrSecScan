@@ -29,7 +29,7 @@ public sealed partial class RegulatoryCaseService(
         var warn = options.CurrentValue.WarnBefore;
         var cases = await query.OrderByDescending(c => c.AwareAt).Take(500).ToListAsync(ct).ConfigureAwait(false);
         return cases
-            .Select(c => new CaseSummaryDto(c.Id, c.Kind, c.Regime, c.Title, c.ProductName, c.AwareAt, c.ClosedAt is null ? ReportingClock.Next(c, now, warn) : null, c.ClosedAt))
+            .Select(c => new CaseSummaryDto(c.Id, c.Kind, c.Regime, c.Title, c.ProductName, c.AwareAt, c.ClosedAt is null ? ReportingClock.Next(c, now, warn) : null, c.ClosedAt, c.ProjectId))
             .OrderBy(s => s.ClosedAt is not null)
             .ThenBy(s => s.Next?.DueAt ?? DateTimeOffset.MaxValue)
             .ToList();
@@ -43,7 +43,7 @@ public sealed partial class RegulatoryCaseService(
         var cases = await db.RegulatoryCases.AsNoTracking().Where(c => c.VulnerabilityReportId == reportId)
             .OrderByDescending(c => c.OpenedAt).ToListAsync(ct).ConfigureAwait(false);
         return cases
-            .Select(c => new CaseSummaryDto(c.Id, c.Kind, c.Regime, c.Title, c.ProductName, c.AwareAt, c.ClosedAt is null ? ReportingClock.Next(c, now, warn) : null, c.ClosedAt))
+            .Select(c => new CaseSummaryDto(c.Id, c.Kind, c.Regime, c.Title, c.ProductName, c.AwareAt, c.ClosedAt is null ? ReportingClock.Next(c, now, warn) : null, c.ClosedAt, c.ProjectId))
             .ToList();
     }
 

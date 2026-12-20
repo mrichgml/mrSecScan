@@ -1,0 +1,211 @@
+@page "/staff/projects/{Id:guid}/access"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@using Microsoft.EntityFrameworkCore
+@using MrSecScan.Server.Api
+@inject AppDbContext Db
+@inject ProjectAccessService Access
+
+<PageTitle>Project access</PageTitle>
+
+@if (_denied)
+{
+    <h1>No access</h1>
+    <p>You need the admin role on this project to manage access.</p>
+}
+else if (_project is null)
+{
+    <h1>Project not found</h1>
+}
+else
+{
+    <h1>Access for @_project</h1>
+    <p>Optional grants for an OIDC user (the <code>sub</code> claim), a group (a value of the role claim), or an API key
+       (its name, or the id of a key created in mrSecScan). A global role still applies when it is higher.
+       <a href="staff/projects/@Id">Back to the project</a></p>
+
+    @if (_errors is not null)
+    {
+        <p class="error" role="alert">@string.Join(" ", _errors.Values.SelectMany(v => v))</p>
+    }
+
+    <h2>Grants</h2>
+    @if (_grants.Count == 0)
+    {
+        <p>No project grants. Access follows each person's or key's global role.</p>
+    }
+    else
+    {
+        <table id="project-grants">
+            <thead><tr><th>Kind</th><th>Subject</th><th>Role</th><th>Added by</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var grant in _grants)
+                {
+                    <tr>
+                        <td>@grant.SubjectKind</td>
+                        <td><code>@grant.Subject</code></td>
+                        <td>@grant.Role</td>
+                        <td>@grant.CreatedBy</td>
+                        <td>
+                            <EditForm Model="RevokeForm" FormName="revoke" OnSubmit="RevokeAsync" method="post">
+                                <input type="hidden" name="RevokeForm.GrantId" value="@grant.Id" />
+                                <button type="submit">Remove</button>
+                            </EditForm>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+
+    <h2>Add a grant</h2>
+    <EditForm Model="Form" FormName="grant" OnSubmit="AddAsync" method="post">
+        <label for="grant-kind">Kind</label>
+        <InputSelect id="grant-kind" @bind-Value="Form.SubjectKind">
+            <option value="user">user</option>
+            <option value="group">group</option>
+            <option value="apiKey">apiKey</option>
+        </InputSelect>
+        <label for="grant-subject">Subject</label>
+        <InputText id="grant-subject" @bind-Value="Form.Subject" />
+        <label for="grant-role">Role</label>
+        <InputSelect id="grant-role" @bind-Value="Form.Role">
+            <option value="viewer">viewer</option>
+            <option value="triager">triager</option>
+            <option value="admin">admin</option>
+        </InputSelect>
+        <button type="submit">Add grant</button>
+    </EditForm>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "grant", Name = "Form")]
+    private GrantInput? Input { get; set; }
+
+    [SupplyParameterFromForm(FormName = "revoke", Name = "RevokeForm")]
+    private RevokeInput? RevokeInputForm { get; set; }
+
+    private GrantInput Form => Input ??= new GrantInput();
+    private RevokeInput RevokeForm => RevokeInputForm ??= new RevokeInput();
+    private string? _project;
+    private bool _denied;
+    private List<ProjectRoleGrant> _grants = [];
+    private Dictionary<string, string[]>? _errors;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Input ??= new GrantInput();
+        RevokeInputForm ??= new RevokeInput();
+        await LoadAsync();
+    }
+
+    private async Task AddAsync()
+    {
+        if (!await EnsureAdminAsync())
+        {
+            return;
+        }
+
+        var request = new ProjectGrantRequest(Form.SubjectKind, Form.Subject, Form.Role);
+        var errors = ProjectGrantEndpoints.Validate(request);
+        if (errors.Count > 0)
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _errors = errors;
+            await LoadAsync();
+            return;
+        }
+
+        var kind = request.SubjectKind!.Trim();
+        var subject = request.Subject!.Trim();
+        if (await Db.ProjectRoleGrants.AnyAsync(g => g.ProjectId == Id && g.SubjectKind == kind && g.Subject == subject))
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status409Conflict;
+            _errors = new() { ["subject"] = ["That subject already has a grant on this project."] };
+            await LoadAsync();
+            return;
+        }
+
+        Db.ProjectRoleGrants.Add(new ProjectRoleGrant
+        {
+            ProjectId = Id,
+            SubjectKind = kind,
+            Subject = subject,
+            Role = request.Role!.Trim().ToLowerInvariant(),
+            CreatedAt = DateTimeOffset.UtcNow,
+            CreatedBy = HttpContext!.User.Identity?.Name ?? "unknown",
+        });
+        await Db.SaveChangesAsync();
+        Input = new GrantInput();
+        await LoadAsync();
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (!await EnsureAdminAsync())
+        {
+            return;
+        }
+
+        var grantId = RevokeForm.GrantId;
+        var grant = await Db.ProjectRoleGrants.FirstOrDefaultAsync(g => g.Id == grantId && g.ProjectId == Id);
+        if (grant is not null)
+        {
+            Db.ProjectRoleGrants.Remove(grant);
+            await Db.SaveChangesAsync();
+        }
+
+        await LoadAsync();
+    }
+
+    private async Task<bool> EnsureAdminAsync()
+    {
+        if (await Access.AllowsAsync(HttpContext!.User, Id, Roles.Admin, default))
+        {
+            return true;
+        }
+
+        _denied = true;
+        HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return false;
+    }
+
+    private async Task LoadAsync()
+    {
+        _project = await Db.Projects.AsNoTracking().Where(p => p.Id == Id).Select(p => p.Name).FirstOrDefaultAsync();
+        if (_project is null)
+        {
+            return;
+        }
+
+        if (!await Access.AllowsAsync(HttpContext!.User, Id, Roles.Admin, default))
+        {
+            _denied = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        _grants = await Db.ProjectRoleGrants.AsNoTracking().Where(g => g.ProjectId == Id)
+            .OrderBy(g => g.SubjectKind).ThenBy(g => g.Subject).ToListAsync();
+    }
+
+    private sealed class GrantInput
+    {
+        public string? SubjectKind { get; set; } = GrantSubjects.User;
+
+        public string? Subject { get; set; }
+
+        public string? Role { get; set; } = Roles.Viewer;
+    }
+
+    private sealed class RevokeInput
+    {
+        public Guid GrantId { get; set; }
+    }
+}

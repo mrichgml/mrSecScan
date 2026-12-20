@@ -3,10 +3,18 @@
 @layout StaffLayout
 @using MrSecScan.Server.Reports
 @inject MetricsService Metrics
+@inject ProjectAccessService Access
+@inject AppDbContext Db
+@using Microsoft.EntityFrameworkCore
 
 <PageTitle>@(_metrics?.Project ?? "Project")</PageTitle>
 
-@if (_metrics is null)
+@if (_denied)
+{
+    <h1>No access</h1>
+    <p>You do not have access to this project.</p>
+}
+else if (_metrics is null)
 {
     <h1>Project not found</h1>
 }
@@ -16,6 +24,10 @@ else
     <p>
         <a class="button" href="staff/projects/@Id/evidence-pack">Download evidence pack (zip)</a>
         <a href="staff/projects/@Id/notice">Third-party notices (NOTICE)</a>
+        @if (_admin)
+        {
+            <a href="staff/projects/@Id/access">Project access</a>
+        }
     </p>
     <p class="muted">The evidence pack holds the SBOM, VEX, latest scan, every finding with its triage history, these
         metrics, reporting-clock cases and disclosure reports, with SHA-256 checksums.</p>
@@ -52,9 +64,31 @@ else
     [SupplyParameterFromQuery]
     private int? Days { get; set; }
 
-    private ProjectMetrics? _metrics;
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
 
-    protected override async Task OnInitializedAsync() => _metrics = await Metrics.ComputeAsync(Id, Days ?? 90, default);
+    private ProjectMetrics? _metrics;
+    private bool _denied;
+    private bool _admin;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!await Db.Projects.AnyAsync(p => p.Id == Id))
+        {
+            return;
+        }
+
+        var user = HttpContext!.User;
+        if (!await Access.AllowsAsync(user, Id, Roles.Viewer, default))
+        {
+            _denied = true;
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        _admin = await Access.AllowsAsync(user, Id, Roles.Admin, default);
+        _metrics = await Metrics.ComputeAsync(Id, Days ?? 90, default);
+    }
 
     private static string D(double? days) => days?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "—";
 }

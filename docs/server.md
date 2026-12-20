@@ -118,7 +118,7 @@ A project can set its own webhook with `PUT /api/projects/{id}/notifications` (`
 
 ## API
 
-All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role to be at least `viewer`, other methods `triager`, and the YouTrack settings `admin` (see [staff-sign-in.md](staff-sign-in.md)).
+All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role to be at least `viewer`, other methods `triager`, and the YouTrack settings `admin` (see [staff-sign-in.md](staff-sign-in.md)). On a project route the effective role is the higher of that global role and any grant for the key on that project.
 
 The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no API key, so a client can read the contract before it has one. The document lists only `/api` routes and declares the `X-Api-Key` header as an API-key security scheme named `ApiKey`. Health checks, the portal and the staff pages are left out.
 
@@ -149,6 +149,7 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /.well-known/security.txt` | RFC 9116 file (no key), see [portal.md](portal.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 | `GET /api/api-keys`, `POST /api/api-keys`, `POST /api/api-keys/{id}/revoke` | Admin only. Create stores a SHA-256 hash and returns the plaintext key once. List never returns the key or the hash. Revoke stops that database key. Keys in configuration are unchanged |
+| `GET`/`POST /api/projects/{id}/grants`, `DELETE /api/projects/{id}/grants/{grantId}` | Admin on that project. Optional grants for an OIDC user, group or API key. See [staff-sign-in.md](staff-sign-in.md) |
 
 ## Tests
 

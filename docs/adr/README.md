@@ -24,3 +24,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0018](0018-visual-studio-extension.md) | Visual Studio extension with the VisualStudio.Extensibility SDK (the one licence exception) | Accepted 2026-12-20 |
 | [0018](0018-rust-engines.md) | Clippy for Rust SAST, Opengrep rules for injection and TLS gaps | Accepted 2026-12-20 |
 | [0019](0019-fsharp-engines.md) | FSharpLint for F# SAST | Accepted 2026-12-20 |
+| [0020](0020-project-role-grants.md) | Optional per-project role grants, with global roles as the fallback | Accepted 2026-12-20 |

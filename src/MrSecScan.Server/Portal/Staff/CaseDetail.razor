@@ -2,10 +2,16 @@
 @attribute [Authorize(Policy = Policies.StaffViewer)]
 @layout StaffLayout
 @inject RegulatoryCaseService Service
+@inject ProjectAccessService Access
 
 <PageTitle>@(_case?.Case.Title ?? "Case")</PageTitle>
 
-@if (_case is null)
+@if (_denied)
+{
+    <h1>No access</h1>
+    <p>You do not have access to this case.</p>
+}
+else if (_case is null)
 {
     <h1>Case not found</h1>
 }
@@ -116,15 +122,32 @@ else
     private SubmissionInput Submission => SubmissionForm ??= new SubmissionInput();
     private CloseInput Closing => CloseForm ??= new CloseInput();
     private CaseDto? _case;
+    private bool _denied;
+    private bool _canEdit;
     private Dictionary<string, string[]>? _errors;
 
-    private bool CanEdit => HttpContext?.User.IsInRole(Roles.Triager) == true;
+    private bool CanEdit => _canEdit;
 
     protected override async Task OnInitializedAsync()
     {
         SubmissionForm ??= new SubmissionInput();
         CloseForm ??= new CloseInput();
         _case = await Service.GetAsync(Id, default);
+        if (_case is null)
+        {
+            return;
+        }
+
+        var user = HttpContext!.User;
+        if (!await Access.CanSeeLinkedAsync(user, _case.Case.ProjectId, Roles.Viewer, default))
+        {
+            _denied = true;
+            _case = null;
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        _canEdit = await Access.CanSeeLinkedAsync(user, _case.Case.ProjectId, Roles.Triager, default);
     }
 
     private async Task SubmitAsync()

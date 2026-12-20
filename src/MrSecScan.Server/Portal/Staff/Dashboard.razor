@@ -4,6 +4,7 @@
 @inject ReportService Reports
 @inject RegulatoryCaseService Cases
 @inject MrSecScan.Server.Data.AppDbContext Db
+@inject ProjectAccessService Access
 @using Microsoft.EntityFrameworkCore
 
 <PageTitle>Security dashboard</PageTitle>
@@ -58,6 +59,9 @@
 </section>
 
 @code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private List<CaseSummaryDto> _cases = [];
     private List<ReportSummaryDto> _reports = [];
     private List<ProjectCounts> _projects = [];
@@ -65,8 +69,26 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _cases = await Cases.ListAsync(open: true, default);
-        _reports = await Reports.ListAsync("open", default);
+        var user = HttpContext!.User;
+        var cases = await Cases.ListAsync(open: true, default);
+        foreach (var item in cases)
+        {
+            if (await Access.CanSeeLinkedAsync(user, item.ProjectId, Roles.Viewer, default))
+            {
+                _cases.Add(item);
+            }
+        }
+
+        var reports = await Reports.ListAsync("open", default);
+        foreach (var report in reports)
+        {
+            if (await Access.CanSeeLinkedAsync(user, report.ProjectId, Roles.Viewer, default))
+            {
+                _reports.Add(report);
+            }
+        }
+
+        var visible = await Access.VisibleProjectIdsAsync(user, default);
         var open = MrSecScan.Server.Data.FindingStates.Open.ToList();
         var counts = await Db.Findings
             .Where(f => f.DuplicateOfId == null && open.Contains(f.State))
@@ -74,6 +96,12 @@
             .Select(g => new { g.Key.ProjectId, g.Key.Severity, Count = g.Count() })
             .ToListAsync();
         var names = await Db.Projects.ToDictionaryAsync(p => p.Id, p => p.Name);
+        if (visible is not null)
+        {
+            names = names.Where(kv => visible.Contains(kv.Key)).ToDictionary(kv => kv.Key, kv => kv.Value);
+            counts = counts.Where(c => visible.Contains(c.ProjectId)).ToList();
+        }
+
         _allProjects = names.OrderBy(kv => kv.Value, StringComparer.OrdinalIgnoreCase).Select(kv => (kv.Key, kv.Value)).ToList();
         _projects = counts.GroupBy(c => c.ProjectId)
             .Select(g => new ProjectCounts(g.Key, names.GetValueOrDefault(g.Key, "?"), g.ToDictionary(x => x.Severity, x => x.Count)))

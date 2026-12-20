@@ -8,6 +8,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 {
     public DbSet<StoredApiKey> ApiKeys => Set<StoredApiKey>();
 
+    public DbSet<ProjectRoleGrant> ProjectRoleGrants => Set<ProjectRoleGrant>();
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Scan> Scans => Set<Scan>();
@@ -108,6 +110,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(k => k.Sha256).HasMaxLength(64);
             e.Property(k => k.Role).HasMaxLength(16);
             e.Property(k => k.CreatedBy).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<ProjectRoleGrant>(e =>
+        {
+            e.HasIndex(g => new { g.ProjectId, g.SubjectKind, g.Subject }).IsUnique();
+            e.HasOne<Project>().WithMany().HasForeignKey(g => g.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(g => g.SubjectKind).HasMaxLength(16);
+            e.Property(g => g.Subject).HasMaxLength(200);
+            e.Property(g => g.Role).HasMaxLength(16);
+            e.Property(g => g.CreatedBy).HasMaxLength(200);
         });
 
         modelBuilder.Entity<Project>(e =>

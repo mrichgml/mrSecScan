@@ -45,7 +45,7 @@ public sealed record SubmissionRequest(string? Stage, DateTimeOffset? At, string
 public sealed record CloseCaseRequest(string? Reason);
 
 public sealed record CaseSummaryDto(Guid Id, string Kind, string Regime, string Title, string ProductName, DateTimeOffset AwareAt,
-    StageDeadline? Next, DateTimeOffset? ClosedAt);
+    StageDeadline? Next, DateTimeOffset? ClosedAt, Guid? ProjectId = null);
 
 public sealed record CaseEventDto(string Action, string? Stage, string Actor, string? Note, DateTimeOffset At);
 
@@ -57,27 +57,68 @@ public static partial class RegulatoryEndpoints
     {
         var api = app.MapGroup("/api/regulatory-cases").RequireAuthorization(Policies.Api);
 
-        api.MapGet("/", async (bool? open, RegulatoryCaseService cases, CancellationToken ct) =>
-            await cases.ListAsync(open ?? true, ct).ConfigureAwait(false));
-
-        api.MapPost("/", async (CreateCaseRequest request, ClaimsPrincipal user, RegulatoryCaseService cases, CancellationToken ct) =>
+        api.MapGet("/", async (bool? open, RegulatoryCaseService cases, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var list = await cases.ListAsync(open ?? true, ct).ConfigureAwait(false);
+            var visible = new List<CaseSummaryDto>();
+            foreach (var item in list)
+            {
+                if (await access.CanSeeLinkedAsync(user, item.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+                {
+                    visible.Add(item);
+                }
+            }
+
+            return Results.Ok(visible);
+        });
+
+        api.MapPost("/", async (CreateCaseRequest request, ClaimsPrincipal user, RegulatoryCaseService cases, ProjectAccessService access, AppDbContext db, CancellationToken ct) =>
+        {
+            var projectId = request.ProjectId;
+            if (projectId is null && request.VulnerabilityReportId is { } reportId)
+            {
+                projectId = await db.VulnerabilityReports.Where(r => r.Id == reportId).Select(r => r.ProjectId).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            }
+
+            if (!await access.CanSeeLinkedAsync(user, projectId, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var result = await cases.CreateAsync(request, Actor(user), ct).ConfigureAwait(false);
             return result.Errors.Count > 0
                 ? Results.ValidationProblem(result.Errors)
                 : Results.Created($"/api/regulatory-cases/{result.Case!.Case.Id}", result.Case);
         });
 
-        api.MapGet("/{id:guid}", async (Guid id, RegulatoryCaseService cases, CancellationToken ct) =>
-            await cases.GetAsync(id, ct).ConfigureAwait(false) is { } dto ? Results.Ok(dto) : Results.NotFound());
+        api.MapGet("/{id:guid}", async (Guid id, RegulatoryCaseService cases, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var dto = await cases.GetAsync(id, ct).ConfigureAwait(false);
+            if (dto is null)
+            {
+                return Results.NotFound();
+            }
+
+            return await access.CanSeeLinkedAsync(user, dto.Case.ProjectId, Roles.Viewer, ct).ConfigureAwait(false) ? Results.Ok(dto) : Results.Forbid();
+        });
 
         api.MapPatch("/{id:guid}", async (Guid id, CaseFields request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock,
-            RegulatoryCaseService cases, CancellationToken ct) =>
+            RegulatoryCaseService cases, ProjectAccessService access, CancellationToken ct) =>
         {
             var c = await db.RegulatoryCases.FindAsync([id], ct).ConfigureAwait(false);
             if (c is null)
             {
                 return Results.NotFound();
+            }
+
+            if (!await access.CanSeeLinkedAsync(user, c.ProjectId, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            if (request.ProjectId is { } linked && !await access.AllowsAsync(user, linked, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
             }
 
             var now = clock.GetUtcNow();
@@ -111,10 +152,13 @@ public static partial class RegulatoryEndpoints
             return Results.Ok(await cases.GetAsync(id, ct).ConfigureAwait(false));
         });
 
-        api.MapPost("/{id:guid}/submissions", async (Guid id, SubmissionRequest request, RegulatoryCaseService cases, ClaimsPrincipal user, CancellationToken ct) =>
-            ToResult(await cases.SubmitAsync(id, request, Actor(user), ct).ConfigureAwait(false)));
+        api.MapPost("/{id:guid}/submissions", async (Guid id, SubmissionRequest request, RegulatoryCaseService cases, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var denied = await DenyCaseAsync(id, Roles.Triager, db, access, user, ct).ConfigureAwait(false);
+            return denied ?? ToResult(await cases.SubmitAsync(id, request, Actor(user), ct).ConfigureAwait(false));
+        });
 
-        api.MapGet("/{id:guid}/draft", async (Guid id, string? stage, AppDbContext db, CancellationToken ct) =>
+        api.MapGet("/{id:guid}/draft", async (Guid id, string? stage, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var c = await db.RegulatoryCases.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct).ConfigureAwait(false);
             if (c is null)
@@ -122,15 +166,35 @@ public static partial class RegulatoryEndpoints
                 return Results.NotFound();
             }
 
+            if (!await access.CanSeeLinkedAsync(user, c.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             return stage is not null && ReportStages.All.Contains(stage)
                 ? Results.Text(RegulatoryDrafts.Build(c, stage), "text/plain; charset=utf-8")
                 : Results.ValidationProblem(new Dictionary<string, string[]> { ["stage"] = [$"Stage must be one of: {string.Join(", ", ReportStages.All)}."] });
         });
 
-        api.MapPost("/{id:guid}/close", async (Guid id, CloseCaseRequest request, RegulatoryCaseService cases, ClaimsPrincipal user, CancellationToken ct) =>
-            ToResult(await cases.CloseAsync(id, request.Reason, Actor(user), ct).ConfigureAwait(false)));
+        api.MapPost("/{id:guid}/close", async (Guid id, CloseCaseRequest request, RegulatoryCaseService cases, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var denied = await DenyCaseAsync(id, Roles.Triager, db, access, user, ct).ConfigureAwait(false);
+            return denied ?? ToResult(await cases.CloseAsync(id, request.Reason, Actor(user), ct).ConfigureAwait(false));
+        });
 
-        api.MapPost("/check", async (ReportingClockService service, CancellationToken ct) => await service.RunAsync(ct).ConfigureAwait(false));
+        api.MapPost("/check", async (ReportingClockService service, ClaimsPrincipal user, CancellationToken ct) =>
+            ProjectAccessService.HasGlobal(user, Roles.Triager) ? Results.Ok(await service.RunAsync(ct).ConfigureAwait(false)) : Results.Forbid());
+    }
+
+    private static async Task<IResult?> DenyCaseAsync(Guid id, string needed, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct)
+    {
+        var row = await db.RegulatoryCases.AsNoTracking().Where(c => c.Id == id).Select(c => new { c.ProjectId }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+        if (row is null)
+        {
+            return Results.NotFound();
+        }
+
+        return await access.CanSeeLinkedAsync(user, row.ProjectId, needed, ct).ConfigureAwait(false) ? null : Results.Forbid();
     }
 
     private static IResult ToResult(CaseChangeResult result)

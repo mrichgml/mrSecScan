@@ -73,7 +73,7 @@ public sealed class ApiKeyAuthenticationHandler(
 
             if (expected.Length == presented.Length && CryptographicOperations.FixedTimeEquals(presented, expected))
             {
-                return Ticket(entry.Name, entry.Role);
+                return Ticket(entry.Name, entry.Role, null);
             }
         }
 
@@ -86,10 +86,10 @@ public sealed class ApiKeyAuthenticationHandler(
             return AuthenticateResult.Fail("Invalid API key.");
         }
 
-        return Ticket(stored.Name, stored.Role);
+        return Ticket(stored.Name, stored.Role, stored.Id);
     }
 
-    private static AuthenticateResult Ticket(string name, string? role)
+    private static AuthenticateResult Ticket(string name, string? role, Guid? id)
     {
         var resolved = string.IsNullOrWhiteSpace(role) ? Roles.Admin : role.Trim().ToLowerInvariant();
         if (!Roles.All.Contains(resolved))
@@ -97,7 +97,12 @@ public sealed class ApiKeyAuthenticationHandler(
             return AuthenticateResult.Fail($"API key '{name}' has an unknown role.");
         }
 
-        var claims = Roles.Expand(resolved).Select(r => new Claim(ClaimTypes.Role, r)).Prepend(new Claim(ClaimTypes.Name, name));
+        var claims = Roles.Expand(resolved).Select(r => new Claim(ClaimTypes.Role, r)).Prepend(new Claim(ClaimTypes.Name, name)).ToList();
+        if (id is { } keyId)
+        {
+            claims.Add(new Claim(AccessClaims.ApiKeyId, keyId.ToString()));
+        }
+
         var identity = new ClaimsIdentity(claims, SchemeName);
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }

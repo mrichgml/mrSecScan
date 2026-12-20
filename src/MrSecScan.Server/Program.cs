@@ -86,6 +86,7 @@ app.UseAntiforgery();
 app.MapOpenApi();
 app.MapMrSecScanApi();
 app.MapApiKeys();
+app.MapProjectGrants();
 app.MapDisclosure();
 app.MapRegulatory();
 app.MapStaffAuthentication();

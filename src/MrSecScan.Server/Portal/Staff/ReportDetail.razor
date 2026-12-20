@@ -3,10 +3,16 @@
 @layout StaffLayout
 @inject ReportService Service
 @inject RegulatoryCaseService Cases
+@inject ProjectAccessService Access
 
 <PageTitle>Report @_report?.TrackingId</PageTitle>
 
-@if (_report is null)
+@if (_denied)
+{
+    <h1>No access</h1>
+    <p>You do not have access to this report.</p>
+}
+else if (_report is null)
 {
     <h1>Report not found</h1>
 }
@@ -117,11 +123,13 @@ else
     private UpdateInput Form => Input ??= new UpdateInput();
     private CaseInput CaseForm => CaseInputForm ??= new CaseInput();
     private ReportDto? _report;
+    private bool _denied;
+    private bool _canEdit;
     private List<CaseSummaryDto> _cases = [];
     private Dictionary<string, string[]>? _errors;
     private Dictionary<string, string[]>? _caseErrors;
 
-    private bool CanEdit => HttpContext?.User.IsInRole(Roles.Triager) == true;
+    private bool CanEdit => _canEdit;
 
     protected override async Task OnInitializedAsync()
     {
@@ -130,6 +138,16 @@ else
         _report = await Service.GetAsync(Id, default);
         if (_report is not null)
         {
+            var user = HttpContext!.User;
+            if (!await Access.CanSeeLinkedAsync(user, _report.ProjectId, Roles.Viewer, default))
+            {
+                _denied = true;
+                _report = null;
+                HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return;
+            }
+
+            _canEdit = await Access.CanSeeLinkedAsync(user, _report.ProjectId, Roles.Triager, default);
             _cases = await Cases.ListForReportAsync(Id, default);
         }
 

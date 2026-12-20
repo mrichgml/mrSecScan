@@ -122,6 +122,7 @@ public sealed class StaffRoleMappingTests
         Assert.Equal("ana", principal.Identity!.Name);
         Assert.True(principal.IsInRole(Roles.Viewer));
         Assert.False(principal.IsInRole(Roles.Triager));
+        Assert.Equal("engineering", principal.FindFirst(AccessClaims.Group)?.Value);
         Assert.Null(principal.FindFirst("secret_claim"));
     }
 }
