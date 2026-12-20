@@ -22,6 +22,14 @@ else
         <dt>State</dt><dd id="finding-state">@_finding.State</dd>
         <dt>Engine</dt><dd>@_finding.Engine · @_finding.RuleId</dd>
         <dt>Location</dt><dd><code>@_finding.Path:@_finding.Line</code></dd>
+        @if (_finding.IntroducedCommit is not null)
+        {
+            <dt>Introduced</dt><dd id="finding-introduced">@_finding.IntroducedCommit</dd>
+        }
+        @if (_finding.FixedCommit is not null)
+        {
+            <dt>Fixed in</dt><dd id="finding-fixed">@_finding.FixedCommit</dd>
+        }
         @if (_finding.StateReason is not null)
         {
             <dt>Reason</dt><dd>@_finding.StateReason</dd>

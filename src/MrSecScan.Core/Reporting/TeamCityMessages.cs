@@ -119,7 +119,7 @@ public static class TeamCityMessages
     public static string BuildStatusSuffix(string text) =>
         Message("buildStatus", ("text", "{build.status.text}; " + text));
 
-    internal static string InspectionSeverity(Severity severity) => severity switch
+    public static string InspectionSeverity(Severity severity) => severity switch
     {
         Severity.Critical or Severity.High => "ERROR",
         Severity.Medium => "WARNING",

@@ -56,7 +56,10 @@ public static class CliApp
           --server <url>                    Server base URL (https; http only for localhost)
           --project <name>                  Project name (created on first upload)
           --branch <name>                   Branch or Perforce depot path scanned; only the
-                                            project's default branch marks missing findings as fixed
+                                            project's default branch marks missing findings as fixed.
+                                            shelf/<changelist> is a personal-build preview: it
+                                            never changes finding state, and with --teamcity the
+                                            build reports only findings that are new
           --commit <sha>                    Commit or Perforce changelist scanned
           --fail-on-new <severity>          Exit 1 if this upload creates new findings at or
                                             above this severity (critical, high, medium, low, info).

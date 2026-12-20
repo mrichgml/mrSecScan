@@ -119,6 +119,8 @@ internal sealed class FindingsService : IDisposable
             AcceptedRiskExpires = updated.AcceptedRiskExpires,
             YouTrackIssueId = updated.YouTrackIssueId,
             VexJustification = updated.VexJustification,
+            IntroducedCommit = updated.IntroducedCommit,
+            FixedCommit = updated.FixedCommit,
         };
         await this.ShowAsync(this.Findings.Select(f => f.Id == finding.Id ? merged : f).ToList(), $"{TriageStates.Label(merged.State)}: {merged.Title}", cancellationToken);
         return merged;

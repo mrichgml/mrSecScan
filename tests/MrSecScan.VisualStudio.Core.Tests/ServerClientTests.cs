@@ -22,7 +22,7 @@ public sealed class ServerClientTests
         new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
     private static string FindingJson(int i) =>
-        $$"""{ "id": "id-{{i}}", "fingerprint": "fp-{{i}}", "engine": "roslyn", "ruleId": "CA3001", "title": "t", "severity": "high", "state": "confirmed", "kind": "sast", "path": "a.cs", "line": {{i}}, "cwes": ["CWE-89"], "youTrackIssueId": "SEC-1", "vexJustification": "code_not_reachable" }""";
+        $$"""{ "id": "id-{{i}}", "fingerprint": "fp-{{i}}", "engine": "roslyn", "ruleId": "CA3001", "title": "t", "severity": "high", "state": "confirmed", "kind": "sast", "path": "a.cs", "line": {{i}}, "cwes": ["CWE-89"], "youTrackIssueId": "SEC-1", "vexJustification": "code_not_reachable", "introducedCommit": "1001", "fixedCommit": "1003" }""";
 
     [Theory]
     [InlineData("http://example.com", false)]
@@ -77,6 +77,8 @@ public sealed class ServerClientTests
         Assert.Equal("SEC-1", first.YouTrackIssueId);
         Assert.Equal(["CWE-89"], first.Cwes);
         Assert.Equal("code_not_reachable", first.VexJustification);
+        Assert.Equal("1001", first.IntroducedCommit);
+        Assert.Equal("1003", first.FixedCommit);
     }
 
     [Fact]

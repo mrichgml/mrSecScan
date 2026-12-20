@@ -26,7 +26,8 @@ public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, str
     string Severity, string State, string? StateReason, DateOnly? AcceptedRiskExpires, string Path, int Line,
     IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId,
     string? YouTrackState = null, IReadOnlyList<string>? Aliases = null, IReadOnlyList<string>? FixedVersions = null,
-    string? VexJustification = null, Guid? DuplicateOfId = null);
+    string? VexJustification = null, Guid? DuplicateOfId = null,
+    string? IntroducedCommit = null, string? FixedCommit = null);
 
 /// <param name="Justification">Optional VEX justification for dependency findings (see <see cref="Data.VexJustifications"/>).</param>
 public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires, string? Justification = null);

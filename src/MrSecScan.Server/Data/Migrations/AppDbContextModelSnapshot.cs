@@ -57,11 +57,17 @@ namespace MrSecScan.Server.Data.Migrations
                     b.Property<DateTimeOffset>("FirstSeen")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("FixedCommit")
+                        .HasColumnType("text");
+
                     b.PrimitiveCollection<List<string>>("FixedVersions")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text[]")
                         .HasDefaultValueSql("'{}'::text[]");
+
+                    b.Property<string>("IntroducedCommit")
+                        .HasColumnType("text");
 
                     b.Property<string>("Kind")
                         .IsRequired()

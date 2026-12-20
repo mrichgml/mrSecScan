@@ -71,6 +71,12 @@ public sealed record Finding
     /// <summary>Optional VEX justification recorded with triage of a dependency finding.</summary>
     public string? VexJustification { get; init; }
 
+    /// <summary>Commit or Perforce changelist that first recorded this finding.</summary>
+    public string? IntroducedCommit { get; init; }
+
+    /// <summary>Commit or Perforce changelist that last marked this finding fixed.</summary>
+    public string? FixedCommit { get; init; }
+
     public bool IsOpen => TriageStates.Open.Contains(State);
 
     public bool IsDependency => Kind == FindingKinds.DependencyVuln;

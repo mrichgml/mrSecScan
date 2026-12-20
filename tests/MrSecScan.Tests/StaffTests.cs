@@ -291,6 +291,7 @@ public sealed class StaffTests : IAsyncLifetime
 
         var page = await viewer.GetStringAsync(new Uri($"/staff/findings/{high.Id}", UriKind.Relative));
         Assert.Contains("nullPointer in src/a.cpp", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"finding-introduced\">abc<", page, StringComparison.Ordinal);
         Assert.DoesNotContain("Save triage", page, StringComparison.Ordinal);
         var viewerToken = Match(page, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
         using var refused = new FormUrlEncodedContent(new Dictionary<string, string>

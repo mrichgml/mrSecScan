@@ -277,6 +277,16 @@ internal sealed class FindingsViewModel : NotifyPropertyChangedObject, IDisposab
             meta += $" · YouTrack {issue}";
         }
 
+        if (finding.IntroducedCommit is { Length: > 0 } introduced)
+        {
+            meta += $" · introduced {introduced}";
+        }
+
+        if (finding.FixedCommit is { Length: > 0 } fixedIn)
+        {
+            meta += $" · fixed in {fixedIn}";
+        }
+
         this.DetailMeta = meta;
         this.DetailGuidance = FixGuidance.Summary(finding);
         foreach (var cwe in finding.Cwes)

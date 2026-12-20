@@ -31,4 +31,13 @@ public class BranchNameTests
     [InlineData("main", "main", true)]
     public void Default_branch_match_uses_the_normalized_name(string left, string right, bool same) =>
         Assert.Equal(same, BranchNames.Same(left, right));
+
+    [Theory]
+    [InlineData("shelf/1234", true)]
+    [InlineData("shelf/12,34", true)]
+    [InlineData("shelf/", false)]
+    [InlineData("main", false)]
+    [InlineData("//depot/Product/MAIN", false)]
+    public void Shelf_branches_are_personal_build_previews(string branch, bool shelf) =>
+        Assert.Equal(shelf, BranchNames.IsShelf(branch));
 }

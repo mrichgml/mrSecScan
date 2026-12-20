@@ -53,6 +53,10 @@ Each result in the SARIF carries the `mrSecScan/v1` fingerprint (see [data-model
 
 Branch scans never mark findings fixed, so a feature branch that skips a directory cannot close findings on main.
 
+An upload whose branch is `shelf/<changelist>` is a preview of a TeamCity personal build. The server stores the scan and returns the findings that are new: fingerprints the project has never stored, and fingerprints a scan already marked fixed. The upload does not create, refresh, fix or reopen findings, and it does not change the component inventory. See [perforce.md](perforce.md).
+
+Each finding stores `introducedCommit` (the commit or changelist of the scan that first recorded it) and `fixedCommit` (the commit or changelist of the default-branch scan that last marked it fixed). Reopening clears `fixedCommit`.
+
 When a default-branch upload includes an SBOM, the server replaces that project's rows in `SbomComponents` with the components of that SBOM (name, version, package URL, licence and scope). A branch scan, or a default-branch scan with no SBOM, leaves the stored inventory alone. On start-up, after migrations, the server fills the table from the latest default-branch SBOM of any project that has no rows yet. `GET /api/components?purl=` and the staff page `/staff/components` search that inventory. A query with no version matches every version of the package. A prefix matches on a package URL boundary, so `pkg:maven/g` matches `pkg:maven/g/a` and not `pkg:maven/group`. Version ranges use dotted numeric comparison; a pre-release sorts before its release.
 
 Every state change, by a scan or a person, is written to an append-only history (`triage_events`) with actor, time and reason. This is the audit trail for CRA vulnerability handling evidence.

@@ -167,6 +167,8 @@ class FindingsPanel(private val project: Project, parent: Disposable) : SimpleTo
             finding.acceptedRiskExpires?.let { append(", until $it") }
             finding.vexJustification?.let { append("<br><b>VEX justification:</b> ${esc(it)}") }
             finding.youTrackIssueId?.let { append("<br><b>YouTrack:</b> ${esc(it)}") }
+            finding.introducedCommit?.let { append("<br><b>Introduced:</b> ${esc(it)}") }
+            finding.fixedCommit?.let { append("<br><b>Fixed in:</b> ${esc(it)}") }
             append("</p><h4>How to fix</h4><p>${esc(FixGuidance.summary(finding))}</p>")
             if (links.isNotEmpty()) append("<p>${links.joinToString(" · ")}</p>")
             if (finding.id == null) append("<p><i>Local result: upload a scan to the server to triage it.</i></p>")

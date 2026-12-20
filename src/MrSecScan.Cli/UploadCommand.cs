@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Reporting;
+using MrSecScan.Core.Sarif;
 
 namespace MrSecScan.Cli;
 
@@ -25,7 +27,8 @@ internal static class UploadCommand
         int Fixed,
         int Reopened,
         Dictionary<string, int> OpenBySeverity,
-        Dictionary<string, int>? NewBySeverity);
+        Dictionary<string, int>? NewBySeverity,
+        List<string>? NewFingerprints);
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, HttpClient http, string? apiKey, CancellationToken cancellationToken)
     {
@@ -183,6 +186,17 @@ internal static class UploadCommand
                 await output.WriteLineAsync(TeamCityMessages.Statistic("open.total", summary.OpenBySeverity.Values.Sum())).ConfigureAwait(false);
             }
 
+            if (IsShelfBranch(branch))
+            {
+                if (summary.NewFingerprints is null)
+                {
+                    await error.WriteLineAsync("Upload succeeded, but the server did not report which findings are new, so a shelf build cannot report only new findings.").ConfigureAwait(false);
+                    return CliApp.ExitPolicyFailed;
+                }
+
+                await ReportNewFindingsAsync(sarif, summary.NewFingerprints, output, teamCity).ConfigureAwait(false);
+            }
+
             if (failOnNew is { } limit)
             {
                 if (summary.NewBySeverity is null)
@@ -211,6 +225,109 @@ internal static class UploadCommand
             return CliApp.ExitOk;
         }
     }
+
+    private static bool IsShelfBranch(string branch) =>
+        branch.StartsWith("shelf/", StringComparison.Ordinal) && branch.Length > "shelf/".Length;
+
+    /// <summary>Prints only the findings the server marked new. A shelf build must not report findings the project already has.</summary>
+    private static async Task ReportNewFindingsAsync(string sarif, IReadOnlyList<string> fingerprints, TextWriter output, bool teamCity)
+    {
+        var wanted = fingerprints.ToHashSet(StringComparer.Ordinal);
+        var reported = ReadFindings(sarif).Where(f => wanted.Contains(f.Fingerprint)).ToList();
+        await output.WriteLineAsync($"New findings in this shelf: {reported.Count}").ConfigureAwait(false);
+        foreach (var finding in reported)
+        {
+            await output.WriteLineAsync($"  [{finding.Severity}] {finding.Engine} {finding.RuleId} {finding.Path}:{finding.Line} {finding.Message}").ConfigureAwait(false);
+        }
+
+        if (!teamCity)
+        {
+            return;
+        }
+
+        foreach (var group in reported.GroupBy(f => f.Engine + ":" + f.RuleId, StringComparer.Ordinal))
+        {
+            var first = group.First();
+            await output.WriteLineAsync(TeamCityMessages.Message("inspectionType",
+                ("id", group.Key),
+                ("name", first.RuleId),
+                ("category", "mrSecScan code: " + first.Engine),
+                ("description", first.RuleId + " reported by " + first.Engine + "."))).ConfigureAwait(false);
+        }
+
+        foreach (var finding in reported)
+        {
+            var severity = SeverityExtensions.TryParse(finding.Severity, out var parsed) ? parsed : Severity.Info;
+            await output.WriteLineAsync(TeamCityMessages.Message("inspection",
+                ("typeId", finding.Engine + ":" + finding.RuleId),
+                ("message", $"[{finding.Severity}] {finding.Message}"),
+                ("file", finding.Path),
+                ("line", finding.Line.ToString(CultureInfo.InvariantCulture)),
+                ("SEVERITY", TeamCityMessages.InspectionSeverity(severity)))).ConfigureAwait(false);
+        }
+
+        await output.WriteLineAsync(TeamCityMessages.Statistic("findings.total", reported.Count)).ConfigureAwait(false);
+    }
+
+    private static List<ShelfFinding> ReadFindings(string sarif)
+    {
+        var findings = new List<ShelfFinding>();
+        using var document = JsonDocument.Parse(sarif);
+        if (!document.RootElement.TryGetProperty("runs", out var runs))
+        {
+            return findings;
+        }
+
+        foreach (var run in runs.EnumerateArray())
+        {
+            if (!run.TryGetProperty("results", out var results))
+            {
+                continue;
+            }
+
+            foreach (var result in results.EnumerateArray())
+            {
+                if (!result.TryGetProperty("partialFingerprints", out var prints)
+                    || !prints.TryGetProperty(SarifWriter.FingerprintKey, out var fingerprint)
+                    || fingerprint.GetString() is not { } fp)
+                {
+                    continue;
+                }
+
+                var rule = result.TryGetProperty("ruleId", out var ruleId) ? ruleId.GetString() ?? "" : "";
+                var message = result.TryGetProperty("message", out var msg) && msg.TryGetProperty("text", out var text) ? text.GetString() ?? rule : rule;
+                var engine = "";
+                var severity = "info";
+                if (result.TryGetProperty("properties", out var properties))
+                {
+                    engine = properties.TryGetProperty("engine", out var engineValue) ? engineValue.GetString() ?? "" : "";
+                    severity = properties.TryGetProperty("severity", out var severityValue) ? severityValue.GetString() ?? "info" : "info";
+                }
+
+                var path = "";
+                var line = 1;
+                if (result.TryGetProperty("locations", out var locations) && locations.GetArrayLength() > 0
+                    && locations[0].TryGetProperty("physicalLocation", out var physical))
+                {
+                    if (physical.TryGetProperty("artifactLocation", out var artifact) && artifact.TryGetProperty("uri", out var uri))
+                    {
+                        path = uri.GetString() ?? "";
+                    }
+
+                    if (physical.TryGetProperty("region", out var region) && region.TryGetProperty("startLine", out var start) && start.TryGetInt32(out var startLine))
+                    {
+                        line = startLine;
+                    }
+                }
+
+                findings.Add(new ShelfFinding(fp, engine, rule, message, severity, path, line));
+            }
+        }
+
+        return findings;
+    }
+
+    private sealed record ShelfFinding(string Fingerprint, string Engine, string RuleId, string Message, string Severity, string Path, int Line);
 
     private static string Truncate(string text) => text.Length > 500 ? text[..500] + "..." : text;
 }

@@ -367,5 +367,5 @@ public static class Endpoints
 
     internal static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
         f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,
-        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId);
+        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId, f.IntroducedCommit, f.FixedCommit);
 }

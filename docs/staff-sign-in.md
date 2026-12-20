@@ -22,7 +22,7 @@ Each role includes the ones below it in the table. On the API, GET and HEAD need
 |---|---|
 | `/staff` | Dashboard: open reporting-clock cases with their next deadline, open vulnerability reports, open findings per project by severity |
 | `/staff/findings` | Findings browser. Query filters: `project` (project id), `severity`, `state` (`open` by default, or `all` or one state), `engine`. Duplicates are hidden; the first 100 matches are shown |
-| `/staff/findings/{id}` | One finding and its triage history. A triager sets a manual state with the same rules as `POST /api/findings/{id}/triage` (reason, future expiry for accepted risk, optional VEX justification). The change, including copies onto open duplicates, is recorded with the person's name |
+| `/staff/findings/{id}` | One finding and its triage history, including the commit or changelist that introduced it and the one that fixed it. A triager sets a manual state with the same rules as `POST /api/findings/{id}/triage` (reason, future expiry for accepted risk, optional VEX justification). The change, including copies onto open duplicates, is recorded with the person's name |
 | `/staff/reports`, `/staff/reports/{id}` | Report inbox; triagers change status, write to the reporter (or an internal note), and start a reporting-clock case from the report |
 | `/staff/projects/{id}` | Project metrics, NOTICE and evidence pack download ([compliance-reports.md](compliance-reports.md)) |
 | `/staff/cases`, `/staff/cases/{id}` | Reporting clock: deadlines per stage, the draft text for each stage, record a submission, close the case |

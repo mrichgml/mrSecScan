@@ -145,6 +145,8 @@ public sealed class ServerApiTests : IAsyncLifetime
         Assert.Equal((0, 1), (third.New, third.Reopened));
         var reopened = (await FindingsAsync(client, first.ProjectId)).Single(f => f.RuleId == "arrayIndexOutOfBounds");
         Assert.Equal("reopened", reopened.State);
+        Assert.Equal("abc123", reopened.IntroducedCommit);
+        Assert.Null(reopened.FixedCommit);
 
         var history = (await client.GetFromJsonAsync<List<TriageEventDto>>($"/api/findings/{reopened.Id}/history"))!;
         Assert.Equal(["new", "fixed", "reopened"], history.Select(h => h.ToState));
@@ -423,6 +425,84 @@ public sealed class ServerApiTests : IAsyncLifetime
 
         var scans = await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{first.ProjectId}/scans");
         Assert.Contains(scans!, s => s.Branch == "//depot/Product/MAIN" && s.Commit == "1003");
+
+        var findings = await FindingsAsync(client, first.ProjectId, "?includeDuplicates=true");
+        var kept = Assert.Single(findings, f => f.RuleId == "nullPointer");
+        var gone = Assert.Single(findings, f => f.RuleId == "memleak");
+        Assert.Equal("1001", kept.IntroducedCommit);
+        Assert.Null(kept.FixedCommit);
+        Assert.Equal("1001", gone.IntroducedCommit);
+        Assert.Equal("1003", gone.FixedCommit);
+        Assert.Equal("fixed", gone.State);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Shelf_upload_reports_new_findings_and_does_not_change_state()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var created = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("p4-shelf", null, "//depot/Product/MAIN"));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        var known = ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High);
+        var extra = ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium);
+        var first = await UploadProjectAsync(client, "p4-shelf", Sarif(known, extra), "//depot/Product/MAIN", "2001");
+        var fixedScan = await UploadProjectAsync(client, "p4-shelf", Sarif(known), "//depot/Product/MAIN", "2002");
+        Assert.Equal(1, fixedScan.Fixed);
+
+        var shelf = await UploadProjectAsync(client, "p4-shelf", Sarif(known, extra), "shelf/2003", "2003");
+        Assert.Equal(1, shelf.New);
+        Assert.Equal(0, shelf.Fixed);
+        Assert.Equal(0, shelf.Reopened);
+        Assert.Equal(1, shelf.NewBySeverity["medium"]);
+        Assert.Single(shelf.NewFingerprints!);
+
+        var findings = await FindingsAsync(client, first.ProjectId, "?includeDuplicates=true");
+        Assert.Equal(2, findings.Count);
+        var stillFixed = Assert.Single(findings, f => f.RuleId == "memleak");
+        Assert.Equal("fixed", stillFixed.State);
+        Assert.Equal("2002", stillFixed.FixedCommit);
+        Assert.Equal("new", Assert.Single(findings, f => f.RuleId == "nullPointer").State);
+
+        var onlyKnown = await UploadProjectAsync(client, "p4-shelf", Sarif(known), "shelf/2004", "2004");
+        Assert.Equal(0, onlyKnown.New);
+        Assert.Empty(onlyKnown.NewFingerprints!);
+        Assert.Single(await FindingsAsync(client, first.ProjectId, "?state=open"));
+
+        var scans = await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{first.ProjectId}/scans");
+        Assert.Contains(scans!, s => s.Branch == "shelf/2003" && s.Commit == "2003" && s.New == 1 && s.Fixed == 0);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Cli_shelf_upload_prints_only_new_findings()
+    {
+        using var dir = new TempDirectory();
+        var baseline = Path.Combine(dir.Path, "baseline.sarif");
+        var shelf = Path.Combine(dir.Path, "shelf.sarif");
+        await File.WriteAllTextAsync(baseline, Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)));
+        await File.WriteAllTextAsync(shelf, Sarif(
+            ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High),
+            ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium)));
+
+        using var http = _server.CreateClient();
+        using (var setup = new StringWriter())
+        {
+            var code = await UploadCommand.RunAsync(
+                [baseline, "--server", "http://localhost/", "--project", "shelf-cli", "--branch", "//depot/Product/MAIN", "--commit", "3001"],
+                setup, TextWriter.Null, http, ServerFixture.ApiKey, TestContext.Current.CancellationToken);
+            Assert.Equal(CliApp.ExitOk, code);
+        }
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var shelfCode = await UploadCommand.RunAsync(
+            [shelf, "--server", "http://localhost/", "--project", "shelf-cli", "--branch", "shelf/3002", "--commit", "3002", "--teamcity"],
+            output, error, http, ServerFixture.ApiKey, TestContext.Current.CancellationToken);
+        Assert.Equal(CliApp.ExitOk, shelfCode);
+        var text = output.ToString();
+        Assert.Contains("New findings in this shelf: 1", text, StringComparison.Ordinal);
+        Assert.Contains("memleak", text, StringComparison.Ordinal);
+        Assert.Contains("##teamcity[inspection ", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("nullPointer", text, StringComparison.Ordinal);
     }
 
     [RequiresPostgresFact]
