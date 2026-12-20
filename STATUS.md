@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), xUnit v3 (`cursor/xunit-v3`).
+Last updated: 2026-12-20 by Auto (Composer), Helm hardening (`cursor/helm-hardening`).
 
 ## Current phase
 
@@ -23,7 +23,8 @@ Done on main: Rust SAST (Clippy, Opengrep Rust rules, `fixtures/rust`) (PR 19).
 Done on main: F# SAST (FSharpLint adapter, `fixtures/fsharp`) (PR 21).
 Done on main: more Opengrep rules for C#, Java and C++ (PR 22).
 Done on main: official schema tests for SARIF, CycloneDX and CSAF (PR 23).
-In review: xUnit v3 migration on branch `cursor/xunit-v3`.
+Done on main: xUnit v3 migration (PR 24).
+In review: Helm chart hardening on branch `cursor/helm-hardening`.
 
 ## Owner requirements (do not drop)
 
@@ -69,7 +70,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] C++ fixture `fixtures/cpp` with 8 planted defects + `expected.json`; fixture regression tests.
 - [x] C++ adapters: clang-tidy (Clang Static Analyzer + CERT + bugprone + format-security), Cppcheck (XML v2). All 8 defects detected.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
-- [x] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip). Both test projects use xunit.v3.mtp-off 4.0.4 and xunit.runner.visualstudio 4.0.2. `[RequiresPostgresFact]`, `[RequiresToolFact]`, `[RequiresToolTheory]` and `[RequiresOnlineFact]` still skip when the dependency is missing.
+- [x] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip). Both test projects use xunit.v3.mtp-off 4.0.4 and xunit.runner.visualstudio 4.0.2. `[RequiresPostgresFact]`, `[RequiresToolFact]`, `[RequiresToolTheory]` and `[RequiresOnlineFact]` still skip when the dependency is missing. Merged (PR 24).
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
@@ -110,11 +111,12 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
 - [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
 - [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
+- [x] Helm hardening: non-root securityContext with uid 1654, read-only root filesystem and dropped capabilities; NetworkPolicies; PodDisruptionBudget; resource defaults; configurable liveness and readiness probes; optional ServiceMonitor (off until the server exposes metrics). Chart version 0.2.0.
 - [x] Server `/health/live` liveness endpoint (no DB check); `/health` is readiness. CLI `upload --allow-http` for private networks.
 - [ ] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines.
 - [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
-- [ ] Helm: NetworkPolicy, PodDisruptionBudget, HorizontalPodAutoscaler, values JSON schema.
+- [ ] Helm: HorizontalPodAutoscaler and values JSON schema. NetworkPolicy and PodDisruptionBudget are done.
 - [x] TeamCity integration (ADR 0009, `docs/teamcity.md`): CLI prints service messages (`--teamcity`, automatic when `TEAMCITY_VERSION` is set) for Code Inspection results, build statistics, build problems (gate, strict, upload) and artifacts; upload adds new/fixed/reopened to the build status. Meta-runner `deploy/teamcity/mrSecScan_Scan.xml` (runs in the scanner image, uploads to the server) and Kotlin DSL example. CI runs the meta-runner script in the scanner image (`tools/ci/run-teamcity-meta-runner.py`).
 - [ ] Owner: try the meta-runner on a real TeamCity server (not possible from the agent sandbox).
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
@@ -180,6 +182,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Helm hardening on `cursor/helm-hardening`. The server pods keep a non-root user, a read-only root filesystem and dropped capabilities, now with uid 1654 set explicitly. The chart adds NetworkPolicies (server ingress on 8080; egress DNS, PostgreSQL and HTTPS), a PodDisruptionBudget, resource defaults including the development PostgreSQL pod, configurable probes, and an optional ServiceMonitor that stays off because the server has no metrics endpoint yet. `helm lint` and `helm template` passed locally with Helm 3.19.0. The kind install runs in CI.
 
 - **2026-12-20** — xUnit v3 on `cursor/xunit-v3`. Both test projects moved from xUnit 2.9.3 to xUnit v3 4.0.4 (`xunit.v3.mtp-off`, so `dotnet test` and the CI TRX logger stay on VSTest). Custom skip attributes now pass source location to the base attribute. `IAsyncLifetime` methods return `ValueTask`. The xUnit v3 analyzers required test cancellation tokens on calls that accept them. The test project now pins EF Core 10.0.16 to match the server; without that, server tests failed to load the assembly. The xunit.abstractions licence override is gone. Local run with PostgreSQL: Visual Studio core tests 43 passed; main tests 255 passed and 7 skipped because clang-tidy, cppcheck, SpotBugs, PMD and OSV-Scanner are not installed here. Skip checks passed for a missing tool and for a missing PostgreSQL connection string.
 

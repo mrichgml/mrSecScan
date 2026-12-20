@@ -55,6 +55,12 @@ devPostgres:
   image: postgres:16
   storage: 5Gi
   storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
 
 service:
   type: ClusterIP
@@ -69,6 +75,7 @@ ingress:
       paths: ["/"]
   tls: []
 
+# Server container resources. CPU is requested but not limited, so the process is not throttled.
 resources:
   requests:
     cpu: 100m
@@ -76,15 +83,73 @@ resources:
   limits:
     memory: 1Gi
 
+# The server image runs as uid/gid 1654. Keep the root filesystem read-only; /tmp is an emptyDir.
 podSecurityContext:
   runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
+  fsGroup: 1654
   seccompProfile:
     type: RuntimeDefault
 securityContext:
+  runAsNonRoot: true
+  runAsUser: 1654
+  runAsGroup: 1654
   allowPrivilegeEscalation: false
   readOnlyRootFilesystem: true
   capabilities:
     drop: [ALL]
+
+# Readiness checks the database (/health). Liveness and startup check the process only (/health/live).
+probes:
+  readiness:
+    path: /health
+    periodSeconds: 10
+    timeoutSeconds: 3
+    failureThreshold: 3
+  liveness:
+    path: /health/live
+    initialDelaySeconds: 10
+    periodSeconds: 20
+    timeoutSeconds: 3
+    failureThreshold: 3
+  startup:
+    path: /health/live
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 60
+
+# Voluntary disruptions keep at least one server pod when possible. maxUnavailable 1 still allows a
+# single-replica release to be drained. Set minAvailable instead to require a minimum count.
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+  # minAvailable: 1
+
+# Restrict pod traffic. The cluster CNI must enforce NetworkPolicy; kind's default CNI does not.
+# Kubelet probes are not pod traffic on common CNIs. If your CNI blocks them, allow the node or disable the policy.
+networkPolicy:
+  enabled: true
+  # Empty: any source may reach the server HTTP port. The API still requires a key.
+  # Set rules to limit sources, for example an ingress controller namespace.
+  ingress: []
+  # Allow TCP 443 so the server can reach OIDC, YouTrack and HTTPS webhooks.
+  allowHTTPS: true
+  # Optional CIDRs for an external PostgreSQL. Empty allows TCP to database.port from any address,
+  # because NetworkPolicy cannot match a hostname.
+  databaseCIDRs: []
+  # Extra egress rules, in NetworkPolicy form. Use these for YouTrack or webhooks that are not on 443.
+  extraEgress: []
+
+# Optional Prometheus Operator ServiceMonitor. Off by default: the server does not expose Prometheus
+# metrics yet, and the CRD is not installed in every cluster. Turn it on only after a scrape path exists.
+serviceMonitor:
+  enabled: false
+  interval: 30s
+  scrapeTimeout: 10s
+  path: /metrics
+  labels: {}
+  annotations: {}
 
 extraEnv: []
 nodeSelector: {}

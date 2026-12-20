@@ -60,7 +60,17 @@ jobs:
         run: |
           helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml
           helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/external-values.yaml
-          helm template t deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml > /dev/null
+          helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/external-values.yaml --set serviceMonitor.enabled=true
+          helm template t deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml > rendered-dev.yaml
+          helm template t deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/external-values.yaml --set serviceMonitor.enabled=true > rendered-external.yaml
+          grep -q 'kind: NetworkPolicy' rendered-dev.yaml
+          grep -q 'kind: PodDisruptionBudget' rendered-dev.yaml
+          grep -q 'readOnlyRootFilesystem: true' rendered-dev.yaml
+          grep -q 'path: /health/live' rendered-dev.yaml
+          grep -q 'path: /health$' rendered-dev.yaml
+          grep -q 'kind: ServiceMonitor' rendered-external.yaml
+          grep -q 'kind: NetworkPolicy' rendered-external.yaml
+          if grep -q 'kind: ServiceMonitor' rendered-dev.yaml; then echo "ServiceMonitor must stay off unless enabled"; exit 1; fi
           if helm template t deploy/helm/mrsecscan > /dev/null 2>&1; then echo "expected missing-database error"; exit 1; fi
 
       - uses: helm/kind-action@v1

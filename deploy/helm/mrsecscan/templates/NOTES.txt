@@ -11,3 +11,11 @@ No API keys configured: uploads and API calls will be rejected. See apiKeys in v
 Check it:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mrsecscan.fullname" . }} 8080:{{ .Values.service.port }}
   curl http://127.0.0.1:8080/health
+{{- if .Values.networkPolicy.enabled }}
+
+NetworkPolicy is enabled. It takes effect only when the cluster CNI enforces NetworkPolicy.
+{{- end }}
+{{- if .Values.serviceMonitor.enabled }}
+
+ServiceMonitor is enabled. The server does not expose Prometheus metrics yet; set serviceMonitor.path to a scrape endpoint that exists.
+{{- end }}
