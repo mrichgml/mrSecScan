@@ -126,6 +126,8 @@ public class ScaTests
     {
         Assert.Contains("--offline-vulnerabilities", OsvScannerAdapter.BuildArguments("/r", offline: true));
         Assert.DoesNotContain("--offline-vulnerabilities", OsvScannerAdapter.BuildArguments("/r", offline: false));
+        Assert.Contains("--offline", OsvScannerAdapter.BuildArguments("/r", offline: true, strictOffline: true));
+        Assert.DoesNotContain("--offline-vulnerabilities", OsvScannerAdapter.BuildArguments("/r", offline: true, strictOffline: true));
         Assert.Contains("--licenses", OsvScannerAdapter.BuildArguments("/r", offline: false));
         Assert.Equal("2.8.0", OsvScannerAdapter.ParseVersion("osv-scanner version: 2.8.0\nosv-scalibr version: 0.5.4"));
     }

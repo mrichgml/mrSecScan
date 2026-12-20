@@ -5,10 +5,18 @@ namespace MrSecScan.Core.Processes;
 /// <summary>Default <see cref="IProcessRunner"/>. Arguments are passed as a list, never through a shell.</summary>
 public sealed class ProcessRunner : IProcessRunner
 {
+    public Task<ProcessResult> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        CancellationToken cancellationToken) =>
+        RunAsync(fileName, arguments, workingDirectory, environment: null, cancellationToken);
+
     public async Task<ProcessResult> RunAsync(
         string fileName,
         IReadOnlyList<string> arguments,
         string workingDirectory,
+        IReadOnlyDictionary<string, string>? environment,
         CancellationToken cancellationToken)
     {
         var startInfo = new ProcessStartInfo(fileName)
@@ -22,6 +30,14 @@ public sealed class ProcessRunner : IProcessRunner
         foreach (var argument in arguments)
         {
             startInfo.ArgumentList.Add(argument);
+        }
+
+        if (environment is not null)
+        {
+            foreach (var (key, value) in environment)
+            {
+                startInfo.Environment[key] = value;
+            }
         }
 
         using var process = new Process { StartInfo = startInfo };

@@ -30,6 +30,7 @@ public static class CliApp
         Usage:
           mrsecscan scan [path] [options]   Scan a directory (default: current directory)
           mrsecscan upload <sarif> [options] Send results to an mrSecScan server
+          mrsecscan download-db [options]   Download OSV databases and the CISA KEV list for offline scans
           mrsecscan engines                 List engines and whether they are installed
           mrsecscan --version
 
@@ -42,6 +43,8 @@ public static class CliApp
           --sbom <file>                     Write an SBOM (needs the osv-scanner engine)
           --sbom-format <cyclonedx|spdx>    SBOM format (default: cyclonedx). SPDX writes 2.3 JSON
           --kev <file>                      CISA KEV catalogue JSON; listed CVEs raise severity
+          --offline-db <folder>             Use only the OSV databases and kev.json in <folder>
+                                            (OSV-Scanner --offline). Licence lookups stay off.
           --licence-policy <file>           Licence policy YAML (default: built-in policy, see
                                             docs/licence-policy.md)
           --no-licence-check                Do not evaluate component licences
@@ -69,11 +72,15 @@ public static class CliApp
                                             networks only, e.g. Docker Compose)
           --teamcity / --no-teamcity        Add the upload summary to the TeamCity build status
 
+        Download options:
+          --ecosystems <a,b>                OSV ecosystem names, for example NuGet,Maven,crates.io
+          -o, --output <folder>             Folder that will hold osv-scalibr/<ecosystem>/all.zip and kev.json
+
         Exit codes: 0 ok, 1 --fail-on or --fail-on-new threshold reached or --strict warning,
-        2 usage error, 3 upload failed.
+        2 usage error, 3 upload or download failed.
         """;
 
-    public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner, KevCatalog? kev = null) =>
+    public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner, KevCatalog? kev = null, string? offlineDatabase = null) =>
     [
         new ClangTidyAdapter(runner),
         new CppcheckAdapter(runner),
@@ -83,19 +90,29 @@ public static class CliApp
         new OpengrepAdapter(runner),
         new ClippyAdapter(runner),
         new FSharpLintAdapter(runner),
-        new OsvScannerAdapter(runner, kev),
+        new OsvScannerAdapter(runner, kev, offlineDatabase),
     ];
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(args);
-        var kevIndex = Array.FindIndex(args, a => a == "--kev");
+        var kevPath = OptionValue(args, "--kev");
+        var offlineDb = OptionValue(args, "--offline-db");
+        if (kevPath is null && !string.IsNullOrWhiteSpace(offlineDb))
+        {
+            var bundled = OfflineDatabase.KevPath(offlineDb);
+            if (File.Exists(bundled))
+            {
+                kevPath = bundled;
+            }
+        }
+
         var kev = KevCatalog.Empty;
-        if (kevIndex >= 0 && kevIndex + 1 < args.Length)
+        if (kevPath is not null)
         {
             try
             {
-                kev = KevCatalog.Load(args[kevIndex + 1]);
+                kev = KevCatalog.Load(kevPath);
             }
             catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException or KeyNotFoundException)
             {
@@ -105,7 +122,7 @@ public static class CliApp
         }
 
         args = WithTeamCityDefault(args, Environment.GetEnvironmentVariable(TeamCityMessages.DetectionVariable));
-        return await RunAsync(args, output, error, DefaultEngines(new ProcessRunner(), kev), cancellationToken).ConfigureAwait(false);
+        return await RunAsync(args, output, error, DefaultEngines(new ProcessRunner(), kev, offlineDb), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Inside a TeamCity build, turn on TeamCity output unless the user chose either way.</summary>
@@ -154,6 +171,12 @@ public static class CliApp
                     return await UploadCommand.RunAsync(args[1..], output, error, http, Environment.GetEnvironmentVariable(UploadCommand.ApiKeyVariable), cancellationToken).ConfigureAwait(false);
                 }
 
+            case "download-db":
+                using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(30) })
+                {
+                    return await DownloadDbCommand.RunAsync(args[1..], output, error, http, cancellationToken).ConfigureAwait(false);
+                }
+
             default:
                 await error.WriteLineAsync($"Unknown command '{args[0]}'.\n\n{Usage}").ConfigureAwait(false);
                 return ExitUsage;
@@ -178,6 +201,7 @@ public static class CliApp
         var licencePolicy = LicencePolicy.Default;
         var licenceCheck = true;
         var teamCity = false;
+        string? offlineDb = null;
 
         for (var i = 0; i < args.Length; i++)
         {
@@ -241,6 +265,15 @@ public static class CliApp
                     // Loaded before engines are built; see RunAsync.
                     Next();
                     break;
+                case "--offline-db":
+                    offlineDb = Next();
+                    if (string.IsNullOrWhiteSpace(offlineDb))
+                    {
+                        await error.WriteLineAsync("--offline-db needs a folder.").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    break;
                 case "--fail-on":
                     if (!SeverityExtensions.TryParse(Next(), out var threshold))
                     {
@@ -286,6 +319,19 @@ public static class CliApp
         else
         {
             sbomFormat = "cyclonedx";
+        }
+
+        if (offlineDb is not null)
+        {
+            try
+            {
+                OfflineDatabase.EnsureReady(Path.GetFullPath(offlineDb));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                await error.WriteLineAsync(ex.Message).ConfigureAwait(false);
+                return ExitUsage;
+            }
         }
 
         var root = Path.GetFullPath(path ?? Directory.GetCurrentDirectory());
@@ -395,5 +441,11 @@ public static class CliApp
         }
 
         return ExitOk;
+    }
+
+    private static string? OptionValue(string[] args, string name)
+    {
+        var index = Array.FindIndex(args, a => a == name);
+        return index >= 0 && index + 1 < args.Length && !args[index + 1].StartsWith('-') ? args[index + 1] : null;
     }
 }

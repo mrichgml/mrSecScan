@@ -15,7 +15,8 @@ public sealed record UploadedFinding(
     IReadOnlyList<string> Cwes,
     string? Purl,
     IReadOnlyList<string>? Aliases = null,
-    IReadOnlyList<string>? FixedVersions = null);
+    IReadOnlyList<string>? FixedVersions = null,
+    bool KnownExploited = false);
 
 public sealed record UploadedScan(IReadOnlyList<string> Engines, IReadOnlyList<UploadedFinding> Findings);
 
@@ -104,6 +105,7 @@ public static class SarifReader
             cwes,
             props.ValueKind == JsonValueKind.Object && props.TryGetProperty("purl", out var purl) ? purl.GetString() : null,
             Strings("aliases"),
-            Strings("fixedVersions"));
+            Strings("fixedVersions"),
+            props.ValueKind == JsonValueKind.Object && props.TryGetProperty("knownExploited", out var exploited) && exploited.ValueKind == JsonValueKind.True);
     }
 }

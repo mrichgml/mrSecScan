@@ -56,6 +56,7 @@ public sealed class ServerFixture : WebApplicationFactory<ScanIngestionService>
         Configure?.Invoke(builder);
         builder.UseEnvironment("Testing");
         builder.UseSetting("ConnectionStrings:Default", ConnectionString);
+        builder.UseSetting("MrSecScan:Kev:RefreshIntervalHours", "0");
         builder.UseSetting("MrSecScan:ApiKeys:0:Name", "ci-bot");
         builder.UseSetting("MrSecScan:ApiKeys:0:Sha256", Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(ApiKey))));
     }

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Kev;
 using MrSecScan.Server.Sbom;
 
 namespace MrSecScan.Server.Ingestion;
@@ -55,6 +56,8 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
         var existing = await db.Findings.Where(f => f.ProjectId == project.Id)
             .ToDictionaryAsync(f => f.Fingerprint, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+        var kevIds = await db.KevEntries.AsNoTracking().Select(e => e.CveId).ToListAsync(cancellationToken).ConfigureAwait(false);
+        var kev = new HashSet<string>(kevIds, StringComparer.OrdinalIgnoreCase);
 
         if (shelf)
         {
@@ -87,6 +90,9 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
                 continue;
             }
 
+            var exploited = item.KnownExploited || KevRefreshService.Matches(item.RuleId, item.Aliases ?? [], kev);
+            var severity = KevRefreshService.RaiseIfNeeded(item.Severity, item.KnownExploited, exploited);
+
             if (!existing.TryGetValue(item.Fingerprint, out var finding))
             {
                 finding = new Finding
@@ -97,7 +103,8 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
                     Engine = item.Engine,
                     RuleId = item.RuleId,
                     Title = item.Title,
-                    Severity = item.Severity,
+                    Severity = severity,
+                    KnownExploited = exploited,
                     Path = item.Path,
                     Line = item.Line,
                     Cwes = [.. item.Cwes],
@@ -113,13 +120,21 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
                 existing[finding.Fingerprint] = finding;
                 AddEvent(finding, null, FindingStates.New, $"First found in scan {scan.Id} ({branch}).");
                 scan.NewFindings++;
-                newBySeverity[item.Severity] = newBySeverity.GetValueOrDefault(item.Severity) + 1;
+                newBySeverity[severity] = newBySeverity.GetValueOrDefault(severity) + 1;
                 newFingerprints.Add(item.Fingerprint);
             }
             else
             {
                 finding.Title = item.Title;
-                finding.Severity = item.Severity;
+                if (finding.KnownExploited && !exploited)
+                {
+                    // A CVE stays flagged after it has been listed; a later scan without --kev must not drop the raised severity.
+                    exploited = true;
+                    severity = KevRefreshService.RaiseIfNeeded(item.Severity, alreadyFlagged: item.KnownExploited, exploited: true);
+                }
+
+                finding.Severity = severity;
+                finding.KnownExploited = exploited;
                 finding.Path = item.Path;
                 finding.Line = item.Line;
                 finding.Cwes = [.. item.Cwes];

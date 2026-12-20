@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), SBOM dependency graph (`cursor/sbom-graph-afe5`).
+Last updated: 2026-12-20 by Auto (Composer), offline OSV databases and KEV refresh (`cursor/offline-osv-afe5`).
 
 ## Current phase
 
@@ -43,7 +43,8 @@ Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`
 Done on main: pull-request CI jobs run only when their files change, and superseded PR runs are cancelled (PR 41).
 Done on main: Windows CLI path handling and a windows-2025 CI job (PR 42).
 Done on main: optional per-project role grants for OIDC users, groups and API keys (PR 44).
-In review: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees, on branch `cursor/sbom-graph-afe5`.
+Done on main: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees (PR 45).
+In review: offline OSV database download, `scan --offline-db`, and scheduled server KEV refresh, on branch `cursor/offline-osv-afe5`.
 
 ## Owner requirements (do not drop)
 
@@ -119,7 +120,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Supplier names from registry metadata for NuGet/Cargo (Maven uses groupId).
 - [x] SPDX 2.3 export. CLI `--sbom-format spdx` writes SPDX 2.3 JSON. `GET /api/scans/{id}/sbom?format=spdx` converts the stored CycloneDX SBOM. Tests validate the output against the official SPDX 2.3 JSON schema. See `docs/sbom.md`. SPDX 3.0 is still open.
 - [ ] SPDX 3.0 export.
-- [ ] Offline OSV database bundles for air-gapped installs; scheduled KEV/EPSS download.
+- [x] Offline OSV databases for air-gapped installs and scheduled KEV refresh. `mrsecscan download-db --ecosystems … --output <folder>` downloads OSV ecosystem zips and the CISA KEV catalogue. `scan --offline-db <folder>` uses OSV-Scanner `--offline` against that folder only and loads `kev.json`. The server refreshes KEV every 24 hours (or from `MrSecScan:Kev:SourceFile`) and flags matching dependency findings. ADR 0022. EPSS download stays open.
+- [ ] Scheduled EPSS download.
 - [x] Validate CycloneDX output against the official schema in tests. The same tests also check CSAF 2.0 VEX against the official CSAF schema. An empty CSAF export now omits the `vulnerabilities` array, because the schema requires at least one item when that array is present.
 - [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
 - [ ] File-level licence detection for vendored C/C++ code (ScanCode Toolkit).
@@ -214,6 +216,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Offline OSV databases and KEV refresh on `cursor/offline-osv-afe5`. `mrsecscan download-db` writes `osv-scalibr/<ecosystem>/all.zip` and `kev.json`. `scan --offline-db` sets `OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY` and runs OSV-Scanner 2.8.0 with `--offline --no-resolve`, so the scan uses only that folder. Tests build a one-advisory NuGet database and check that the public Newtonsoft advisory is not reported. The server refreshes the CISA KEV catalogue (CC0, licence checked 2026-12-20) on a schedule, stores the CVE ids, and flags matching dependency findings. OSV ecosystem zips keep each upstream licence and are not redistributed by mrSecScan. ADR 0022. Local Release run with PostgreSQL and OSV-Scanner 2.8.0: 355 passed and 5 skipped (clang-tidy, SpotBugs, PMD and the two online OSV scans).
 
 - **2026-12-20** — SBOM dependency graph on `cursor/sbom-graph-afe5`. The scan reads NuGet `packages.lock.json` and `Cargo.lock` directly, and runs Maven `dependency:tree` and Gradle `dependencies` (or the project wrapper) as separate processes. CycloneDX gets a `dependencies` section and SPDX gets `DEPENDS_ON`. Converting between the formats keeps the edges. The minimum-elements check reports the dependency relationship as present when a graph source was read. Maven is Apache-2.0 and Gradle is Apache-2.0, rechecked 2026-12-20. The scanner image includes Maven and not Gradle. Local Release run: 346 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check). Maven and Gradle graph tests ran against Maven 3.8.7 and Gradle 4.4.1.
 

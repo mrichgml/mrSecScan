@@ -332,6 +332,22 @@ components:
     pinned: SHA-256 values recorded in tests/schemas/README.md
     verified_by: Auto (Composer)
     verified_on: 2026-12-20
+  - name: OSV vulnerability database (offline ecosystem zips)
+    kind: data
+    licence: Per upstream source (many CC-BY-4.0; see the data-sources page). Not redistributed by mrSecScan.
+    usage: downloaded by 'mrsecscan download-db' onto the operator's machine for OSV-Scanner offline matching
+    source: https://osv-vulnerabilities.storage.googleapis.com and https://google.github.io/osv.dev/data/
+    pinned: ecosystem all.zip files as published by OSV; OSV-Scanner 2.8.0 layout osv-scalibr/<ecosystem>/all.zip
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: CISA Known Exploited Vulnerabilities catalogue
+    kind: data
+    licence: CC0-1.0
+    usage: downloaded by 'mrsecscan download-db' and refreshed by the server KEV job
+    source: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    pinned: live feed; licence checked 2026-12-20 at https://www.cisa.gov/sites/default/files/licenses/kev/license.txt
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Visual Studio extensibility SDK (Microsoft.VisualStudio.Extensibility.Sdk, .Build, Microsoft.VisualStudio.Sdk.Build, Microsoft.VSSDK.BuildTools)
     kind: library
     licence: LicenseRef-Microsoft-VS-Addons-and-Extensions (proprietary, free of charge)

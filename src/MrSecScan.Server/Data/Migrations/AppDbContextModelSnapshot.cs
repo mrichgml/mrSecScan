@@ -74,6 +74,9 @@ namespace MrSecScan.Server.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)");
 
+                    b.Property<bool>("KnownExploited")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("LastScanId")
                         .HasColumnType("uuid");
 
@@ -183,6 +186,41 @@ namespace MrSecScan.Server.Data.Migrations
                     b.HasIndex("FindingId", "ScanId");
 
                     b.ToTable("Occurrences");
+                });
+
+            modelBuilder.Entity("MrSecScan.Server.Data.KevCatalogState", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("EntryCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("KevCatalogStates");
+                });
+
+            modelBuilder.Entity("MrSecScan.Server.Data.KevEntry", b =>
+                {
+                    b.Property<string>("CveId")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("CveId");
+
+                    b.ToTable("KevEntries");
                 });
 
             modelBuilder.Entity("MrSecScan.Server.Data.NotificationDigestItem", b =>

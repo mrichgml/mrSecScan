@@ -7,6 +7,7 @@ using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Kev;
 using MrSecScan.Server.Notifications;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Core.Sbom;
@@ -407,6 +408,24 @@ public static class Endpoints
                 ? Results.Ok(await service.RunAsync(ct).ConfigureAwait(false))
                 : Results.Forbid());
 
+        api.MapGet("/kev", async (KevRefreshService service, CancellationToken ct) =>
+        {
+            var status = await service.StatusAsync(ct).ConfigureAwait(false);
+            return Results.Ok(new KevStatusDto(status.Entries, status.FetchedAt, status.Source));
+        });
+
+        api.MapPost("/kev/refresh", async (KevRefreshService service, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            if (!ProjectAccessService.HasGlobal(user, Roles.Triager))
+            {
+                return Results.Forbid();
+            }
+
+            var result = await service.RunAsync(ct).ConfigureAwait(false);
+            var body = new KevRefreshDto(result.Entries, result.Flagged, result.FetchedAt, result.Source, result.Error);
+            return result.Error is null ? Results.Ok(body) : Results.Json(body, statusCode: StatusCodes.Status502BadGateway);
+        });
+
         api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var finding = await db.Findings.FindAsync([id], ct).ConfigureAwait(false);
@@ -527,5 +546,5 @@ public static class Endpoints
 
     internal static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
         f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,
-        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId, f.IntroducedCommit, f.FixedCommit);
+        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId, f.IntroducedCommit, f.FixedCommit, f.KnownExploited);
 }

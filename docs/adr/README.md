@@ -26,3 +26,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0019](0019-fsharp-engines.md) | FSharpLint for F# SAST | Accepted 2026-12-20 |
 | [0020](0020-project-role-grants.md) | Optional per-project role grants, with global roles as the fallback | Accepted 2026-12-20 |
 | [0021](0021-sbom-dependency-graph.md) | Dependency graph from lock files and resolved Maven and Gradle trees | Accepted 2026-12-20 |
+| [0022](0022-offline-osv-and-kev.md) | Offline OSV databases and scheduled KEV refresh | Accepted 2026-12-20 |

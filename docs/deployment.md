@@ -88,7 +88,50 @@ NetworkPolicy is on by default. The server may receive traffic on port 8080 and 
 
 ## Air-gapped installs
 
-The images contain every engine, so scanning works offline except vulnerability and licence lookups (OSV.dev, deps.dev). Offline OSV database bundles are planned (see STATUS.md).
+The images contain every engine. Vulnerability matching can run without a network once an offline database folder is copied in. Licence lookups use deps.dev, so `--offline-db` turns `--licenses` off and licence results stay incomplete unless the lock file already records a licence.
+
+On a connected machine, download the ecosystems you scan and the CISA KEV catalogue (CC0):
+
+```
+mrsecscan download-db --ecosystems NuGet,Maven,crates.io --output /srv/mrsecscan/offline-db
+```
+
+The folder layout is the one OSV-Scanner 2.8.0 expects:
+
+```
+offline-db/
+  osv-scalibr/NuGet/all.zip
+  osv-scalibr/Maven/all.zip
+  kev.json
+  mrsecscan-offline.json
+```
+
+Ecosystem names are the OSV names (`NuGet`, `Maven`, `crates.io`, `npm`, `PyPI`, …), listed at `https://osv-vulnerabilities.storage.googleapis.com/ecosystems.txt`. Copy the folder to the air-gapped machine and scan with it:
+
+```
+mrsecscan scan . --offline-db /srv/mrsecscan/offline-db -o results.sarif --sbom bom.cdx.json
+```
+
+`--offline-db` points OSV-Scanner at that folder (`OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY`), passes `--offline --no-resolve`, and loads `kev.json` when `--kev` is not set. The scan does not call OSV.dev or deps.dev. Maven transitive resolution needs the network, so offline scans see the packages in the POM or lock file, not packages resolved from a registry. Refresh the folder on the connected machine and copy it again.
+
+With Docker Compose, mount the folder read-only:
+
+```
+docker compose run --rm -v /srv/mrsecscan/offline-db:/offline-db:ro scanner \
+  scan /src --offline-db /offline-db -o /src/mrsecscan.sarif
+```
+
+The server refreshes KEV on its own. By default it downloads the CISA JSON feed every 24 hours, stores the CVE ids, and flags stored dependency findings whose CVE is on the list (raising severity one band, once). Settings:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `MrSecScan__Kev__RefreshIntervalHours` | `24` | Hours between refreshes. `0` turns the scheduled job off |
+| `MrSecScan__Kev__FeedUrl` | CISA JSON feed | Used when `SourceFile` is empty |
+| `MrSecScan__Kev__SourceFile` | empty | Local `kev.json`. An air-gapped server reads this file and does not call the network |
+
+Compose reads `KEV_REFRESH_HOURS` and `KEV_SOURCE_FILE`. On Helm, pass the same variables with `extraEnv`. A triager can run the job with `POST /api/kev/refresh`; `GET /api/kev` returns the stored count and fetch time. The server container is read-only, so mount the KEV file if you use `SourceFile`.
+
+OSV publishes each advisory under the licence of its upstream source (many are CC-BY-4.0; see `https://google.github.io/osv.dev/data/`). mrSecScan does not redistribute those databases. Whoever copies a downloaded folder must keep the upstream attribution. The CISA KEV catalogue is CC0.
 
 ## Licences of redistributed engines
 

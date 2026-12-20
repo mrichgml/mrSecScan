@@ -9,11 +9,13 @@ namespace MrSecScan.Engines.Sca;
 /// Software composition analysis with OSV-Scanner (Apache-2.0): finds components in lock files and manifests
 /// (NuGet, Maven, Gradle, Cargo, Conan, npm, PyPI, Go, ...) and matches them against OSV.dev advisories.
 /// Components feed the SBOM; vulnerabilities become findings. Needs network access to api.osv.dev (and
-/// api.deps.dev for Maven transitive resolution) unless MRSECSCAN_OSV_OFFLINE=1 with a local database.
+/// api.deps.dev for Maven transitive resolution) unless an offline database is configured
+/// (<c>--offline-db</c> or <c>MRSECSCAN_OSV_OFFLINE=1</c>).
 /// </summary>
-public sealed class OsvScannerAdapter(IProcessRunner runner, KevCatalog? kev = null) : IEngineAdapter
+public sealed class OsvScannerAdapter(IProcessRunner runner, KevCatalog? kev = null, string? offlineDatabase = null) : IEngineAdapter
 {
     private readonly KevCatalog _kev = kev ?? KevCatalog.Empty;
+    private readonly string? _offlineDatabase = string.IsNullOrWhiteSpace(offlineDatabase) ? null : Path.GetFullPath(offlineDatabase);
 
     public string Name => "osv-scanner";
 
@@ -25,11 +27,30 @@ public sealed class OsvScannerAdapter(IProcessRunner runner, KevCatalog? kev = n
     {
         var stopwatch = Stopwatch.StartNew();
         var executable = runner.FindExecutable("osv-scanner") ?? "osv-scanner";
-        var offline = Environment.GetEnvironmentVariable("MRSECSCAN_OSV_OFFLINE") == "1";
+        var strictOffline = _offlineDatabase is not null;
+        var offline = strictOffline || Environment.GetEnvironmentVariable("MRSECSCAN_OSV_OFFLINE") == "1";
         var versionOutput = await runner.RunAsync(executable, ["--version"], context.Root, cancellationToken).ConfigureAwait(false);
         var version = ParseVersion(versionOutput.StandardOutput);
 
-        var result = await runner.RunAsync(executable, BuildArguments(context.Root, offline), context.Root, cancellationToken).ConfigureAwait(false);
+        IReadOnlyDictionary<string, string>? environment = null;
+        if (_offlineDatabase is not null)
+        {
+            try
+            {
+                OfflineDatabase.EnsureReady(_offlineDatabase);
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+            {
+                return new EngineRun(Name, version, [], [$"Offline database unusable: {ex.Message}"], stopwatch.Elapsed, []);
+            }
+
+            environment = new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [OfflineDatabase.CacheEnvironmentVariable] = _offlineDatabase,
+            };
+        }
+
+        var result = await runner.RunAsync(executable, BuildArguments(context.Root, offline, strictOffline), context.Root, environment, cancellationToken).ConfigureAwait(false);
         var warnings = new List<string>();
 
         // 0 = no vulnerabilities, 1 = vulnerabilities found; anything else is an error.
@@ -59,10 +80,15 @@ public sealed class OsvScannerAdapter(IProcessRunner runner, KevCatalog? kev = n
         return new EngineRun(Name, version, findings, warnings, stopwatch.Elapsed, components);
     }
 
-    internal static IReadOnlyList<string> BuildArguments(string root, bool offline)
+    internal static IReadOnlyList<string> BuildArguments(string root, bool offline, bool strictOffline = false)
     {
         var arguments = new List<string> { "scan", "source", "--recursive", "--all-packages", "--allow-no-lockfiles", "--format", "json" };
-        if (offline)
+        if (strictOffline)
+        {
+            // --offline blocks every network feature. --no-resolve keeps Maven from calling deps.dev.
+            arguments.AddRange(["--offline", "--no-resolve"]);
+        }
+        else if (offline)
         {
             arguments.AddRange(["--offline-vulnerabilities", "--no-resolve"]);
         }
