@@ -39,7 +39,8 @@ public static class CliApp
           -p, --compile-commands <dir>      Directory containing compile_commands.json (C/C++)
           --fail-on <severity>              Exit 1 if any finding is at or above this severity
                                             (critical, high, medium, low, info)
-          --sbom <file>                     Write a CycloneDX 1.6 SBOM (needs the osv-scanner engine)
+          --sbom <file>                     Write an SBOM (needs the osv-scanner engine)
+          --sbom-format <cyclonedx|spdx>    SBOM format (default: cyclonedx). SPDX writes 2.3 JSON
           --kev <file>                      CISA KEV catalogue JSON; listed CVEs raise severity
           --licence-policy <file>           Licence policy YAML (default: built-in policy, see
                                             docs/licence-policy.md)
@@ -57,7 +58,7 @@ public static class CliApp
           --branch <name>                   Branch scanned; only the project's default branch
                                             marks missing findings as fixed
           --commit <sha>                    Commit scanned
-          --sbom <file>                     CycloneDX SBOM to store with the scan
+          --sbom <file>                     CycloneDX or SPDX 2.3 SBOM to store with the scan
           --allow-http                      Allow plain http to a non-local server (private
                                             networks only, e.g. Docker Compose)
           --teamcity / --no-teamcity        Add the upload summary to the TeamCity build status
@@ -166,6 +167,7 @@ public static class CliApp
         HashSet<string>? selected = null;
         Severity? failOn = null;
         string? sbomFile = null;
+        string? sbomFormat = null;
         var strict = false;
         var licencePolicy = LicencePolicy.Default;
         var licenceCheck = true;
@@ -191,6 +193,15 @@ public static class CliApp
                     if (string.IsNullOrWhiteSpace(sbomFile))
                     {
                         await error.WriteLineAsync("--sbom needs a file name.").ConfigureAwait(false);
+                        return ExitUsage;
+                    }
+
+                    break;
+                case "--sbom-format":
+                    sbomFormat = Next();
+                    if (string.IsNullOrWhiteSpace(sbomFormat))
+                    {
+                        await error.WriteLineAsync("--sbom-format needs cyclonedx or spdx.").ConfigureAwait(false);
                         return ExitUsage;
                     }
 
@@ -251,6 +262,26 @@ public static class CliApp
             return ExitUsage;
         }
 
+        if (sbomFormat is not null)
+        {
+            sbomFormat = sbomFormat.ToLowerInvariant();
+            if (sbomFormat is not ("cyclonedx" or "spdx"))
+            {
+                await error.WriteLineAsync("--sbom-format needs cyclonedx or spdx.").ConfigureAwait(false);
+                return ExitUsage;
+            }
+
+            if (sbomFile is null)
+            {
+                await error.WriteLineAsync("--sbom-format needs --sbom.").ConfigureAwait(false);
+                return ExitUsage;
+            }
+        }
+        else
+        {
+            sbomFormat = "cyclonedx";
+        }
+
         var root = Path.GetFullPath(path ?? Directory.GetCurrentDirectory());
         if (!Directory.Exists(root))
         {
@@ -300,7 +331,8 @@ public static class CliApp
             }
 
             var version = typeof(CliApp).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-            await File.WriteAllTextAsync(sbomFile, CycloneDxWriter.Write(result, version), cancellationToken).ConfigureAwait(false);
+            var sbomJson = sbomFormat == "spdx" ? SpdxWriter.Write(result, version) : CycloneDxWriter.Write(result, version);
+            await File.WriteAllTextAsync(sbomFile, sbomJson, cancellationToken).ConfigureAwait(false);
             await output.WriteLineAsync($"SBOM: {result.Components.Count} component(s) written to {Path.GetFullPath(sbomFile)}").ConfigureAwait(false);
             foreach (var check in SbomMinimumElements.Check(result.Components))
             {

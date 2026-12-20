@@ -6,7 +6,7 @@ Status: **draft for review** (step 1). Stack and licence confirmed in ADRs 0002 
 
 1. **Orchestrate, don't reinvent.** Analysis is done by proven open source engines. mrSecScan's value is normalising their results, tracking issues over time, policy, workflow and reporting. See [ADR 0001](adr/0001-orchestrate-open-source-engines.md).
 2. **Open source only.** Every shipped dependency, rule pack and data set must be under an OSI-approved licence or an open data licence. See [open-source-policy.md](open-source-policy.md).
-3. **Standard formats at every boundary.** SARIF 2.1.0 for findings, CycloneDX 1.6 (primary) and SPDX 2.3/3.0 for SBOMs, OpenVEX/CycloneDX VEX and CSAF 2.0 for exploitability statements and advisories. See [ADR 0003](adr/0003-standard-formats.md).
+3. **Standard formats at every boundary.** SARIF 2.1.0 for findings, CycloneDX 1.6 (primary) and SPDX 2.3 for SBOMs, OpenVEX/CycloneDX VEX and CSAF 2.0 for exploitability statements and advisories. SPDX 3.0 export is still open. See [ADR 0003](adr/0003-standard-formats.md) and [sbom.md](sbom.md).
 4. **Same software in cloud and on-premise.** Containers only, no cloud-only services; optional air-gapped mode.
 5. **The scanner runs where the code is.** Source code never has to leave the build agent or developer machine; only results are uploaded.
 

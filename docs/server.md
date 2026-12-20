@@ -35,6 +35,7 @@ Put the server behind a TLS-terminating reverse proxy in production. The CLI ref
 ```
 export MRSECSCAN_API_KEY=<key>
 mrsecscan scan . -o results.sarif --sbom bom.cdx.json
+# or: mrsecscan scan . -o results.sarif --sbom bom.spdx.json --sbom-format spdx
 mrsecscan upload results.sarif --server https://scan.example.org --project my-service \
   --branch "$BRANCH" --commit "$COMMIT" --sbom bom.cdx.json
 ```
@@ -111,9 +112,10 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /health/live` | Liveness: process up, no database check (no key) |
 | `GET /api/projects`, `POST /api/projects` | List, create (`{name, repositoryUrl, defaultBranch}`) |
 | `GET /api/projects/{id}` | One project |
-| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity |
+| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity. `sbom` may be CycloneDX or SPDX 2.3 JSON; SPDX is stored as CycloneDX |
 | `GET /api/projects/{id}/scans` | Latest 100 scans |
-| `GET /api/scans/{id}/sarif`, `/sbom` | Stored originals |
+| `GET /api/scans/{id}/sarif` | Stored SARIF |
+| `GET /api/scans/{id}/sbom?format=cyclonedx\|spdx` | Stored CycloneDX SBOM, or SPDX 2.3 converted from it. Default format is CycloneDX. See [sbom.md](sbom.md) |
 | `GET /api/projects/{id}/findings?state=&severity=&kind=&path=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. `path` is an exact match on the stored finding path, so a client can ask for one file. Duplicates from other engines are left out unless `includeDuplicates=true` |
 | `GET /api/findings/{id}/duplicates` | Other engines' reports of the same problem |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |

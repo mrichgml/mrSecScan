@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), API keys (`cursor/api-keys`).
+Last updated: 2026-12-20 by Auto (Composer), SPDX 2.3 export (`cursor/spdx`).
 
 ## Current phase
 
@@ -27,7 +27,8 @@ Done on main: xUnit v3 migration (PR 24).
 Done on main: Helm chart hardening (PR 25).
 Done on main: EF Core version check and findings `path` filter (PR 26).
 Done on main: OpenAPI document for the `/api` routes (PR 27).
-In review: admin API key create, list and revoke on branch `cursor/api-keys`.
+Done on main: admin API key create, list and revoke (PR 28).
+In review: SPDX 2.3 JSON export on branch `cursor/spdx`.
 
 ## Owner requirements (do not drop)
 
@@ -96,7 +97,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
 - [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
 - [ ] Supplier names from registry metadata for NuGet/Cargo (Maven uses groupId).
-- [ ] SPDX 2.3 export.
+- [x] SPDX 2.3 export. CLI `--sbom-format spdx` writes SPDX 2.3 JSON. `GET /api/scans/{id}/sbom?format=spdx` converts the stored CycloneDX SBOM. Tests validate the output against the official SPDX 2.3 JSON schema. See `docs/sbom.md`. SPDX 3.0 is still open.
+- [ ] SPDX 3.0 export.
 - [ ] Offline OSV database bundles for air-gapped installs; scheduled KEV/EPSS download.
 - [x] Validate CycloneDX output against the official schema in tests. The same tests also check CSAF 2.0 VEX against the official CSAF schema. An empty CSAF export now omits the `vulnerabilities` array, because the schema requires at least one item when that array is present.
 - [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
@@ -185,6 +187,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — SPDX 2.3 export on `cursor/spdx`. The CLI `--sbom-format spdx` option writes SPDX 2.3 JSON next to the default CycloneDX SBOM. The server stores CycloneDX, converts `?format=spdx` on download, and converts an SPDX upload to CycloneDX so NOTICE and evidence packs keep working. Tests validate writer output and the converted download against the official SPDX 2.3 JSON schema (CC-BY-3.0, vendored unmodified). Local run with PostgreSQL: main tests 264 passed and 7 skipped (engines not installed here); Visual Studio core tests 43 passed. SPDX 3.0 stays on the backlog.
 
 - **2026-12-20** — API keys on `cursor/api-keys`. Admins can create, list and revoke database API keys. Only the SHA-256 hash is stored, and the plaintext is returned once. Configuration keys still authenticate. Local tests for roles, revocation, hash-only storage, staff roles and the existing server API: 18 passed.
 

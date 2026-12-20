@@ -254,7 +254,7 @@ components:
   - name: JsonSchema.Net
     kind: library
     licence: MIT
-    usage: test_only (validates SARIF, CycloneDX and CSAF output against vendored schemas)
+    usage: test_only (validates SARIF, CycloneDX, SPDX and CSAF output against vendored schemas)
     source: https://github.com/json-everything/json-everything (NuGet JsonSchema.Net)
     pinned: 8.0.5 (tests/MrSecScan.Tests/packages.lock.json). Later versions declare an Open Source Maintenance Fee agreement on the NuGet package; 8.0.5 is the last release whose nuspec licence expression is MIT. Verified 2026-12-20 against the 8.0.5 nuspec and the repository LICENSE.
     verified_by: Auto (Composer)
@@ -289,6 +289,14 @@ components:
     usage: test_only (tests/schemas/csaf_json_schema.json)
     source: https://docs.oasis-open.org/csaf/csaf/v2.0/errata01/os/schemas/csaf_json_schema.json
     pinned: SHA-256 29c114b35b0a30831f1674f2ab8b3ed9b2890cfeaa63b924ac6ed9d70ef44262
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: SPDX 2.3 JSON schema
+    kind: data
+    licence: CC-BY-3.0
+    usage: test_only (tests/schemas/spdx-2.3.schema.json; unmodified copy)
+    source: https://raw.githubusercontent.com/spdx/spdx-spec/v2.3/schemas/spdx-schema.json
+    pinned: SHA-256 239208b7ac287b3cf5d9a9af23f9d69863971102a5e1587a27a398b43490b89b. Licence checked 2026-12-20 against https://github.com/spdx/spdx-spec/blob/v2.3/LICENSE (Creative Commons Attribution 3.0 Unported). Attribution: SPDX specification, SPDX Workgroup, a Linux Foundation project.
     verified_by: Auto (Composer)
     verified_on: 2026-12-20
   - name: FIRST CVSS JSON schemas (2.0, 3.0, 3.1)
