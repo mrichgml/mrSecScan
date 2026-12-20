@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Perforce shelved changelists and finding changelists (`cursor/p4-shelves`).
+Last updated: 2026-12-20 by Auto (Composer), IDE repository root lookup (`cursor/ide-workspace-root`).
 
 ## Current phase
 
@@ -38,7 +38,8 @@ Done on main: staff findings browser, triage on the finding page, and starting a
 Done on main: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release (PR 36).
 Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
 Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
-In review: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding, on branch `cursor/p4-shelves`.
+Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
+In review: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder, on branch `cursor/ide-workspace-root`.
 
 ## Owner requirements (do not drop)
 
@@ -140,14 +141,14 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
 - [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
 - [x] Perforce classic depots with TeamCity: `mrsecscan.branch` (default `%teamcity.build.branch%`) so a build configuration can send a depot path such as `//depot/Product/MAIN`; `%build.vcs.number%` is the changelist. The server matches depot paths, including a trailing `/` or `/...`, as the default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above that severity, and prints a TeamCity build problem. See `docs/perforce.md`.
-- [ ] TeamCity personal builds of shelved changelists: upload as `shelf/<CL>`, never fix or reopen findings, and report only new findings. Each finding records the changelist that introduced it and the one that fixed it. In review on `cursor/p4-shelves`.
+- [x] TeamCity personal builds of shelved changelists: upload as `shelf/<CL>`, never fix or reopen findings, and report only new findings. Each finding records the changelist that introduced it and the one that fixed it. Merged (PR 39).
 
 ## Next up (Step 3: triage, YouTrack, Rider)
 
 - [x] YouTrack two-way sync (ADR 0011, `docs/youtrack.md`): per-project settings (`PUT /api/projects/{id}/youtrack`), issue creation at or above a severity with fingerprint duplicate guard and creation cap, fixed/reopened pushed as YouTrack commands with comments, YouTrack state changes mapped to audited triage (actor `youtrack`), background worker + `POST .../youtrack/sync`. Tests use an in-memory fake YouTrack. Merged (PR 10).
 - [ ] Owner: try the sync against a real YouTrack project (not possible from the agent sandbox).
 - [ ] YouTrack: webhook/workflow for instant updates, copy comments, multiple YouTrack instances, per-project state maps.
-- [x] Rider plugin (ADR 0012, `docs/rider.md`, `plugins/rider`): findings tool window with fix guidance, gutter and error-stripe marks, triage dialog (server audit trail), refresh from server, local scan via the CLI matched to server state by fingerprint, load any SARIF file, API key in the IDE password safe. Front end only, platform APIs only (also runs in IDEA/CLion). CI builds the zip and runs the Plugin Verifier. Merged (PR 11). The tool window now filters by severity and engine, and the triage dialog can send an optional VEX justification on dependency findings (28 unit tests in `plugins/rider/core`).
+- [x] Rider plugin (ADR 0012, `docs/rider.md`, `plugins/rider`): findings tool window with fix guidance, gutter and error-stripe marks, triage dialog (server audit trail), refresh from server, local scan via the CLI matched to server state by fingerprint, load any SARIF file, API key in the IDE password safe. Front end only, platform APIs only (also runs in IDEA/CLion). CI builds the zip and runs the Plugin Verifier. Merged (PR 11). The tool window now filters by severity and engine, and the triage dialog can send an optional VEX justification on dependency findings. The plugin finds the repository root from the nearest `.mrsecscan` folder, then the file named by `P4CONFIG`, then `.git`, then the project folder (33 unit tests in `plugins/rider/core`).
 - [ ] Owner: install the plugin zip in Rider and try it against the server (no IDE UI in the agent sandbox).
 - [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, re-highlight after edits shift lines.
 - [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
@@ -177,7 +178,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 ## Next up (Visual Studio extension, ADR 0018)
 
 - [x] Licence exception recorded: Microsoft VS extensibility SDK allowed only in `plugins/visualstudio` (owner decision 2026-12-20; `docs/open-source-policy.md`, `policy/approved-components.yaml`).
-- [x] `src/MrSecScan.VisualStudio.Core` (net8.0, Apache-2.0, no packages): SARIF reader, server client, triage rules, merge by fingerprint, fix guidance, scan command, safe path resolution, `.mrsecscan/visualstudio.json` settings, Error List mapping, findings-list filters. 52 unit tests in `tests/MrSecScan.VisualStudio.Core.Tests` (part of the main solution and CI).
+- [x] `src/MrSecScan.VisualStudio.Core` (net8.0, Apache-2.0, no packages): SARIF reader, server client, triage rules, merge by fingerprint, fix guidance, scan command, safe path resolution, `.mrsecscan/visualstudio.json` settings, Error List mapping, findings-list filters, and repository-root lookup (`.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution folder). 58 unit tests in `tests/MrSecScan.VisualStudio.Core.Tests` (part of the main solution and CI).
 - [x] `plugins/visualstudio/MrSecScan.VisualStudio` (VisualStudio.Extensibility, `vs17_14`): Extensions | mrSecScan menu, tool window (Remote UI) with details, links, history and triage, Error List entries via the diagnostics API, local scan via the CLI (no shell), load SARIF, API key in Windows Credential Manager (fallback `MRSECSCAN_API_KEY`). Compiles on Linux with `-p:EnableWindowsTargeting=true`.
 - [x] CI job `visual-studio-extension` (windows-2025, MSBuild) builds and checks the VSIX and uploads it; dependency-check scans the extension's lock file for vulnerabilities.
 - [ ] Owner: install the VSIX in Visual Studio and try it against the server (no Visual Studio in the agent sandbox; the tool window and Error List have not been seen running yet).
@@ -204,6 +205,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — IDE repository root on `cursor/ide-workspace-root`. Rider and Visual Studio walk up from the project or solution folder and take the nearest folder that contains `.mrsecscan`, then a file named by the `P4CONFIG` environment variable, then `.git`, then that project or solution folder. The lookup lives in `plugins/rider/core` and `src/MrSecScan.VisualStudio.Core`, with unit tests. Visual Studio core tests: 58 passed. Rider core tests: 33 passed. The Rider plugin and the Visual Studio extension compiled. The Perforce P4CONFIG page (file name, parents searched, unused when unset) was checked on 2026-12-20.
 
 - **2026-12-20** — Shelved changelists on `cursor/p4-shelves`. A TeamCity personal build can set `mrsecscan.shelvedChangelist`. The step uploads the scan as `shelf/<CL>`. That upload stores the scan, reports findings the project does not already have open or triaged, and does not create, fix or reopen findings. Each finding stores the commit or changelist that introduced it and the one that fixed it (migration `FindingChangelists`). The API, evidence pack, staff finding page and both IDE details show both values. TeamCity personal-build and shelve pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local Release run with PostgreSQL: main tests 320 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed; Rider core tests 28 passed. The Rider plugin and the Visual Studio extension compiled.
 

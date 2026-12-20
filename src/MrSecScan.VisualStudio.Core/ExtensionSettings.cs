@@ -3,8 +3,8 @@ using System.Text.Json;
 namespace MrSecScan.VisualStudio.Core;
 
 /// <summary>
-/// Per-repository settings, read from <c>.mrsecscan/visualstudio.json</c> next to the solution or in a parent folder
-/// up to the repository root, so the team can share them in source control. The API key is never stored here.
+/// Per-repository settings, read from <c>.mrsecscan/visualstudio.json</c> at the repository root
+/// (see <see cref="WorkspaceRoot"/>), so the team can share them in source control. The API key is never stored here.
 /// </summary>
 public sealed record ExtensionSettings
 {
@@ -38,29 +38,20 @@ public sealed record ExtensionSettings
     };
 
     /// <summary>
-    /// Looks for the settings file from <paramref name="startDirectory"/> upwards, stopping at the first folder that
-    /// has a <c>.git</c> entry. Without a file, the repository root (or the start folder) is used with defaults.
+    /// Finds the repository root (see <see cref="WorkspaceRoot"/>) and reads
+    /// <c>.mrsecscan/visualstudio.json</c> from that folder when the file exists.
+    /// Without a file, the repository root is used with defaults.
     /// </summary>
-    public static ExtensionSettings Load(string startDirectory)
+    public static ExtensionSettings Load(string startDirectory, string? p4ConfigFileName = null)
     {
-        var start = Path.GetFullPath(startDirectory);
-        string? gitRoot = null;
-        for (var dir = new DirectoryInfo(start); dir is not null; dir = dir.Parent)
+        var root = WorkspaceRoot.Find(startDirectory, p4ConfigFileName);
+        var file = Path.Combine(root, RelativePath);
+        if (File.Exists(file))
         {
-            var file = Path.Combine(dir.FullName, RelativePath);
-            if (File.Exists(file))
-            {
-                return Parse(File.ReadAllText(file)) with { RepositoryRoot = dir.FullName };
-            }
-
-            if (Directory.Exists(Path.Combine(dir.FullName, ".git")) || File.Exists(Path.Combine(dir.FullName, ".git")))
-            {
-                gitRoot = dir.FullName;
-                break;
-            }
+            return Parse(File.ReadAllText(file)) with { RepositoryRoot = root };
         }
 
-        return new ExtensionSettings { RepositoryRoot = gitRoot ?? start };
+        return new ExtensionSettings { RepositoryRoot = root };
     }
 
     public static ExtensionSettings Parse(string json)
