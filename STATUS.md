@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), server tidy (`cursor/server-tidy`).
+Last updated: 2026-12-20 by Auto (Composer), OpenAPI (`cursor/openapi`).
 
 ## Current phase
 
@@ -25,7 +25,8 @@ Done on main: more Opengrep rules for C#, Java and C++ (PR 22).
 Done on main: official schema tests for SARIF, CycloneDX and CSAF (PR 23).
 Done on main: xUnit v3 migration (PR 24).
 Done on main: Helm chart hardening (PR 25).
-In review: EF Core version check and findings `path` filter on branch `cursor/server-tidy`.
+Done on main: EF Core version check and findings `path` filter (PR 26).
+In review: OpenAPI document for the `/api` routes on branch `cursor/openapi`.
 
 ## Owner requirements (do not drop)
 
@@ -107,7 +108,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
 - [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
-- [ ] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients).
+- [x] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients). `GET /openapi/v1.json` lists the `/api` routes and the `X-Api-Key` security scheme. Built with Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1, both MIT.
 - [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
 - [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
 - [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
@@ -132,7 +133,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Owner: install the plugin zip in Rider and try it against the server (no IDE UI in the agent sandbox).
 - [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, filter by severity/engine, re-highlight after edits shift lines.
 - [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
-- [x] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file. `path` is an exact match and combines with the existing filters.
+- [x] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file. `path` is an exact match and combines with the existing filters. Merged (PR 26).
 - [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). Merged (PR 12).
 - [ ] Rider plugin: VEX justification in the triage dialog.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
@@ -183,6 +184,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — OpenAPI on `cursor/openapi`. The server serves `GET /openapi/v1.json` from the built-in .NET 10 OpenAPI support. The document includes only `/api` routes and declares `X-Api-Key` as an API-key header scheme. Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1 are MIT (NuGet licence expression checked 2026-12-20) and registered in `policy/approved-components.yaml`. Local `ServerApiTests`: 10 passed, including the new document test.
 
 - **2026-12-20** — Server tidy on `cursor/server-tidy`. A clean rebuild confirmed the test project already resolves EF Core 10.0.16 and emits no MSB3277 warnings; the 10.0.15 text left in the lock files is Npgsql's minimum version range, not the resolved package. `GET /api/projects/{id}/findings` accepts an optional `path` query value and returns findings whose stored path matches exactly. Local `ServerApiTests`: 9 passed, including the new path filter test.
 

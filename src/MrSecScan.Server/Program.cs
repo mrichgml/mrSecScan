@@ -46,6 +46,7 @@ builder.Services.AddRazorComponents();
 builder.Services.AddMrSecScanAuthentication(builder.Configuration);
 builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddProblemDetails();
+builder.Services.AddOpenApi(ApiOpenApi.Configure);
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200 * 1024 * 1024);
 
 var app = builder.Build();
@@ -75,6 +76,7 @@ app.UsePortalSecurityHeaders();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseAntiforgery();
+app.MapOpenApi();
 app.MapMrSecScanApi();
 app.MapDisclosure();
 app.MapRegulatory();

@@ -90,6 +90,14 @@ components:
     pinned: 16 in CI (postgres:16 image); any 14+ supported
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Microsoft.AspNetCore.OpenApi and Microsoft.OpenApi
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server OpenAPI document for the /api routes)
+    source: https://github.com/dotnet/aspnetcore, https://github.com/microsoft/OpenAPI.NET (NuGet)
+    pinned: Microsoft.AspNetCore.OpenApi 10.0.16, Microsoft.OpenApi 2.13.1 (packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Microsoft.AspNetCore.Authentication.OpenIdConnect (with Microsoft.IdentityModel.*, System.IdentityModel.Tokens.Jwt)
     kind: library
     licence: MIT
