@@ -20,4 +20,7 @@ public sealed record ScanResult(
     /// <summary>All third-party components found by any engine, de-duplicated by purl.</summary>
     public IReadOnlyList<Component> Components { get; } =
         Runs.SelectMany(r => r.Components ?? []).DistinctBy(c => c.Purl).OrderBy(c => c.Purl, StringComparer.Ordinal).ToList();
+
+    /// <summary>Dependency relationships read from lock files and Maven or Gradle trees. Empty when none were found.</summary>
+    public MrSecScan.Core.Sbom.DependencyGraph Graph { get; init; } = MrSecScan.Core.Sbom.DependencyGraph.Empty;
 }

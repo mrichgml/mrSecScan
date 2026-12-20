@@ -46,11 +46,20 @@ public static class CycloneDxWriter
                 ["component"] = new JsonObject { ["type"] = "application", ["bom-ref"] = rootRef, ["name"] = rootName },
                 ["properties"] = new JsonArray
                 {
-                    new JsonObject { ["name"] = "mrsecscan:dependencyGraph", ["value"] = "not-available" },
+                    new JsonObject
+                    {
+                        ["name"] = "mrsecscan:dependencyGraph",
+                        ["value"] = result.Graph.IsPresent ? "present" : "not-available",
+                    },
                 },
             },
             ["components"] = components,
         };
+
+        if (result.Graph.IsPresent)
+        {
+            bom["dependencies"] = BuildDependencies(result);
+        }
 
         var vulnerabilities = BuildVulnerabilities(result);
         if (vulnerabilities.Count > 0)
@@ -106,6 +115,28 @@ public static class CycloneDxWriter
 
         node["properties"] = properties;
         return node;
+    }
+
+    private static JsonArray BuildDependencies(ScanResult result)
+    {
+        var map = SbomGraph.DependsOn(result.Graph, result.Components);
+        var array = new JsonArray();
+        foreach (var reference in map.Keys.OrderBy(k => k == DependencyGraph.RootRef ? "" : k, StringComparer.Ordinal))
+        {
+            var dependsOn = new JsonArray();
+            foreach (var child in map[reference])
+            {
+                dependsOn.Add(child);
+            }
+
+            array.Add(new JsonObject
+            {
+                ["ref"] = reference,
+                ["dependsOn"] = dependsOn,
+            });
+        }
+
+        return array;
     }
 
     private static JsonArray BuildVulnerabilities(ScanResult result)

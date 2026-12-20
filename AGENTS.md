@@ -15,7 +15,8 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/engines.md` | Engine candidates per language, licences, gaps |
 | `docs/data-model.md`, `schemas/` | Finding model, fingerprints, triage states |
 | `tests/schemas/` | Official SARIF, CycloneDX, SPDX 2.3 and CSAF JSON schemas used by the tests, with licence notes |
-| `docs/sbom.md` | CycloneDX storage and SPDX 2.3 export (CLI `--sbom-format`, server `?format=spdx`) |
+| `docs/sbom.md` | CycloneDX storage, SPDX 2.3 export, and the dependency graph (CLI `--sbom-format`, server `?format=spdx`) |
+| `fixtures/sbom-graph` | NuGet, Cargo, Maven and Gradle fixtures for the SBOM dependency graph |
 | `tests/MrSecScan.Tests`, `tests/MrSecScan.VisualStudio.Core.Tests` | xUnit v3 test projects (`xunit.v3.mtp-off`, so `dotnet test` stays on VSTest). `[RequiresPostgresFact]`, `[RequiresToolFact]` and `[RequiresOnlineFact]` skip when the dependency is missing |
 | `docs/compliance/requirements-matrix.md` | Legal requirements → features → roadmap step |
 | `docs/roadmap.md` | The four steps |

@@ -62,7 +62,7 @@ Requires the .NET 10 SDK. Engines are optional and used when installed:
 - Java: run `tools/install-java-engines.sh` (needs Java 17+ and Maven), then add `~/.mrsecscan/tools/bin` to PATH.
 - Rust: `cargo` and the Clippy component (`rustup component add clippy`) on PATH. Clippy builds the crate.
 - F#: run `tools/install-fsharp-engine.sh` (needs the .NET SDK), then add `~/.mrsecscan/tools/bin` to PATH. FSharpLint builds the project.
-- Dependencies and SBOM: `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0` (needs Go 1.27+ and internet access to api.osv.dev).
+- Dependencies and SBOM: `go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0` (needs Go 1.27+ and internet access to api.osv.dev). The dependency graph is read from `packages.lock.json` and `Cargo.lock`, and from Maven or Gradle when `mvn`/`mvnw` or `gradle`/`gradlew` is available.
 
 ```
 dotnet run --project src/MrSecScan.Cli -- engines

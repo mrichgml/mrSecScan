@@ -12,7 +12,7 @@ public sealed record SbomCheck(string Element, bool Passed, string Detail);
 /// </summary>
 public static class SbomMinimumElements
 {
-    public static IReadOnlyList<SbomCheck> Check(IReadOnlyList<Component> components)
+    public static IReadOnlyList<SbomCheck> Check(IReadOnlyList<Component> components, bool dependencyGraphPresent = false)
     {
         ArgumentNullException.ThrowIfNull(components);
         int Missing(Func<Component, bool> isMissing) => components.Count(isMissing);
@@ -29,7 +29,12 @@ public static class SbomMinimumElements
             new("Supplier", noSupplier == 0, noSupplier == 0
                 ? "All components have a namespace/supplier."
                 : $"{noSupplier} component(s) have no supplier recorded (registry metadata lookup not yet implemented)."),
-            new("Dependency relationship", false, "Dependency graph not yet captured; components are listed flat."),
+            new(
+                "Dependency relationship",
+                dependencyGraphPresent,
+                dependencyGraphPresent
+                    ? "Dependency relationships recorded from lock files or resolved dependency trees."
+                    : "Dependency graph not yet captured; components are listed flat."),
             new("SBOM author", true, "mrSecScan (automated)."),
             new("Timestamp", true, "Set at scan time."),
         ];

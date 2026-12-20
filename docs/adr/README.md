@@ -25,3 +25,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0018](0018-rust-engines.md) | Clippy for Rust SAST, Opengrep rules for injection and TLS gaps | Accepted 2026-12-20 |
 | [0019](0019-fsharp-engines.md) | FSharpLint for F# SAST | Accepted 2026-12-20 |
 | [0020](0020-project-role-grants.md) | Optional per-project role grants, with global roles as the fallback | Accepted 2026-12-20 |
+| [0021](0021-sbom-dependency-graph.md) | Dependency graph from lock files and resolved Maven and Gradle trees | Accepted 2026-12-20 |

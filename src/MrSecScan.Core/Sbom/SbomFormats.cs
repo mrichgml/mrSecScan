@@ -127,6 +127,12 @@ public static class SbomFormats
         }
 
         var components = new JsonArray();
+        var refs = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (rootId is not null)
+        {
+            refs[rootId] = "root-component";
+        }
+
         if (root.TryGetProperty("packages", out var packages) && packages.ValueKind == JsonValueKind.Array)
         {
             foreach (var package in packages.EnumerateArray())
@@ -141,10 +147,50 @@ public static class SbomFormats
                 if (Text(package, "primaryPackagePurpose") == "APPLICATION" && rootId is null)
                 {
                     name = Text(package, "name") ?? name;
+                    if (id is not null)
+                    {
+                        refs[id] = "root-component";
+                        rootId = id;
+                    }
+
                     continue;
                 }
 
-                components.Add(ToCycloneComponent(package));
+                var component = ToCycloneComponent(package);
+                components.Add(component);
+                if (id is not null && component["bom-ref"]?.GetValue<string>() is { } bomRef)
+                {
+                    refs[id] = bomRef;
+                }
+            }
+        }
+
+        var depends = new Dictionary<string, JsonArray>(StringComparer.Ordinal);
+        var sawDependsOn = false;
+        if (root.TryGetProperty("relationships", out var relationships) && relationships.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var relationship in relationships.EnumerateArray())
+            {
+                if (Text(relationship, "relationshipType") != "DEPENDS_ON")
+                {
+                    continue;
+                }
+
+                var fromId = Text(relationship, "spdxElementId");
+                var toId = Text(relationship, "relatedSpdxElement");
+                if (fromId is null || toId is null || !refs.TryGetValue(fromId, out var fromRef) || !refs.TryGetValue(toId, out var toRef))
+                {
+                    continue;
+                }
+
+                sawDependsOn = true;
+                if (!depends.TryGetValue(fromRef, out var list))
+                {
+                    list = [];
+                    depends[fromRef] = list;
+                }
+
+                list.Add(toRef);
             }
         }
 
@@ -169,11 +215,26 @@ public static class SbomFormats
                 ["component"] = new JsonObject { ["type"] = "application", ["bom-ref"] = "root-component", ["name"] = name },
                 ["properties"] = new JsonArray
                 {
-                    new JsonObject { ["name"] = "mrsecscan:dependencyGraph", ["value"] = "not-available" },
+                    new JsonObject { ["name"] = "mrsecscan:dependencyGraph", ["value"] = sawDependsOn ? "present" : "not-available" },
                 },
             },
             ["components"] = components,
         };
+
+        if (sawDependsOn)
+        {
+            var dependencyArray = new JsonArray();
+            foreach (var reference in depends.Keys.OrderBy(k => k == "root-component" ? "" : k, StringComparer.Ordinal))
+            {
+                dependencyArray.Add(new JsonObject
+                {
+                    ["ref"] = reference,
+                    ["dependsOn"] = depends[reference],
+                });
+            }
+
+            bom["dependencies"] = dependencyArray;
+        }
 
         return bom.ToJsonString(Options);
     }
