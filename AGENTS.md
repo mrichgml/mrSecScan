@@ -37,6 +37,10 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `src/MrSecScan.Engines.Rust`, `fixtures/rust` | Clippy adapter (security-relevant lints → SARIF) and the Rust fixture with `Cargo.lock` |
 | `src/MrSecScan.Engines.FSharp`, `fixtures/fsharp` | FSharpLint adapter (defect rules → SARIF) and the F# fixture |
 
+## CI
+
+Pull requests only run the jobs their files need (see the `changes` job in `.github/workflows/build.yml` and the `paths` lists in `deploy.yml` and `dependency-check.yml`). When you add a new top-level folder or a new kind of dependency file, add it to those filters. Pushes to `main` run everything.
+
 ## Rules
 
 1. **Keep the record.** Before you finish any piece of work, update `STATUS.md`: tick what you did, add new tasks you discovered, add a dated log line, update "Last updated". The owner relies on this to hand work between agents.

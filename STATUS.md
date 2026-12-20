@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), IDE repository root lookup (`cursor/ide-workspace-root`).
+Last updated: 2026-12-20 by Auto (Composer), merged main into CI usage trim (`ci/trim-actions-usage`).
 
 ## Current phase
 
@@ -40,6 +40,7 @@ Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR
 Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
 Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
 In review: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder, on branch `cursor/ide-workspace-root`.
+In review: pull-request CI jobs run only when their files change, superseded PR runs are cancelled, and STATUS.md lists security settings for the public repository, on branch `ci/trim-actions-usage` (PR 41).
 
 ## Owner requirements (do not drop)
 
@@ -72,7 +73,11 @@ In review: Rider and Visual Studio find the repository root from `.mrsecscan`, t
 
 ## Owner actions pending
 
-- Private vulnerability reporting: owner approved turning it on (2026-12-19), but agents cannot change this setting via the API proxy, and GitHub only offers it on **public** repos. Enable it in Settings → Security when the repo is made public. Until then SECURITY.md's reporting route does not work.
+- The repository is **public** since 2026-12-20 (history checked first: no secrets or personal data, only fake test values and noreply emails). Agents cannot change repository settings through the API proxy, so the owner should turn these on in Settings → Security (Advanced Security / Code security):
+  - Private vulnerability reporting (owner approved 2026-12-19; SECURITY.md's reporting route needs it).
+  - Secret scanning and push protection.
+  - Dependabot alerts.
+  - Optionally a ruleset for `main` that requires the `build-test` check and pull requests.
 
 ## Next up (Step 2: Core scanning service)
 
@@ -205,6 +210,10 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Merged current `main` into `ci/trim-actions-usage` (PR 41) so the CI trim can land on PRs 32–40. `STATUS.md` was the only conflict: kept the public-repository security settings and the CI-trim log, and kept the later main log entries. Auto-merge kept the `changes` job, pull-request path filters and cancel-in-progress from this branch, plus cosign/Opengrep verification in `build.yml` and the Helm HPA checks in `deploy.yml` from main. Windows CLI work is not on main yet.
+
+- **2026-12-20** — Repository made public by the owner. CI trimmed: a `changes` job in `build.yml` runs `build-test`, `rider-plugin` and `visual-studio-extension` on a pull request only when their files change (pushes to main still run everything); `deploy.yml` and `dependency-check.yml` use pull-request path filters; new pushes cancel a PR's older runs. Docs-only PRs now run no build.
 
 - **2026-12-20** — IDE repository root on `cursor/ide-workspace-root`. Rider and Visual Studio walk up from the project or solution folder and take the nearest folder that contains `.mrsecscan`, then a file named by the `P4CONFIG` environment variable, then `.git`, then that project or solution folder. The lookup lives in `plugins/rider/core` and `src/MrSecScan.VisualStudio.Core`, with unit tests. Visual Studio core tests: 58 passed. Rider core tests: 33 passed. The Rider plugin and the Visual Studio extension compiled. The Perforce P4CONFIG page (file name, parents searched, unused when unset) was checked on 2026-12-20.
 
