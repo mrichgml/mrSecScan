@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), upload robustness (`cursor/upload-robustness`).
+Last updated: 2026-12-20 by Auto (Composer), notifications (`cursor/notifications`).
 
 ## Current phase
 
@@ -32,7 +32,8 @@ Done on main: SPDX 2.3 JSON export (PR 29).
 Done on main: Roslyn SARIF importer refactor and Opengrep SHA-256 pin (PR 30).
 Done on main: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists (PR 31).
 Done on main: SBOM component tables, `GET /api/components?purl=` and the staff component search (PR 32).
-In review: concurrent uploads for a new project, and scan list paging, on branch `cursor/upload-robustness`.
+Done on main: concurrent uploads for a new project, and scan list paging (PR 33).
+In review: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest, on branch `cursor/notifications`.
 
 ## Owner requirements (do not drop)
 
@@ -148,7 +149,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Rider plugin: VEX justification in the triage dialog. Optional, only for dependency findings, and only with false positive, won't fix or accepted risk. Sent on `POST /api/findings/{id}/triage`.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
 - [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. Merged (PR 13).
-- [ ] Notifications: email (SMTP) and Microsoft Teams formats; per-project webhook; digest instead of one message per finding.
+- [x] Notifications: SMTP email (MailKit 5.1.1, MIT), Microsoft Teams MessageCard format, per-project webhook (`PUT /api/projects/{id}/notifications`), and an optional daily digest of accepted-risk finding notifications. Every channel is off by default. Migration `Notifications`.
 - [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. Merged (PR 14).
 - [ ] Dedup: line tolerance and CWE equivalence table if real projects need them; group in the Rider plugin's local-only mode; show "also reported by" in the Rider details pane.
 
@@ -195,6 +196,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Notifications on `cursor/notifications`. SMTP email uses MailKit 5.1.1 (MIT, checked on nuget.org). The global webhook can post Slack JSON or a Teams MessageCard. A project can set its own webhook for finding notifications. With the digest on, accepted-risk warnings and expiries are queued and sent once a day; reporting-clock and portal alerts stay immediate. Channels stay off until configured. Helm chart 0.2.1 and Compose pass the new settings. Local run with PostgreSQL: main tests 291 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — Upload robustness on `cursor/upload-robustness`. `POST /api/scans` creates a missing project and, if a concurrent upload wins the unique index on the project name, reads that project and continues. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default 100, maximum 500). A test runs eight uploads in parallel for a new project. Local run with PostgreSQL: main tests 288 passed and 7 skipped (engines not installed here).
 

@@ -3,7 +3,12 @@ namespace MrSecScan.Server.Api;
 public sealed record CreateProjectRequest(string Name, string? RepositoryUrl, string? DefaultBranch);
 
 public sealed record ProjectDto(Guid Id, string Name, string? RepositoryUrl, string DefaultBranch, DateTimeOffset CreatedAt,
-    string? YouTrackProject = null, string YouTrackMinSeverity = "high");
+    string? YouTrackProject = null, string YouTrackMinSeverity = "high",
+    bool NotificationWebhookConfigured = false, string? NotificationWebhookFormat = null);
+
+/// <param name="WebhookUrl">Project webhook URL, or null to use the global webhook. The URL is not returned by GET.</param>
+/// <param name="WebhookFormat"><c>slack</c>, <c>teams</c>, or null to use the global format.</param>
+public sealed record NotificationSettingsRequest(string? WebhookUrl, string? WebhookFormat);
 
 /// <param name="Project">YouTrack project short name, or null to turn sync off.</param>
 /// <param name="MinSeverity">Lowest severity that gets an issue (default high).</param>

@@ -76,11 +76,12 @@ Key values (see `values.yaml`):
 | `probes` | Readiness `/health` (database reachable); liveness and startup `/health/live` (process only) |
 | `podDisruptionBudget` | Keeps the server available during voluntary disruptions (`maxUnavailable: 1` by default) |
 | `networkPolicy` | Restricts pod traffic when the cluster CNI enforces NetworkPolicy |
+| `notifications.*` | Webhook URL or Secret, Slack or Teams format, optional daily digest, and SMTP. All off until a URL or SMTP host is set |
 | `serviceMonitor` | Optional Prometheus Operator `ServiceMonitor`; off until the server exposes a scrape path |
 
 Pods run as the image user 1654, non-root, with a read-only root file system, no service account token, all capabilities dropped and the `RuntimeDefault` seccomp profile. `/tmp` is an `emptyDir`. The optional development PostgreSQL pod uses the same non-root, read-only and capability-drop settings.
 
-NetworkPolicy is on by default. The server may receive traffic on port 8080 and may send DNS, database traffic, and HTTPS (OIDC, YouTrack, webhooks). Set `networkPolicy.ingress` to limit who can reach the server, `networkPolicy.databaseCIDRs` to limit an external database, and `networkPolicy.extraEgress` for destinations that are not on port 443. With `devPostgres`, PostgreSQL accepts port 5432 only from the server pods. kind's default CNI does not enforce NetworkPolicy; use a CNI that does in any cluster where the policy must take effect.
+NetworkPolicy is on by default. The server may receive traffic on port 8080 and may send DNS, database traffic, and HTTPS (OIDC, YouTrack, webhooks). When `notifications.smtp.host` is set, the policy also allows TCP to `notifications.smtp.port`. Set `networkPolicy.ingress` to limit who can reach the server, `networkPolicy.databaseCIDRs` to limit an external database, and `networkPolicy.extraEgress` for destinations that are not on port 443. With `devPostgres`, PostgreSQL accepts port 5432 only from the server pods. kind's default CNI does not enforce NetworkPolicy; use a CNI that does in any cluster where the policy must take effect.
 
 ## Air-gapped installs
 

@@ -99,8 +99,18 @@ review meeting. `POST /api/accepted-risks/check` runs the job now.
 |---|---|---|
 | `MrSecScan:RiskExpiry:CheckIntervalMinutes` | 60 | How often the job runs; 0 turns it off. |
 | `MrSecScan:RiskExpiry:WarnDaysBefore` | 14 | Days of warning; 0 turns warnings off. |
-| `MrSecScan:Notifications:WebhookUrl` | empty | URL that receives a JSON POST per event. The body has `event`, `text`, `project`, `findingId`, `title`, `severity`, `path`, `line`, `expires` and `youTrackIssueId`. The `text` field makes it work with Slack and Mattermost incoming webhooks as is. |
+| `MrSecScan:Notifications:WebhookUrl` | empty | Global webhook. Empty leaves it off. Slack format posts `event`, `text`, `project`, `findingId`, `title`, `severity`, `path`, `line`, `expires` and `youTrackIssueId`. |
+| `MrSecScan:Notifications:WebhookFormat` | slack | `slack` (JSON above; Slack and Mattermost accept the `text` field) or `teams` (a MessageCard for a Teams Workflows webhook). |
 | `MrSecScan:Notifications:AllowHttp` | false | Allow a plain http webhook on a private network. |
+| `MrSecScan:Notifications:Smtp:Host` | empty | SMTP host. Email stays off until host, from address and at least one recipient are set. |
+| `MrSecScan:Notifications:Smtp:Port` | 587 | SMTP port. |
+| `MrSecScan:Notifications:Smtp:Username`, `Password` | empty | SMTP login, when the relay needs one. |
+| `MrSecScan:Notifications:Smtp:From`, `To` | empty | Sender and recipients. `To` is a list (`To:0`, `To:1`, …). |
+| `MrSecScan:Notifications:Smtp:StartTls` | true | Use STARTTLS. |
+| `MrSecScan:Notifications:Digest` | false | Hold accepted-risk finding notifications and send one digest per day. Reporting-clock and portal alerts stay immediate. |
+| `MrSecScan:Notifications:DigestHourUtc` | 8 | UTC hour of the daily digest. |
+
+A project can set its own webhook with `PUT /api/projects/{id}/notifications` (`{webhookUrl, webhookFormat}`, admin). Finding notifications for that project go to the project webhook instead of the global one. Email, when configured, still receives them. GET returns only whether a project webhook is set, plus its format. `POST /api/notifications/digest` sends the queued digest now.
 
 ## API
 
@@ -125,6 +135,8 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
 | `GET /api/projects/{id}/vex?format=cyclonedx\|csaf` | VEX document from the triage state of dependency findings, see [vex.md](vex.md) |
 | `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
+| `PUT /api/projects/{id}/notifications` | Admin only. `{webhookUrl, webhookFormat}`: project webhook for finding notifications, or null to use the global webhook. `webhookFormat` is `slack`, `teams`, or null. |
+| `POST /api/notifications/digest` | Send the queued daily digest now. Returns `{sent}` with the number of finding notifications included. |
 | `GET /api/accepted-risks?expiringWithinDays=` | Accepted risks across projects, soonest expiry first |
 | `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
 | `GET /api/reports?status=`, `GET /api/reports/{id}`, `POST /api/reports/{id}` | Vulnerability reports from the public portal, see [portal.md](portal.md) |

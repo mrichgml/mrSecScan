@@ -52,7 +52,7 @@ All endpoints need an API key.
 
 ## Alerts
 
-A background job checks every few minutes and posts to `MrSecScan:Notifications:WebhookUrl`:
+A background job checks every few minutes and sends to the configured notification channels (webhook and SMTP). These alerts are immediate even when the daily finding digest is on:
 
 - `regulatory_deadline.due_soon` once per stage, `WarnHoursBefore` hours before the deadline;
 - `regulatory_deadline.overdue` once per stage when the deadline has passed without a recorded submission.
