@@ -265,8 +265,8 @@ namespace MrSecScan.Server.Data.Migrations
 
                     b.Property<string>("DefaultBranch")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -355,8 +355,8 @@ namespace MrSecScan.Server.Data.Migrations
 
                     b.Property<string>("Branch")
                         .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)");
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)");
 
                     b.Property<string>("Commit")
                         .HasColumnType("text");

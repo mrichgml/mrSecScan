@@ -394,6 +394,79 @@ public sealed class ServerApiTests : IAsyncLifetime
         var projects = await client.GetFromJsonAsync<List<ProjectDto>>("/api/projects");
         Assert.Equal("develop", projects!.Single().DefaultBranch);
     }
+
+    [RequiresPostgresFact]
+    public async Task Depot_path_default_branch_marks_findings_fixed()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var created = await client.PostAsJsonAsync("/api/projects", new CreateProjectRequest("p4-main", null, "//depot/Product/MAIN/..."));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var project = (await created.Content.ReadFromJsonAsync<ProjectDto>())!;
+        Assert.Equal("//depot/Product/MAIN", project.DefaultBranch);
+
+        var a = ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High);
+        var b = ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium);
+        var first = await UploadProjectAsync(client, "p4-main", Sarif(a, b), "//depot/Product/MAIN/", "1001");
+        Assert.Equal(2, first.New);
+        Assert.Equal(1, first.NewBySeverity["high"]);
+        Assert.Equal(1, first.NewBySeverity["medium"]);
+
+        var other = await UploadProjectAsync(client, "p4-main", Sarif(a), "//depot/Product/DEV", "1002");
+        Assert.Equal(0, other.Fixed);
+        Assert.Equal(2, (await FindingsAsync(client, first.ProjectId, "?state=open")).Count);
+
+        var second = await UploadProjectAsync(client, "p4-main", Sarif(a), "//depot/Product/MAIN/...", "1003");
+        Assert.Equal(1, second.Fixed);
+        Assert.Equal(0, second.New);
+        Assert.Empty(second.NewBySeverity);
+        Assert.Single(await FindingsAsync(client, first.ProjectId, "?state=open"));
+
+        var scans = await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{first.ProjectId}/scans");
+        Assert.Contains(scans!, s => s.Branch == "//depot/Product/MAIN" && s.Commit == "1003");
+    }
+
+    [RequiresPostgresFact]
+    public async Task Cli_fail_on_new_fails_only_for_new_findings_at_the_threshold()
+    {
+        using var dir = new TempDirectory();
+        var high = Path.Combine(dir.Path, "high.sarif");
+        var medium = Path.Combine(dir.Path, "medium.sarif");
+        await File.WriteAllTextAsync(high, Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)));
+        await File.WriteAllTextAsync(medium, Sarif(
+            ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High),
+            ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium)));
+
+        using var http = _server.CreateClient();
+        async Task<(int Code, string Output, string Error)> Upload(string sarif, params string[] extra)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var args = new List<string> { sarif, "--server", "http://localhost/", "--project", "new-gate", "--branch", "//depot/Product/MAIN", "--commit", "2001", "--fail-on-new", "high", "--teamcity" };
+            args.AddRange(extra);
+            var code = await UploadCommand.RunAsync([.. args], output, error, http, ServerFixture.ApiKey, TestContext.Current.CancellationToken);
+            return (code, output.ToString(), error.ToString());
+        }
+
+        var first = await Upload(high);
+        Assert.Equal(CliApp.ExitPolicyFailed, first.Code);
+        Assert.Contains("1 new finding(s) at or above 'high'", first.Error, StringComparison.Ordinal);
+        Assert.Contains("identity='mrsecscan_fail_on_new_high'", first.Output, StringComparison.Ordinal);
+
+        var again = await Upload(high);
+        Assert.Equal(CliApp.ExitOk, again.Code);
+        Assert.DoesNotContain("mrsecscan_fail_on_new_high", again.Output, StringComparison.Ordinal);
+
+        var lower = await Upload(medium);
+        Assert.Equal(CliApp.ExitOk, lower.Code);
+        Assert.Contains("1 new", lower.Output, StringComparison.Ordinal);
+    }
+
+    private static async Task<IngestionSummary> UploadProjectAsync(HttpClient client, string project, string sarif, string branch, string commit)
+    {
+        var response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest(project, branch, commit, sarif, null));
+        Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return (await response.Content.ReadFromJsonAsync<IngestionSummary>())!;
+    }
 }
 
 public class TriageValidationTests
@@ -467,5 +540,13 @@ public class UploadCommandTests
         var (code, err) = await Run("key", "/nonexistent/scan.sarif", "--server", "http://127.0.0.1:1", "--project", "p", "--branch", "main");
         Assert.Equal(CliApp.ExitUsage, code);
         Assert.Contains("Could not read input", err, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Fail_on_new_needs_a_severity()
+    {
+        var (code, err) = await Run("key", "scan.sarif", "--server", "https://scan.example", "--project", "p", "--branch", "main", "--fail-on-new", "severe");
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("--fail-on-new", err, StringComparison.Ordinal);
     }
 }

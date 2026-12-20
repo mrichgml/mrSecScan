@@ -1,6 +1,7 @@
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Ingestion;
 
 namespace MrSecScan.Server.Vex;
 
@@ -19,8 +20,8 @@ public sealed class VexService(AppDbContext db, TimeProvider clock)
             return null;
         }
 
-        var commit = await db.Scans.Where(s => s.ProjectId == projectId && s.Branch == project.DefaultBranch)
-            .OrderByDescending(s => s.UploadedAt).Select(s => s.Commit).FirstOrDefaultAsync(cancellationToken).ConfigureAwait(false);
+        var scan = await DefaultBranchScans.LatestAsync(db, project, requireSbom: false, cancellationToken).ConfigureAwait(false);
+        var commit = scan?.Commit;
         var findings = await db.Findings.Where(f => f.ProjectId == projectId && f.Kind == "dependency_vuln" && f.Purl != null)
             .OrderBy(f => f.RuleId).ThenBy(f => f.Purl).ToListAsync(cancellationToken).ConfigureAwait(false);
         var ids = findings.Select(f => f.Id).ToList();

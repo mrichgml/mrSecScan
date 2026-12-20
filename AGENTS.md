@@ -24,6 +24,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/server.md`, `src/MrSecScan.Server` | Server API, PostgreSQL schema (EF Core migrations), triage rules |
 | `docs/deployment.md`, `deploy/` | Dockerfiles, Docker Compose, Helm chart (non-root, NetworkPolicy, PodDisruptionBudget, optional ServiceMonitor) |
 | `docs/teamcity.md`, `deploy/teamcity`, `Core/Reporting/TeamCityMessages.cs` | TeamCity meta-runner, Kotlin DSL example, service messages |
+| `docs/perforce.md` | Classic Perforce depots with TeamCity: depot path as the branch, changelist as the commit |
 | `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |
 | `docs/vex.md`, `src/MrSecScan.Server/Vex`, `tools/ci/vex-validator` | VEX export (CycloneDX, CSAF) and its CI validators |
 | `docs/rider.md`, `plugins/rider` | Rider plugin (Kotlin, Gradle); `plugins/rider/core` has the IDE-free code and its unit tests |

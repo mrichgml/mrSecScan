@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Helm autoscaler and values schema (`cursor/helm-schema`).
+Last updated: 2026-12-20 by Auto (Composer), Perforce depot paths and staff form models (`cursor/p4-branch-gate`).
 
 ## Current phase
 
@@ -36,7 +36,8 @@ Done on main: concurrent uploads for a new project, and scan list paging (PR 33)
 Done on main: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest (PR 34).
 Done on main: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report (PR 35).
 Done on main: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release (PR 36).
-In review: optional Helm HorizontalPodAutoscaler and `values.schema.json`, on branch `cursor/helm-schema`.
+Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
+In review: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new`, on branch `cursor/p4-branch-gate`.
 
 ## Owner requirements (do not drop)
 
@@ -137,6 +138,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Owner: try the meta-runner on a real TeamCity server (not possible from the agent sandbox).
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
 - [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
+- [x] Perforce classic depots with TeamCity: `mrsecscan.branch` (default `%teamcity.build.branch%`) so a build configuration can send a depot path such as `//depot/Product/MAIN`; `%build.vcs.number%` is the changelist. The server matches depot paths, including a trailing `/` or `/...`, as the default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above that severity, and prints a TeamCity build problem. See `docs/perforce.md`.
 
 ## Next up (Step 3: triage, YouTrack, Rider)
 
@@ -200,6 +202,10 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Staff form models on `cursor/p4-branch-gate`. CI on PR 38 failed once because `GET /staff/findings/{id}` returned 500: `EditForm` threw when the triage model was still null. The finding, report and case pages, and the public report and status forms, now create the form model before the page finishes loading and keep a non-null model for `EditForm`. A staff test requests the triage page eight times and expects 200 each time. See `docs/staff-sign-in.md`. Local Release run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed.
+
+- **2026-12-20** — Perforce branch gate on `cursor/p4-branch-gate`. The TeamCity meta-runner sends `mrsecscan.branch`, defaulting to `%teamcity.build.branch%`, so a classic depot build can set `//depot/Product/MAIN`. The commit is `%build.vcs.number%`, the changelist. The server stores depot paths up to 1024 characters and treats a trailing `/` or `/...` as the same default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above the severity, and with `--teamcity` prints a build problem. JetBrains Perforce and predefined-parameter pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — Helm autoscaler and values schema on `cursor/helm-schema`. The chart can render a HorizontalPodAutoscaler; it stays off unless `autoscaling.enabled` is set. When it is on, the Deployment leaves the replica count to the autoscaler. `values.schema.json` covers every value in `values.yaml` and rejects unknown keys and wrong types. Local `helm lint` and `helm template` passed with Helm 3.19.0, including the autoscaler on, `replicaCount=many` rejected, and an unknown value rejected. The kind install stays in CI.
 

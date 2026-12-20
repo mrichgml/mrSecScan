@@ -4,7 +4,15 @@ using MrSecScan.Server.Sbom;
 
 namespace MrSecScan.Server.Ingestion;
 
-public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, int New, int Fixed, int Reopened, IReadOnlyDictionary<string, int> OpenBySeverity);
+public sealed record IngestionSummary(
+    Guid ScanId,
+    Guid ProjectId,
+    int Total,
+    int New,
+    int Fixed,
+    int Reopened,
+    IReadOnlyDictionary<string, int> OpenBySeverity,
+    IReadOnlyDictionary<string, int> NewBySeverity);
 
 /// <summary>
 /// Applies an uploaded scan to the project's findings:
@@ -20,7 +28,9 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(uploaded);
         var now = clock.GetUtcNow();
-        var isDefaultBranch = string.Equals(branch, project.DefaultBranch, StringComparison.Ordinal);
+        branch = BranchNames.Normalize(branch) ?? branch;
+        var isDefaultBranch = BranchNames.Same(branch, project.DefaultBranch);
+        var newBySeverity = new Dictionary<string, int>(StringComparer.Ordinal);
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var scan = new Scan
@@ -73,6 +83,7 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
                 existing[finding.Fingerprint] = finding;
                 AddEvent(finding, null, FindingStates.New, $"First found in scan {scan.Id} ({branch}).");
                 scan.NewFindings++;
+                newBySeverity[item.Severity] = newBySeverity.GetValueOrDefault(item.Severity) + 1;
             }
             else
             {
@@ -140,7 +151,7 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, Co
             .GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken).ConfigureAwait(false);
 
-        return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, scan.FixedFindings, scan.ReopenedFindings, open);
+        return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, scan.FixedFindings, scan.ReopenedFindings, open, newBySeverity);
 
         void AddEvent(Finding finding, string? from, string to, string reason) =>
             db.TriageEvents.Add(new TriageEvent { FindingId = finding.Id, FromState = from, ToState = to, Actor = FindingStates.SystemActor, Reason = reason, At = now });

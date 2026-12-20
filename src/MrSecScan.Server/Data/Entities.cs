@@ -31,7 +31,7 @@ public sealed class Project
 
     public string? RepositoryUrl { get; set; }
 
-    /// <summary>Only scans of this branch mark findings fixed or reopened.</summary>
+    /// <summary>Only scans of this branch or depot path mark findings fixed or reopened.</summary>
     public string DefaultBranch { get; set; } = "main";
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;

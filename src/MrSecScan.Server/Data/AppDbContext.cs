@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Notifications;
 
 namespace MrSecScan.Server.Data;
@@ -113,7 +114,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasIndex(p => p.Name).IsUnique();
             e.Property(p => p.Name).HasMaxLength(200);
-            e.Property(p => p.DefaultBranch).HasMaxLength(200);
+            e.Property(p => p.DefaultBranch).HasMaxLength(BranchNames.MaxLength);
             e.Property(p => p.YouTrackProject).HasMaxLength(100);
             e.Property(p => p.YouTrackMinSeverity).HasMaxLength(16).HasDefaultValue("high");
             e.Property(p => p.NotificationWebhookUrl).HasMaxLength(500);
@@ -141,7 +142,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasIndex(s => new { s.ProjectId, s.UploadedAt });
             e.HasOne(s => s.Project).WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
-            e.Property(s => s.Branch).HasMaxLength(200);
+            e.Property(s => s.Branch).HasMaxLength(BranchNames.MaxLength);
             e.Property(s => s.Sarif).HasColumnType("jsonb");
             e.Property(s => s.Sbom).HasColumnType("jsonb");
         });

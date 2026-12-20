@@ -40,7 +40,7 @@ mrsecscan upload results.sarif --server https://scan.example.org --project my-se
   --branch "$BRANCH" --commit "$COMMIT" --sbom bom.cdx.json
 ```
 
-The project is created on first upload; its default branch is `main` unless created with `POST /api/projects`. If two uploads create the same new project at once, the unique index on the project name rejects one insert and that upload reads the project the other upload created.
+The project is created on first upload; its default branch is `main` unless created with `POST /api/projects`. A Perforce depot path such as `//depot/Product/MAIN` can be the default branch. The server treats a trailing `/` and a trailing `/...` as the same path, so `//depot/Product/MAIN/...` matches `//depot/Product/MAIN`. Names can be up to 1024 characters. See [perforce.md](perforce.md). If two uploads create the same new project at once, the unique index on the project name rejects one insert and that upload reads the project the other upload created.
 
 ## How findings are tracked
 
@@ -124,7 +124,7 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /health/live` | Liveness: process up, no database check (no key) |
 | `GET /api/projects`, `POST /api/projects` | List, create (`{name, repositoryUrl, defaultBranch}`) |
 | `GET /api/projects/{id}` | One project |
-| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity. `sbom` may be CycloneDX or SPDX 2.3 JSON; SPDX is stored as CycloneDX |
+| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened, open by severity, and new findings by severity (`newBySeverity`). `branch` may be a Git branch or a Perforce depot path, and `commit` may be a changelist. `sbom` may be CycloneDX or SPDX 2.3 JSON; SPDX is stored as CycloneDX |
 | `GET /api/projects/{id}/scans?skip=&take=` | Scans, newest first. `skip` defaults to 0. `take` defaults to 100 and is capped at 500 |
 | `GET /api/scans/{id}/sarif` | Stored SARIF |
 | `GET /api/scans/{id}/sbom?format=cyclonedx\|spdx` | Stored CycloneDX SBOM, or SPDX 2.3 converted from it. Default format is CycloneDX. See [sbom.md](sbom.md) |

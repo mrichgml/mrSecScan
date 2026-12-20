@@ -304,6 +304,21 @@ public sealed class StaffTests : IAsyncLifetime
         Assert.Equal(FindingStates.New, (await api.GetFromJsonAsync<FindingDto>(new Uri($"/api/findings/{high.Id}", UriKind.Relative), Json))!.State);
 
         var triager = await SignInAsync("dana", "security-team");
+        var triagePages = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => triager.GetAsync(new Uri($"/staff/findings/{high.Id}", UriKind.Relative))));
+        try
+        {
+            Assert.All(triagePages, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            var triagePage = await triagePages[0].Content.ReadAsStringAsync();
+            Assert.Contains("Save triage", triagePage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var response in triagePages)
+            {
+                response.Dispose();
+            }
+        }
+
         var missingReason = await PostFormRawAsync(triager, $"/staff/findings/{high.Id}", "triage", new()
         {
             ["Form.State"] = FindingStates.FalsePositive,

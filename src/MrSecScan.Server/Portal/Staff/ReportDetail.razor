@@ -113,8 +113,9 @@ else
     [SupplyParameterFromForm(FormName = "start-case", Name = "CaseForm")]
     private CaseInput? CaseInputForm { get; set; }
 
-    private UpdateInput Form => Input!;
-    private CaseInput CaseForm => CaseInputForm!;
+    // Static SSR can render the form before OnInitializedAsync finishes. A null model makes EditForm throw.
+    private UpdateInput Form => Input ??= new UpdateInput();
+    private CaseInput CaseForm => CaseInputForm ??= new CaseInput();
     private ReportDto? _report;
     private List<CaseSummaryDto> _cases = [];
     private Dictionary<string, string[]>? _errors;
@@ -124,18 +125,17 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new UpdateInput();
+        CaseInputForm ??= new CaseInput();
         _report = await Service.GetAsync(Id, default);
         if (_report is not null)
         {
             _cases = await Cases.ListForReportAsync(Id, default);
         }
 
-        Input ??= new UpdateInput { Status = _report?.Status };
-        CaseInputForm ??= new CaseInput
-        {
-            Kind = _report?.ReportedActivelyExploited == true ? CaseKinds.ActivelyExploitedVulnerability : CaseKinds.SevereIncident,
-            Regime = Regimes.Cra,
-        };
+        Input.Status ??= _report?.Status;
+        CaseInputForm.Kind ??= _report?.ReportedActivelyExploited == true ? CaseKinds.ActivelyExploitedVulnerability : CaseKinds.SevereIncident;
+        CaseInputForm.Regime ??= Regimes.Cra;
     }
 
     private async Task StartCaseAsync()

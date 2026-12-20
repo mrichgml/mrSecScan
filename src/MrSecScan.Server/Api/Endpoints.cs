@@ -52,12 +52,18 @@ public static class Endpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Name is required (max 200 characters)."] });
             }
 
+            var defaultBranch = BranchNames.Normalize(request.DefaultBranch ?? "main");
+            if (defaultBranch is null || defaultBranch.Length > BranchNames.MaxLength)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["defaultBranch"] = [$"Default branch is required (max {BranchNames.MaxLength} characters)."] });
+            }
+
             if (await db.Projects.AnyAsync(p => p.Name == request.Name, ct).ConfigureAwait(false))
             {
                 return Results.Conflict(new { error = $"Project '{request.Name}' already exists." });
             }
 
-            var project = new Project { Name = request.Name, RepositoryUrl = request.RepositoryUrl, DefaultBranch = request.DefaultBranch ?? "main" };
+            var project = new Project { Name = request.Name, RepositoryUrl = request.RepositoryUrl, DefaultBranch = defaultBranch };
             db.Projects.Add(project);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Created($"/api/projects/{project.Id}", ToDto(project));
@@ -90,8 +96,13 @@ public static class Endpoints
             }
 
             var project = await GetOrCreateProjectAsync(db, request.Project, ct).ConfigureAwait(false);
+            var branch = BranchNames.Normalize(request.Branch ?? project.DefaultBranch);
+            if (branch is null || branch.Length > BranchNames.MaxLength)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["branch"] = [$"Branch is required (max {BranchNames.MaxLength} characters)."] });
+            }
 
-            var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
+            var summary = await ingestion.IngestAsync(project, branch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
         }).DisableAntiforgery();
 

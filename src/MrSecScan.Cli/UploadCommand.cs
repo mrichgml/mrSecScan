@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using MrSecScan.Core.Model;
 using MrSecScan.Core.Reporting;
 
 namespace MrSecScan.Cli;
@@ -16,13 +17,22 @@ internal static class UploadCommand
 
     private sealed record UploadBody(string Project, string Branch, string? Commit, string Sarif, string? Sbom);
 
-    private sealed record UploadSummary(Guid ScanId, Guid ProjectId, int Total, int New, int Fixed, int Reopened, Dictionary<string, int> OpenBySeverity);
+    private sealed record UploadSummary(
+        Guid ScanId,
+        Guid ProjectId,
+        int Total,
+        int New,
+        int Fixed,
+        int Reopened,
+        Dictionary<string, int> OpenBySeverity,
+        Dictionary<string, int>? NewBySeverity);
 
     public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, HttpClient http, string? apiKey, CancellationToken cancellationToken)
     {
         string? sarifFile = null, server = null, project = null, branch = null, commit = null, sbomFile = null;
         var allowHttp = false;
         var teamCity = false;
+        Severity? failOnNew = null;
         for (var i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -52,6 +62,15 @@ internal static class UploadCommand
                     break;
                 case "--no-teamcity":
                     teamCity = false;
+                    break;
+                case "--fail-on-new":
+                    if (!SeverityExtensions.TryParse(Next(), out var threshold))
+                    {
+                        await error.WriteLineAsync("--fail-on-new needs one of: critical, high, medium, low, info.").ConfigureAwait(false);
+                        return CliApp.ExitUsage;
+                    }
+
+                    failOnNew = threshold;
                     break;
                 default:
                     if (arg.StartsWith('-') || sarifFile is not null)
@@ -143,6 +162,12 @@ internal static class UploadCommand
             if (summary is null)
             {
                 await output.WriteLineAsync("Uploaded.").ConfigureAwait(false);
+                if (failOnNew is not null)
+                {
+                    await error.WriteLineAsync("Upload succeeded, but the server did not report new findings by severity, so --fail-on-new cannot be checked.").ConfigureAwait(false);
+                    return CliApp.ExitPolicyFailed;
+                }
+
                 return CliApp.ExitOk;
             }
 
@@ -156,6 +181,31 @@ internal static class UploadCommand
                 await output.WriteLineAsync(TeamCityMessages.Statistic("upload.fixed", summary.Fixed)).ConfigureAwait(false);
                 await output.WriteLineAsync(TeamCityMessages.Statistic("upload.reopened", summary.Reopened)).ConfigureAwait(false);
                 await output.WriteLineAsync(TeamCityMessages.Statistic("open.total", summary.OpenBySeverity.Values.Sum())).ConfigureAwait(false);
+            }
+
+            if (failOnNew is { } limit)
+            {
+                if (summary.NewBySeverity is null)
+                {
+                    await error.WriteLineAsync("Upload succeeded, but the server did not report new findings by severity, so --fail-on-new cannot be checked.").ConfigureAwait(false);
+                    return CliApp.ExitPolicyFailed;
+                }
+
+                var count = summary.NewBySeverity
+                    .Where(kv => SeverityExtensions.TryParse(kv.Key, out var severity) && severity >= limit)
+                    .Sum(kv => kv.Value);
+                if (count > 0)
+                {
+                    await error.WriteLineAsync($"Failing: {count} new finding(s) at or above '{limit.ToWireName()}' severity.").ConfigureAwait(false);
+                    if (teamCity)
+                    {
+                        await output.WriteLineAsync(TeamCityMessages.BuildProblem(
+                            $"mrSecScan: {count} new finding(s) at or above {limit.ToWireName()} severity.",
+                            "mrsecscan_fail_on_new_" + limit.ToWireName())).ConfigureAwait(false);
+                    }
+
+                    return CliApp.ExitPolicyFailed;
+                }
             }
 
             return CliApp.ExitOk;

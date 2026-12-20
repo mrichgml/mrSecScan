@@ -119,7 +119,8 @@ else
     [SupplyParameterFromForm(FormName = "triage", Name = "Form")]
     private TriageInput? Input { get; set; }
 
-    private TriageInput Form => Input!;
+    // Static SSR can render the form before OnInitializedAsync finishes. A null model makes EditForm throw.
+    private TriageInput Form => Input ??= new TriageInput();
     private Finding? _finding;
     private string _project = "?";
     private List<Finding> _duplicates = [];
@@ -130,8 +131,9 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new TriageInput();
         await LoadAsync();
-        Input ??= new TriageInput { State = _finding?.State is { } state && FindingStates.Manual.Contains(state) ? state : FindingStates.Confirmed };
+        Input.State ??= _finding?.State is { } state && FindingStates.Manual.Contains(state) ? state : FindingStates.Confirmed;
     }
 
     private async Task TriageAsync()
