@@ -1,0 +1,100 @@
+<DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:styles="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+              xmlns:colors="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0">
+  <Grid x:Name="Root"
+        Background="{DynamicResource {x:Static colors:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+        TextElement.Foreground="{DynamicResource {x:Static colors:EnvironmentColors.ToolWindowTextBrushKey}}">
+    <Grid.Resources>
+      <Style TargetType="Button" BasedOn="{StaticResource {x:Static styles:VsResourceKeys.ButtonStyleKey}}">
+        <Setter Property="Margin" Value="0,0,6,0" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="MinHeight" Value="24" />
+      </Style>
+      <Style TargetType="TextBox" BasedOn="{StaticResource {x:Static styles:VsResourceKeys.TextBoxStyleKey}}">
+        <Setter Property="MinHeight" Value="24" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+      </Style>
+      <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Static styles:VsResourceKeys.ComboBoxStyleKey}}" />
+      <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Static styles:VsResourceKeys.CheckBoxStyleKey}}" />
+      <Style TargetType="ListView" BasedOn="{StaticResource {x:Static styles:VsResourceKeys.ThemedDialogListViewStyleKey}}" />
+      <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static colors:EnvironmentColors.ToolWindowTextBrushKey}}" />
+      </Style>
+    </Grid.Resources>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <!-- Toolbar -->
+    <DockPanel Grid.Row="0" Margin="6" LastChildFill="True">
+      <Button DockPanel.Dock="Left" Content="Refresh from server" Command="{Binding RefreshCommand}" ToolTip="Open findings for the configured server project" />
+      <Button DockPanel.Dock="Left" Content="Scan solution" Command="{Binding ScanCommand}" ToolTip="Run mrsecscan scan on the repository and show the results" />
+      <Button DockPanel.Dock="Left" Content="Load SARIF..." Command="{Binding LoadSarifCommand}" ToolTip="Show results from a SARIF 2.1.0 file, for example a CI artifact" />
+      <CheckBox DockPanel.Dock="Left" Content="Show triaged" IsChecked="{Binding ShowTriaged, Mode=TwoWay}" VerticalAlignment="Center" Margin="6,0,12,0" />
+      <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
+    </DockPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="3*" MinWidth="250" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="2*" MinWidth="220" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Findings list, most severe first -->
+      <ListView Grid.Column="0" ItemsSource="{Binding Rows}" SelectedIndex="{Binding SelectedIndex, Mode=TwoWay}" Margin="6,0,0,6"
+                AutomationProperties.Name="mrSecScan findings">
+        <ListView.View>
+          <GridView>
+            <GridViewColumn Header="Severity" Width="70" DisplayMemberBinding="{Binding Severity}" />
+            <GridViewColumn Header="Finding" Width="320" DisplayMemberBinding="{Binding Title}" />
+            <GridViewColumn Header="Location" Width="200" DisplayMemberBinding="{Binding Location}" />
+            <GridViewColumn Header="State" Width="100" DisplayMemberBinding="{Binding State}" />
+            <GridViewColumn Header="Engine" Width="90" DisplayMemberBinding="{Binding Engine}" />
+          </GridView>
+        </ListView.View>
+      </ListView>
+
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent" />
+
+      <!-- Details, fix guidance and triage for the selected finding -->
+      <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Margin="0,0,6,6" IsEnabled="{Binding HasSelection}">
+        <StackPanel>
+          <TextBlock Text="{Binding DetailTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          <TextBlock Text="{Binding DetailMeta}" TextWrapping="Wrap" Margin="0,4,0,0" Opacity="0.8" />
+          <Button Content="Go to code" Command="{Binding OpenCommand}" HorizontalAlignment="Left" Margin="0,6,0,0" />
+
+          <TextBlock Text="How to fix" FontWeight="SemiBold" Margin="0,10,0,2" />
+          <TextBlock Text="{Binding DetailGuidance}" TextWrapping="Wrap" />
+          <ItemsControl ItemsSource="{Binding Links}" Margin="0,4,0,0">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Content="{Binding Text}" HorizontalAlignment="Left" Margin="0,2,0,0"
+                        Command="{Binding DataContext.OpenLinkCommand, ElementName=Root}" CommandParameter="{Binding}" />
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <TextBlock Text="Triage" FontWeight="SemiBold" Margin="0,12,0,2" />
+          <StackPanel IsEnabled="{Binding CanTriage}">
+            <ComboBox ItemsSource="{Binding TriageStateLabels}" SelectedIndex="{Binding TriageStateIndex, Mode=TwoWay}" HorizontalAlignment="Left" MinWidth="160"
+                      AutomationProperties.Name="Triage state" />
+            <TextBlock Text="Reason (needed for false positive, won't fix and accepted risk)" Margin="0,6,0,2" TextWrapping="Wrap" />
+            <TextBox Text="{Binding TriageReason, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="48"
+                     AutomationProperties.Name="Triage reason" />
+            <TextBlock Text="Accepted risk expires (yyyy-mm-dd)" Margin="0,6,0,2" />
+            <TextBox Text="{Binding TriageExpires, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left" MinWidth="120"
+                     AutomationProperties.Name="Accepted risk expiry date" />
+            <Button Content="Save triage" Command="{Binding ApplyTriageCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
+          </StackPanel>
+          <TextBlock Text="{Binding TriageMessage}" TextWrapping="Wrap" Margin="0,6,0,0" />
+
+          <TextBlock Text="History" FontWeight="SemiBold" Margin="0,12,0,2" />
+          <TextBlock Text="{Binding DetailHistory}" TextWrapping="Wrap" />
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Grid>
+</DataTemplate>

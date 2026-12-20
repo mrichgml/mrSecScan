@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    IDE-free code of the Visual Studio extension (plugins/visualstudio): SARIF reader, server client, triage rules,
+    fix guidance, merge and settings. Pure Apache-2.0 with no package references, so it is held to the normal
+    licence allowlist and its tests run on Linux. net8.0 because the VisualStudio.Extensibility host for
+    VS 2022 17.14 runs extensions on .NET 8.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>MrSecScan.VisualStudio.Core</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MrSecScan.VisualStudio.Core.Tests" />
+  </ItemGroup>
+
+</Project>

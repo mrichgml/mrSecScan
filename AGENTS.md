@@ -24,6 +24,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |
 | `docs/vex.md`, `src/MrSecScan.Server/Vex`, `tools/ci/vex-validator` | VEX export (CycloneDX, CSAF) and its CI validators |
 | `docs/rider.md`, `plugins/rider` | Rider plugin (Kotlin, Gradle); `plugins/rider/core` has the IDE-free code and its unit tests |
+| `docs/visual-studio.md`, `plugins/visualstudio`, `src/MrSecScan.VisualStudio.Core` | Visual Studio extension (VisualStudio.Extensibility, C#); the IDE-free logic and its tests are in `src/MrSecScan.VisualStudio.Core` and `tests/MrSecScan.VisualStudio.Core.Tests`. Uses the one allowed proprietary SDK (ADR 0018); keep that SDK out of every other project |
 | `docs/portal.md`, `src/MrSecScan.Server/Portal`, `src/MrSecScan.Server/Disclosure` | Public portal (Blazor static SSR), vulnerability report intake, security.txt, reports API |
 | `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory` | CRA Art. 14 / NIS2 Art. 23 reporting clock: cases, deadlines (`ReportingClock`), drafts, alert job |
 | `docs/staff-sign-in.md`, `src/MrSecScan.Server/Auth`, `src/MrSecScan.Server/Portal/Staff` | OIDC sign-in, roles and policies, API key roles, staff pages (dashboard, report inbox, reporting clock) |
@@ -34,7 +35,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 ## Rules
 
 1. **Keep the record.** Before you finish any piece of work, update `STATUS.md`: tick what you did, add new tasks you discovered, add a dated log line, update "Last updated". The owner relies on this to hand work between agents.
-2. **Open source only.** No proprietary libraries, rule packs or data. Check `docs/open-source-policy.md` before adding any dependency, and register it in `policy/approved-components.yaml`.
+2. **Open source only.** No proprietary libraries, rule packs or data. The single exception is Microsoft's Visual Studio SDK, and only in `plugins/visualstudio` (ADR 0018). Check `docs/open-source-policy.md` before adding any dependency, and register it in `policy/approved-components.yaml`.
 3. **Copyleft engines stay out of process.** GPL/LGPL tools are invoked as separate processes or containers only.
 4. **Standard formats.** SARIF in, CycloneDX/SPDX for SBOMs, VEX/CSAF for advisories.
 5. **Pin everything.** Engine images and CI actions by version or digest.

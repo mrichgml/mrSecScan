@@ -234,3 +234,13 @@ components:
     pinned: 11.14.0
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Visual Studio extensibility SDK (Microsoft.VisualStudio.Extensibility.Sdk, .Build, Microsoft.VisualStudio.Sdk.Build, Microsoft.VSSDK.BuildTools)
+    kind: library
+    licence: LicenseRef-Microsoft-VS-Addons-and-Extensions (proprietary, free of charge)
+    exception: ADR 0018 (owner approval 2026-12-20); allowed only in plugins/visualstudio
+    usage: linked into the Visual Studio extension only (Microsoft.VisualStudio.Extensibility, .Framework and .Contracts assemblies ship inside the VSIX)
+    source: https://www.nuget.org/packages/Microsoft.VisualStudio.Extensibility.Sdk
+    pinned: SDK 17.14.40608, Microsoft.VisualStudio.Sdk.Build 18.11.1098 (plugins/visualstudio/MrSecScan.VisualStudio/packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-20
+

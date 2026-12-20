@@ -12,6 +12,18 @@ mrSecScan must be fully open source and must not depend on proprietary libraries
 6. **No "free tier" SaaS dependencies** in the core. Optional integrations must be off by default and replaceable.
 7. **Every new component** is added to `policy/approved-components.yaml` with a verified licence and pinned version/digest before use.
 
+## The one exception: Visual Studio SDK
+
+On 2026-12-20 the owner allowed one proprietary dependency: Microsoft's Visual Studio extensibility SDK
+(`Microsoft.VisualStudio.Extensibility*`, `Microsoft.VisualStudio.Sdk.Build`, `Microsoft.VSSDK.BuildTools`; Microsoft
+"Visual Studio Add-ons and Extensions" licence terms, free of charge). There is no open source way to build a
+Visual Studio extension. The exception is limited as follows ([ADR 0018](adr/0018-visual-studio-extension.md)):
+
+- Only the project in `plugins/visualstudio` may use it. Its own code is Apache-2.0.
+- Shared logic goes in `src/MrSecScan.VisualStudio.Core`, which stays fully open source and under the allowlist check.
+- The VSIX is distributed only as a Visual Studio extension, never bundled into other mrSecScan artefacts.
+- No other exception may be added without a new decision from the owner and a new ADR.
+
 ## Enforcement
 
 - CI workflow `dependency-check.yml` runs OSV-Scanner on every push and pull request: `src/` and `tests/` get the licence allowlist plus vulnerability check; `tools/` (separate-process engines) gets the vulnerability check only. `fixtures/` is intentionally vulnerable and not checked.
