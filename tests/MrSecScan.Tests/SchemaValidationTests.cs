@@ -145,6 +145,16 @@ public class SchemaValidationTests
         var input = SampleVex();
         OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, CycloneDxVexWriter.Write(input));
         OfficialSchemas.AssertValid(OfficialSchemas.Csaf, CsafVexWriter.Write(input, Publisher()));
+        var published = new CsafTracking(
+            CsafVexWriter.PublishedTrackingId(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff")),
+            "2",
+            new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+            new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero),
+            [
+                ("1", "2026-12-01T00:00:00Z", "Initial release."),
+                ("2", "2026-12-20T12:00:00Z", "Updated from the current scan and triage state."),
+            ]);
+        OfficialSchemas.AssertValid(OfficialSchemas.Csaf, CsafVexWriter.Write(input, Publisher(), published));
         OfficialSchemas.AssertInvalid(OfficialSchemas.Csaf, """{"document":{}}""");
     }
 

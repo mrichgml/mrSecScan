@@ -149,6 +149,7 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET/POST /api/regulatory-cases`, `GET/PATCH /api/regulatory-cases/{id}`, `POST .../submissions`, `GET .../draft?stage=`, `POST .../close`, `POST /api/regulatory-cases/check` | CRA Art. 14 / NIS2 Art. 23 reporting clock, see [reporting-clock.md](reporting-clock.md) |
 | `GET /api/projects/{id}/metrics?days=`, `/notice`, `/evidence-pack` | Time-to-fix metrics, third-party notices, evidence pack zip; see [compliance-reports.md](compliance-reports.md) |
 | `GET /.well-known/security.txt` | RFC 9116 file (no key), see [portal.md](portal.md) |
+| `GET /.well-known/csaf/…` | CSAF provider metadata, directory index and signed VEX documents (no key), see [vex.md](vex.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 | `GET /api/api-keys`, `POST /api/api-keys`, `POST /api/api-keys/{id}/revoke` | Admin only. Create stores a SHA-256 hash and returns the plaintext key once. List never returns the key or the hash. Revoke stops that database key. Keys in configuration are unchanged |
 | `GET`/`POST /api/projects/{id}/grants`, `DELETE /api/projects/{id}/grants/{grantId}` | Admin on that project. Optional grants for an OIDC user, group or API key. See [staff-sign-in.md](staff-sign-in.md) |

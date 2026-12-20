@@ -27,7 +27,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/teamcity.md`, `deploy/teamcity`, `Core/Reporting/TeamCityMessages.cs` | TeamCity meta-runner, Kotlin DSL example, service messages |
 | `docs/perforce.md` | Classic Perforce depots with TeamCity: depot path as the branch, changelist as the commit |
 | `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |
-| `docs/vex.md`, `src/MrSecScan.Server/Vex`, `tools/ci/vex-validator` | VEX export (CycloneDX, CSAF) and its CI validators |
+| `docs/vex.md`, `src/MrSecScan.Server/Vex`, `tools/ci/vex-validator` | VEX export (CycloneDX, CSAF), CSAF provider directory, and CI validators |
 | `docs/rider.md`, `plugins/rider` | Rider plugin (Kotlin, Gradle); `plugins/rider/core` has the IDE-free code and its unit tests |
 | `docs/visual-studio.md`, `plugins/visualstudio`, `src/MrSecScan.VisualStudio.Core` | Visual Studio extension (VisualStudio.Extensibility, C#); the IDE-free logic and its tests are in `src/MrSecScan.VisualStudio.Core` and `tests/MrSecScan.VisualStudio.Core.Tests`. Uses the one allowed proprietary SDK (ADR 0018); keep that SDK out of every other project |
 | `docs/portal.md`, `src/MrSecScan.Server/Portal`, `src/MrSecScan.Server/Disclosure` | Public portal (Blazor static SSR), vulnerability report intake, security.txt, reports API |

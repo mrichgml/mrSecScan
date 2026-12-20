@@ -90,6 +90,15 @@ components:
     pinned: 16 in CI (postgres:16 image); any 14+ supported
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: BouncyCastle.Cryptography
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server OpenPGP signatures for the CSAF provider and the evidence pack)
+    source: https://www.bouncycastle.org/csharp/ (NuGet BouncyCastle.Cryptography)
+    pinned: 2.7.0 (src/MrSecScan.Server/packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+    notes: Licence expression MIT in the NuGet package and MIT text in the package LICENSE.md, checked 2026-12-20. OSV query for this version returned no known vulnerabilities on 2026-12-20.
   - name: MailKit
     kind: library
     licence: MIT

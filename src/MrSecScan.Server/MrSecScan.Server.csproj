@@ -13,6 +13,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- OpenPGP signatures for the CSAF provider and the evidence pack. MIT (nuspec licence expression checked 2026-12-20). -->
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <!-- AspNetCore.OpenApi 10.0.16 accepts Microsoft.OpenApi 2.x; pin the current 2.x patch. -->
     <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />

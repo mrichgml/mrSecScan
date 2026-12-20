@@ -173,6 +173,7 @@ jobs:
       - name: Validate VEX output from the tests
         run: |
           node tools/ci/vex-validator/validate-csaf.mjs vex-out/vex.csaf.json
+          node tools/ci/vex-validator/validate-csaf.mjs vex-out/published.csaf.json
           /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py vex-out/vex.cdx.json
 
       - name: Scan fixtures with the CLI

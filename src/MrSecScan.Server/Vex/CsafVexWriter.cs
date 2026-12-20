@@ -16,11 +16,16 @@ public static partial class CsafVexWriter
     private const string ProductId = "PRODUCT";
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
 
-    public static string Write(VexInput input, VexOptions options)
+    public static string Write(VexInput input, VexOptions options, CsafTracking? tracking = null)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(options);
         var generated = CycloneDxVexWriter.Timestamp(input.Generated);
+        var trackingId = tracking?.Id ?? TrackingId(input);
+        var documentVersion = tracking?.Version ?? "1";
+        var initial = tracking is null ? generated : CycloneDxVexWriter.Timestamp(tracking.InitialRelease);
+        var current = tracking is null ? generated : CycloneDxVexWriter.Timestamp(tracking.CurrentRelease);
+        var history = tracking?.RevisionHistory ?? [("1", generated, "Generated from the current triage state.")];
         var productName = input.ProductVersion is null ? input.Project.Name : $"{input.Project.Name} {input.ProductVersion}";
 
         var componentIds = input.Findings.Select(f => f.Purl!).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
@@ -104,15 +109,17 @@ public static partial class CsafVexWriter
                 ["distribution"] = new JsonObject { ["tlp"] = new JsonObject { ["label"] = options.TlpLabel } },
                 ["tracking"] = new JsonObject
                 {
-                    ["id"] = TrackingId(input),
+                    ["id"] = trackingId,
                     ["status"] = "final",
-                    ["version"] = "1",
-                    ["initial_release_date"] = generated,
-                    ["current_release_date"] = generated,
-                    ["revision_history"] = new JsonArray
+                    ["version"] = documentVersion,
+                    ["initial_release_date"] = initial,
+                    ["current_release_date"] = current,
+                    ["revision_history"] = new JsonArray([.. history.Select(item => new JsonObject
                     {
-                        new JsonObject { ["number"] = "1", ["date"] = generated, ["summary"] = "Generated from the current triage state." },
-                    },
+                        ["number"] = item.Number,
+                        ["date"] = item.Date,
+                        ["summary"] = item.Summary,
+                    })]),
                     ["generator"] = new JsonObject
                     {
                         ["date"] = generated,
@@ -260,6 +267,9 @@ public static partial class CsafVexWriter
 
         list.Add(value);
     }
+
+    /// <summary>Stable tracking id for a published project document.</summary>
+    public static string PublishedTrackingId(Guid projectId) => $"mrsecscan-vex-{projectId:N}";
 
     private static string TrackingId(VexInput input)
     {
