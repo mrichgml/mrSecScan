@@ -192,4 +192,17 @@ public class ScaTests
         Assert.True(Has("GHSA-5crp-9r3c-p9vr"), "Newtonsoft.Json advisory not found");
         Assert.Contains(run.Findings, f => f.Dependency!.KnownExploited && f.Severity == Severity.Critical);
     }
+
+    [RequiresOnlineFact("osv-scanner")]
+    public async Task Finds_packages_and_advisories_in_cargo_lock()
+    {
+        var root = Path.Combine(Repo.Root, "fixtures", "rust");
+        var run = await new OsvScannerAdapter(new ProcessRunner()).RunAsync(new ScanContext(root), CancellationToken.None);
+
+        Assert.True(run.Warnings.Count == 0, string.Join('\n', run.Warnings));
+        Assert.Contains(run.Components!, c => c.Name == "time" && c.Version == "0.1.44" && c.SourcePath.Replace('\\', '/') == "Cargo.lock");
+        Assert.Contains(run.Components!, c => c.Purl.StartsWith("pkg:cargo/time@0.1.44", StringComparison.Ordinal));
+        bool Has(string id) => run.Findings.Any(f => f.RuleId == id || (f.Dependency?.Aliases.Contains(id) ?? false));
+        Assert.True(Has("RUSTSEC-2020-0071") || Has("GHSA-wcg3-cvx6-7396"), "time 0.1.44 advisory not found from Cargo.lock");
+    }
 }

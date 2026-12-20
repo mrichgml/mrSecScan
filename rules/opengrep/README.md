@@ -7,12 +7,13 @@ Our own rules, run by [Opengrep](https://github.com/opengrep/opengrep) (LGPL-2.1
 | `csharp/` | TLS certificate validation disabled (CWE-295), XXE via XmlUrlResolver/DtdProcessing.Parse (CWE-611), command injection and path traversal from console/environment/args (CWE-78, CWE-22, taint), open redirect (CWE-601), SQL built by concatenation/interpolation (CWE-89), password in a connection string (CWE-798) |
 | `java/` | Hard-coded credentials (CWE-798), XML parser factory without DOCTYPE disabled (CWE-611), command line built from strings (CWE-78) |
 | `cpp/` | Hard-coded credentials (CWE-798), `gets` (CWE-242), `system`/`popen` with a dynamic command (CWE-78) |
+| `rust/` | Hard-coded credentials (CWE-798), `sh -c` / `bash -c` with a dynamic command (CWE-78), SQL built with `format!` (CWE-89), TLS verification disabled (CWE-295) |
 | `generic/` | Private keys, AWS access key IDs and GitHub tokens in any file (CWE-321, CWE-798) |
 
 ## Writing a rule
 
 1. Put the rule in `<language>/<name>.yaml`. The id must start with `mrsecscan.`, and `metadata` must have `cwe: CWE-n` and `mrsecscan-severity` (critical, high, medium, low, info). A unit test checks this.
-2. Put a test file next to it with the same name (`<name>.cs`, `.java`, `.cpp`, `.txt`), marking lines with `// ruleid: <id>` (must match) and `// ok: <id>` (must not match).
+2. Put a test file next to it with the same name (`<name>.cs`, `.java`, `.cpp`, `.rs`, `.txt`), marking lines with `// ruleid: <id>` (must match) and `// ok: <id>` (must not match).
 3. Run `opengrep test rules/opengrep` (CI does this).
 4. If the rule covers a planted defect, add it to the fixture's `expected.json` with engine `opengrep`.
 

@@ -22,7 +22,7 @@ public sealed class OpengrepAdapter(IProcessRunner runner, string? rulesDirector
 
     public string Name => "opengrep";
 
-    public IReadOnlyCollection<string> Languages { get; } = ["csharp", "java", "cpp", "c", "secrets"];
+    public IReadOnlyCollection<string> Languages { get; } = ["csharp", "java", "cpp", "c", "rust", "secrets"];
 
     public string RulesDirectory { get; } = rulesDirectory
         ?? Environment.GetEnvironmentVariable(RulesVariable)

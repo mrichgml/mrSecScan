@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Claude (Opus 5.5), project thread "Build SAST, SBOM and licence scanning toolset".
+Last updated: 2026-12-20 by Auto (Composer), Rust SAST (`cursor/rust-scanning`).
 
 ## Current phase
 
@@ -19,6 +19,7 @@ Done on main: server API + PostgreSQL + CLI upload (PR 6).
 Done on main: container images, Docker Compose and Helm (PR 7).
 Done on main: TeamCity integration (PR 8).
 Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete.
+In review: Rust SAST (Clippy adapter, Opengrep Rust rules, `fixtures/rust`) on branch `cursor/rust-scanning`.
 
 ## Owner requirements (do not drop)
 
@@ -77,7 +78,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Refactor Roslyn adapter onto `SarifImporter`.
 - [ ] Java: Gradle projects get no aux classpath (SpotBugs may miss some taint sources); add `gradle dependencies` export.
 - [x] Opengrep adapter (`src/MrSecScan.Engines.Opengrep`, JSON output, CWE and severity from rule metadata) + rule pack `rules/opengrep` (Apache-2.0, 16 rules: C# 7, Java 3, C++ 3, generic secrets 3; see its README) with rule tests run by `opengrep test` in CI. Rules ship with the CLI and in the scanner image; `MRSECSCAN_OPENGREP_RULES` overrides. ADR 0010. Fixture detections: C# 7, Java 5, C++ 2. 174 tests passing locally (Opengrep fixture tests run in CI; they passed locally against the Semgrep CE shim).
-- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection; F# and Rust once their engines land.
+- [x] Rust SAST: Clippy adapter (`src/MrSecScan.Engines.Rust`) reads `cargo clippy --message-format=json` and maps security-relevant lints to SARIF. Opengrep rules for Rust (hard-coded credentials, `sh -c`, SQL `format!`, TLS verification disabled) with rule tests. Fixture `fixtures/rust` with planted bugs and `expected.json`. ADR 0018. Clippy 0.1.100 / Rust 1.100.1 pinned in CI and the scanner image.
+- [x] OSV-Scanner 2.8.0 already reads `Cargo.lock`: on `fixtures/rust` it found 6 crates.io packages from the lock file and reported `time` 0.1.44 as RUSTSEC-2020-0071 / GHSA-wcg3-cvx6-7396 (`pkg:cargo/time@0.1.44`, source `Cargo.lock`).
+- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection; F# once its engine lands.
 - [ ] Pin the Opengrep binary by SHA-256 and verify its cosign signature (CI and scanner image).
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
@@ -175,6 +178,7 @@ See `docs/roadmap.md`.
 - **2026-12-20** — Visual Studio extension (ADR 0018), the one allowed proprietary SDK. The VisualStudio.Extensibility SDK restores and compiles on Linux (`-p:EnableWindowsTargeting=true`); only VSIX packaging needs Windows, so CI builds the VSIX on windows-2025 with MSBuild. Gotchas: a project reference from the `vs17_14` project to a plain net8.0 project needs `SetTargetFramework="TargetFramework=net8.0"`; the SDK bans `SemaphoreSlim` (RS0030) and marks the Output window API preview (`VSEXTPREVIEW_OUTPUTWINDOW`); the SDK pulls MessagePack 2.5.198 (12 OSV advisories), so the project pins 2.5.307 (the host supplies MessagePack at run time; it is not in the VSIX). The VSIX includes three Microsoft assemblies under the Add-ons and Extensions terms (see ADR 0018 consequences). Not run inside Visual Studio yet.
 
 - **2026-12-20** — PR 18 (compliance reports) merged; the four-step plan is complete.
+- **2026-12-20** — Rust SAST on `cursor/rust-scanning`. Clippy adapter maps security lints (`mem_forget`, `unwrap_used`, `indexing_slicing`, transmute/uninit/dangling-pointer family) from Cargo JSON; default Clippy style lints are dropped. Four Opengrep Rust rules (rule tests 20/20), fixture with Clippy + Opengrep expected findings, OSV-Scanner Cargo.lock check recorded above. 21 relevant tests passing locally (Clippy unit + fixture, Opengrep rust fixture, Cargo.lock SCA). cargo-geiger not adopted.
 
 - **2026-12-20** — Compliance reports: metrics, NOTICE, evidence pack. `ScanIngestionService` takes a `TimeProvider` so tests can move time between uploads. 6 new tests (plus staff download checks); 236 pass locally.
 

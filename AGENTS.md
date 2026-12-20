@@ -30,6 +30,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/staff-sign-in.md`, `src/MrSecScan.Server/Auth`, `src/MrSecScan.Server/Portal/Staff` | OIDC sign-in, roles and policies, API key roles, staff pages (dashboard, report inbox, reporting clock) |
 | `docs/compliance-reports.md`, `src/MrSecScan.Server/Reports` | Metrics (time to fix), NOTICE from the SBOM, evidence pack zip |
 | `rules/opengrep` | mrSecScan's own Opengrep rules (Apache-2.0) with rule tests; see its README |
+| `src/MrSecScan.Engines.Rust`, `fixtures/rust` | Clippy adapter (security-relevant lints → SARIF) and the Rust fixture with `Cargo.lock` |
 
 ## Rules
 
