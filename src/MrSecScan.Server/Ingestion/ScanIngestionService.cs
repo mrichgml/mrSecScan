@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Sbom;
 
 namespace MrSecScan.Server.Ingestion;
 
@@ -12,7 +13,7 @@ public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, in
 /// longer reported are marked fixed. Every state change is written to the triage history. Afterwards findings that
 /// several engines report for the same problem are grouped (<see cref="Deduplicator"/>).
 /// </summary>
-public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
+public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, ComponentInventoryService inventory)
 {
     public async Task<IngestionSummary> IngestAsync(Project project, string branch, string? commit, UploadedScan uploaded, string sarif, string? sbom, string actor, CancellationToken cancellationToken)
     {
@@ -126,6 +127,12 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
                 duplicate.VexJustification = primary.VexJustification;
             }
         }
+        // The inventory is the latest default-branch SBOM. A branch scan, or a default-branch scan with no SBOM, leaves it alone.
+        if (isDefaultBranch && sbom is not null)
+        {
+            await inventory.ReplaceAsync(project.Id, scan.Id, sbom, cancellationToken).ConfigureAwait(false);
+        }
+
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 

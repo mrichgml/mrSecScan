@@ -27,3 +27,15 @@ public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, str
 public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires, string? Justification = null);
 
 public sealed record TriageEventDto(string? FromState, string ToState, string Actor, string? Reason, DateTimeOffset At);
+
+/// <summary>A project whose latest default-branch SBOM contains the searched component.</summary>
+public sealed record ComponentUseDto(
+    Guid ProjectId,
+    string Project,
+    string Name,
+    string? Version,
+    string? Purl,
+    string? Licence,
+    string? Scope,
+    Guid ScanId,
+    string? Commit);

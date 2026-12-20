@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), IDE triage justification and filters (`cursor/ide-triage`).
+Last updated: 2026-12-20 by Auto (Composer), SBOM component tables (`cursor/sbom-tables`).
 
 ## Current phase
 
@@ -30,7 +30,8 @@ Done on main: OpenAPI document for the `/api` routes (PR 27).
 Done on main: admin API key create, list and revoke (PR 28).
 Done on main: SPDX 2.3 JSON export (PR 29).
 Done on main: Roslyn SARIF importer refactor and Opengrep SHA-256 pin (PR 30).
-In review: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists, on branch `cursor/ide-triage`.
+Done on main: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists (PR 31).
+In review: SBOM component tables, `GET /api/components?purl=` and the staff component search, on branch `cursor/sbom-tables`.
 
 ## Owner requirements (do not drop)
 
@@ -78,7 +79,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
 - [x] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip). Both test projects use xunit.v3.mtp-off 4.0.4 and xunit.runner.visualstudio 4.0.2. `[RequiresPostgresFact]`, `[RequiresToolFact]`, `[RequiresToolTheory]` and `[RequiresOnlineFact]` still skip when the dependency is missing. Merged (PR 24).
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
-- [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
+- [x] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE. Done in PR 14.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
 - [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
@@ -113,7 +114,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] API key management (create/revoke via API with hashed storage in DB). Admin routes `GET`/`POST /api/api-keys` and `POST /api/api-keys/{id}/revoke`. The database stores only the SHA-256 hash. The plaintext key is returned once, on creation. Configuration keys keep working. Migration `ApiKeys`.
 - [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
-- [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
+- [x] Store SBOM components in tables and query which projects use a package. Each default-branch SBOM is stored in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` and `/staff/components` accept a package URL prefix, an exact version, or a version range.
+- [ ] Dependency and licence findings views.
 - [x] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients). `GET /openapi/v1.json` lists the `/api` routes and the `X-Api-Key` security scheme. Built with Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1, both MIT.
 - [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
 - [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
@@ -145,7 +147,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
 - [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. Merged (PR 13).
 - [ ] Notifications: email (SMTP) and Microsoft Teams formats; per-project webhook; digest instead of one message per finding.
-- [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. In review (branch `step3/dedup`, PR 14).
+- [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. Merged (PR 14).
 - [ ] Dedup: line tolerance and CWE equivalence table if real projects need them; group in the Rider plugin's local-only mode; show "also reported by" in the Rider details pane.
 
 ## Next up (Step 4: portal and reporting)
@@ -191,6 +193,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — SBOM component tables on `cursor/sbom-tables`. Each default-branch upload that includes an SBOM replaces that project's rows in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` lists the projects that use a matching component; the query accepts a package URL prefix, an exact version, and a version range. Staff can run the same search at `/staff/components`. Start-up fills the table from default-branch SBOMs uploaded before the migration. The step 2 cross-engine deduplication line is ticked because that work landed in PR 14. Local run with PostgreSQL: main tests 286 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — IDE triage on `cursor/ide-triage`. The Rider plugin and the Visual Studio extension can attach an optional VEX justification when triaging a dependency finding as false positive, won't fix or accepted risk, and post it to `POST /api/findings/{id}/triage`. Both findings lists filter by severity and by engine. No new proprietary dependency; the Visual Studio SDK stays only in `plugins/visualstudio` (ADR 0018). Local: Rider core tests 28 passed and `buildPlugin` succeeded with JDK 25; Visual Studio core tests 52 passed; the extension compiled on Linux with `-p:EnableWindowsTargeting=true`.
 

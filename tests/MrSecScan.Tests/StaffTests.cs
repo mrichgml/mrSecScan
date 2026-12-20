@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using MrSecScan.Core.Model;
 using MrSecScan.Server.Auth;
 using MrSecScan.Server.Disclosure;
 using MrSecScan.Server.Regulatory;
@@ -244,6 +245,31 @@ public sealed class StaffTests : IAsyncLifetime
         var response = await browser.GetAsync(new Uri("/staff", UriKind.Relative));
         Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
         Assert.StartsWith("/staff/denied", response.Headers.Location!.PathAndQuery, StringComparison.Ordinal);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ViewerCanSearchComponents()
+    {
+        var api = _server.CreateAuthorisedClient();
+        const string sbom = """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","group":"org.apache.logging.log4j","name":"log4j-core","version":"2.14.1","purl":"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1","licenses":[{"license":{"id":"Apache-2.0"}}]}]}""";
+        var upload = await api.PostAsJsonAsync(new Uri("/api/scans", UriKind.Relative), new
+        {
+            project = "shop",
+            branch = "main",
+            commit = "abc",
+            sarif = ServerApiTests.Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)),
+            sbom,
+        });
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+
+        var browser = await SignInAsync("eli", "engineering");
+        var page = await browser.GetStringAsync(new Uri("/staff/components?purl=" + Uri.EscapeDataString("pkg:maven/org.apache.logging.log4j/log4j-core@>=2.0.0,<2.15.0"), UriKind.Relative));
+        Assert.Contains("shop", page, StringComparison.Ordinal);
+        Assert.Contains("log4j-core", page, StringComparison.Ordinal);
+        Assert.Contains("2.14.1", page, StringComparison.Ordinal);
+
+        var miss = await browser.GetStringAsync(new Uri("/staff/components?purl=" + Uri.EscapeDataString("pkg:npm/lodash"), UriKind.Relative));
+        Assert.Contains("No project uses a matching component.", miss, StringComparison.Ordinal);
     }
 
     [RequiresPostgresFact]
