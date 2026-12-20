@@ -4,9 +4,9 @@ Our own rules, run by [Opengrep](https://github.com/opengrep/opengrep) (LGPL-2.1
 
 | Directory | Rules |
 |---|---|
-| `csharp/` | TLS certificate validation disabled (CWE-295), XXE via XmlUrlResolver/DtdProcessing.Parse (CWE-611), command injection and path traversal from console/environment/args (CWE-78, CWE-22, taint), open redirect (CWE-601), SQL built by concatenation/interpolation (CWE-89), password in a connection string (CWE-798) |
-| `java/` | Hard-coded credentials (CWE-798), XML parser factory without DOCTYPE disabled (CWE-611), command line built from strings (CWE-78) |
-| `cpp/` | Hard-coded credentials (CWE-798), `gets` (CWE-242), `system`/`popen` with a dynamic command (CWE-78) |
+| `csharp/` | TLS certificate validation disabled (CWE-295), XXE via XmlUrlResolver/DtdProcessing.Parse (CWE-611), command injection and path traversal from console/environment/args (CWE-78, CWE-22, taint), open redirect (CWE-601), SQL built by concatenation/interpolation (CWE-89), password in a connection string (CWE-798), BinaryFormatter/SoapFormatter/NetDataContractSerializer (CWE-502), MD5/SHA-1/DES/TripleDES (CWE-327), hard-coded password/secret/API key/token (CWE-798), SSRF from console/environment/args into HttpClient or WebRequest (CWE-918, taint) |
+| `java/` | Hard-coded credentials (CWE-798), XML parser factory without DOCTYPE disabled (CWE-611), command line built from strings (CWE-78), ObjectInputStream/XMLDecoder deserialization (CWE-502), Jackson default typing (CWE-502), MD5/SHA-1/DES (CWE-327), path traversal from request parameters/headers (CWE-22, taint), SSRF from request input into URL or HTTP client (CWE-918, taint) |
+| `cpp/` | Hard-coded credentials (CWE-798), `gets` (CWE-242), `system`/`popen` with a dynamic command (CWE-78), fopen/open/file streams with a dynamic path (CWE-22), MD5/SHA-1/DES (CWE-327), libxml2 parse without XML_PARSE_NONET or with XML_PARSE_NOENT (CWE-611), CURLOPT_URL set from a dynamic value (CWE-918) |
 | `rust/` | Hard-coded credentials (CWE-798), `sh -c` / `bash -c` with a dynamic command (CWE-78), SQL built with `format!` (CWE-89), TLS verification disabled (CWE-295) |
 | `generic/` | Private keys, AWS access key IDs and GitHub tokens in any file (CWE-321, CWE-798) |
 

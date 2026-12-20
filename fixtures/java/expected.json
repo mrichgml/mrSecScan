@@ -20,7 +20,11 @@
     {"engine": "opengrep", "ruleId": "mrsecscan.java.hardcoded-credentials", "path": "src/main/java/fixture/Credentials.java", "line": 8, "cwe": "CWE-798"},
     {"engine": "opengrep", "ruleId": "mrsecscan.java.command-shell-string", "path": "src/main/java/fixture/Credentials.java", "line": 15, "cwe": "CWE-78"},
     {"engine": "opengrep", "ruleId": "mrsecscan.java.hardcoded-credentials", "path": "src/main/java/fixture/Crypto.java", "line": 10, "cwe": "CWE-798"},
-    {"engine": "opengrep", "ruleId": "mrsecscan.java.xxe-document-builder", "path": "src/main/java/fixture/Parsing.java", "line": 12, "cwe": "CWE-611"}
+    {"engine": "opengrep", "ruleId": "mrsecscan.java.xxe-document-builder", "path": "src/main/java/fixture/Parsing.java", "line": 12, "cwe": "CWE-611"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.java.weak-crypto", "path": "src/main/java/fixture/Crypto.java", "line": 13, "cwe": "CWE-327"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.java.weak-crypto", "path": "src/main/java/fixture/Crypto.java", "line": 17, "cwe": "CWE-327"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.java.insecure-deserialization", "path": "src/main/java/fixture/Parsing.java", "line": 17, "cwe": "CWE-502"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.java.path-traversal", "path": "src/main/java/fixture/WebServlet.java", "line": 32, "cwe": "CWE-22"}
   ],
   "knownMisses": []
 }

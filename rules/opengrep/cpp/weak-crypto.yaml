@@ -1,0 +1,19 @@
+rules:
+  - id: mrsecscan.cpp.weak-crypto
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      MD5, SHA-1 or DES is used. These algorithms are broken for security use. Prefer SHA-256
+      and AES-GCM from a maintained crypto library.
+    metadata:
+      cwe: CWE-327
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/327.html]
+    pattern-either:
+      - pattern: MD5_Init(...)
+      - pattern: MD5(...)
+      - pattern: SHA1_Init(...)
+      - pattern: SHA1(...)
+      - pattern: DES_set_key(...)
+      - pattern: DES_ecb_encrypt(...)
+      - pattern: DES_ncbc_encrypt(...)

@@ -1,0 +1,38 @@
+rules:
+  - id: mrsecscan.csharp.binary-formatter
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      BinaryFormatter, SoapFormatter or NetDataContractSerializer deserialises arbitrary types.
+      Untrusted input can lead to remote code execution. Use a binder that allow-lists types, or a
+      data-only format such as JSON with a fixed contract.
+    metadata:
+      cwe: CWE-502
+      mrsecscan-severity: critical
+      references: [https://learn.microsoft.com/dotnet/standard/serialization/binaryformatter-security-guide]
+    pattern-either:
+      - pattern: new BinaryFormatter().Deserialize(...)
+      - pattern: new BinaryFormatter { ... }.Deserialize(...)
+      - pattern: new SoapFormatter().Deserialize(...)
+      - pattern: new NetDataContractSerializer().Deserialize(...)
+      - patterns:
+          - pattern: $F.Deserialize(...)
+          - pattern-either:
+              - pattern-inside: |
+                  BinaryFormatter $F = ...;
+                  ...
+              - pattern-inside: |
+                  var $F = new BinaryFormatter(...);
+                  ...
+              - pattern-inside: |
+                  SoapFormatter $F = ...;
+                  ...
+              - pattern-inside: |
+                  var $F = new SoapFormatter(...);
+                  ...
+              - pattern-inside: |
+                  NetDataContractSerializer $F = ...;
+                  ...
+              - pattern-inside: |
+                  var $F = new NetDataContractSerializer(...);
+                  ...

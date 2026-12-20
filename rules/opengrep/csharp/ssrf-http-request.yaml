@@ -1,0 +1,25 @@
+rules:
+  - id: mrsecscan.csharp.ssrf-http-request
+    languages: [csharp]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input reaches an HTTP request URL. An attacker can make the server call internal
+      addresses (SSRF). Allow-list hosts and reject link-local and private addresses.
+    metadata:
+      cwe: CWE-918
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/918.html]
+    pattern-sources:
+      - pattern: Console.ReadLine()
+      - pattern: Environment.GetEnvironmentVariable(...)
+      - patterns:
+          - pattern-inside: static $R Main(string[] $ARGS) { ... }
+          - pattern: $ARGS
+    pattern-sinks:
+      - pattern: $C.GetAsync(...)
+      - pattern: $C.GetStringAsync(...)
+      - pattern: $C.PostAsync(...)
+      - pattern: $C.SendAsync(...)
+      - pattern: WebRequest.Create(...)
+      - pattern: HttpWebRequest.Create(...)

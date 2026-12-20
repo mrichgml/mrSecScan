@@ -1,0 +1,14 @@
+rules:
+  - id: mrsecscan.cpp.ssrf-curl
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      CURLOPT_URL is set from a value built at run time. If that value comes from a user this is
+      SSRF. Allow-list hosts before calling curl.
+    metadata:
+      cwe: CWE-918
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/918.html]
+    patterns:
+      - pattern: curl_easy_setopt($C, CURLOPT_URL, $URL)
+      - pattern-not: curl_easy_setopt($C, CURLOPT_URL, "...")

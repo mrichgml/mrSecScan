@@ -15,7 +15,9 @@
     {"engine": "opengrep", "ruleId": "mrsecscan.csharp.path-traversal", "path": "src/VulnerableApp/Data.cs", "line": 27, "cwe": "CWE-22"},
     {"engine": "opengrep", "ruleId": "mrsecscan.csharp.cert-validation-disabled", "path": "src/VulnerableApp/Network.cs", "line": 11, "cwe": "CWE-295"},
     {"engine": "opengrep", "ruleId": "mrsecscan.csharp.open-redirect", "path": "src/VulnerableApp/Web.cs", "line": 42, "cwe": "CWE-601"},
-    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.sql-string-building", "path": "src/VulnerableApp/Web.cs", "line": 35, "cwe": "CWE-89"}
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.sql-string-building", "path": "src/VulnerableApp/Web.cs", "line": 35, "cwe": "CWE-89"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.weak-crypto", "path": "src/VulnerableApp/Crypto.cs", "line": 11, "cwe": "CWE-327"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.csharp.weak-crypto", "path": "src/VulnerableApp/Crypto.cs", "line": 17, "cwe": "CWE-327"}
   ],
   "knownMisses": []
 }

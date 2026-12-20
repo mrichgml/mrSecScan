@@ -1,0 +1,21 @@
+rules:
+  - id: mrsecscan.csharp.weak-crypto
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      MD5, SHA-1, DES or Triple DES is used. These algorithms are broken for security use.
+      Prefer SHA-256 or SHA-3 for hashing and AES-GCM for encryption.
+    metadata:
+      cwe: CWE-327
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/327.html]
+    pattern-either:
+      - pattern: MD5.Create(...)
+      - pattern: SHA1.Create(...)
+      - pattern: DES.Create(...)
+      - pattern: TripleDES.Create(...)
+      - pattern: new MD5CryptoServiceProvider(...)
+      - pattern: new SHA1CryptoServiceProvider(...)
+      - pattern: new SHA1Managed(...)
+      - pattern: new DESCryptoServiceProvider(...)
+      - pattern: new TripleDESCryptoServiceProvider(...)
