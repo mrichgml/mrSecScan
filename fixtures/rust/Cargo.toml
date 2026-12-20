@@ -1,0 +1,12 @@
+[package]
+name = "mrsecscan_rust_fixture"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Intentionally outdated: OSV-Scanner should report RUSTSEC-2020-0071 from Cargo.lock.
+time = "=0.1.44"
+
+[lib]
+path = "src/lib.rs"

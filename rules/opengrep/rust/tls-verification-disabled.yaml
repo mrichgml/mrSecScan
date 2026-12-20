@@ -1,0 +1,14 @@
+rules:
+  - id: mrsecscan.rust.tls-verification-disabled
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      TLS certificate or hostname verification is disabled. Connections can be intercepted.
+      Leave verification on, or pin certificates explicitly.
+    metadata:
+      cwe: CWE-295
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/295.html]
+    pattern-either:
+      - pattern: $C.danger_accept_invalid_certs(true)
+      - pattern: $C.danger_accept_invalid_hostnames(true)

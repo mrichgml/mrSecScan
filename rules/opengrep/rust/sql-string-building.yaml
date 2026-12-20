@@ -1,0 +1,16 @@
+rules:
+  - id: mrsecscan.rust.sql-string-building
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      SQL text is built with format!. If any part comes from a user this is SQL injection.
+      Use bound parameters.
+    metadata:
+      cwe: CWE-89
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/89.html]
+    patterns:
+      - pattern: format!($Q, ...)
+      - metavariable-regex:
+          metavariable: $Q
+          regex: (?i)".*\b(SELECT|INSERT|UPDATE|DELETE|DROP)\b.*"

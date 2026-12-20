@@ -1,0 +1,12 @@
+{
+  "description": "Findings each engine must report on fixtures/rust. Tests fail if any is missing. Extra findings are allowed.",
+  "expected": [
+    {"engine": "clippy", "ruleId": "clippy::mem_forget", "path": "src/lib.rs", "line": 12, "cwe": "CWE-401"},
+    {"engine": "clippy", "ruleId": "clippy::unwrap_used", "path": "src/lib.rs", "line": 16, "cwe": "CWE-754"},
+    {"engine": "clippy", "ruleId": "clippy::indexing_slicing", "path": "src/lib.rs", "line": 20, "cwe": "CWE-129"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.rust.hardcoded-credentials", "path": "src/lib.rs", "line": 9, "cwe": "CWE-798"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.rust.command-shell", "path": "src/lib.rs", "line": 24, "cwe": "CWE-78"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.rust.sql-string-building", "path": "src/lib.rs", "line": 31, "cwe": "CWE-89"},
+    {"engine": "opengrep", "ruleId": "mrsecscan.rust.tls-verification-disabled", "path": "src/lib.rs", "line": 44, "cwe": "CWE-295"}
+  ]
+}

@@ -47,6 +47,15 @@ jobs:
           clang-tidy --version
           cppcheck --version
 
+      - name: Install Rust Clippy
+        env:
+          RUST_VERSION: "1.100.1"
+        run: |
+          rustup toolchain install "${RUST_VERSION}" --component clippy --profile minimal
+          rustup default "${RUST_VERSION}"
+          rustc --version
+          cargo clippy --version
+
       - name: Install Java engines (SpotBugs + Find Security Bugs, PMD)
         run: |
           java -version
@@ -110,6 +119,7 @@ jobs:
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/cpp -o fixture-cpp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/csharp -o fixture-csharp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/java -o fixture-java.sarif
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/rust -o fixture-rust.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o fixture-deps.sarif --sbom fixture-deps.cdx.json --strict
 
       - name: Server smoke test (start server, upload fixture results with the CLI)

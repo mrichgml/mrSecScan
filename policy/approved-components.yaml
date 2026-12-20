@@ -154,6 +154,14 @@ components:
     pinned: v2.2.0
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Clippy (Rust 1.100.1 toolchain)
+    kind: tool
+    licence: MIT OR Apache-2.0
+    usage: separate_process (product engine, ADR 0018)
+    source: https://github.com/rust-lang/rust-clippy
+    pinned: Rust 1.100.1 / Clippy 0.1.100 (CI rustup toolchain; scanner image)
+    verified_by: Auto (agent)
+    verified_on: 2026-12-20
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

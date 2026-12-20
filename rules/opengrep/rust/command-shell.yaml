@@ -1,0 +1,18 @@
+rules:
+  - id: mrsecscan.rust.command-shell
+    languages: [rust]
+    severity: WARNING
+    message: >-
+      A command is passed to the shell with sh -c or bash -c. If any part comes from a user
+      this is command injection. Run a fixed program and pass arguments as a list.
+    metadata:
+      cwe: CWE-78
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/78.html]
+    patterns:
+      - pattern-either:
+          - pattern: Command::new("sh").arg("-c").arg($CMD)
+          - pattern: Command::new("bash").arg("-c").arg($CMD)
+          - pattern: Command::new("/bin/sh").arg("-c").arg($CMD)
+          - pattern: Command::new("/bin/bash").arg("-c").arg($CMD)
+      - pattern-not: Command::new("...").arg("-c").arg("...")
