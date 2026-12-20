@@ -5,10 +5,16 @@
 @using MrSecScan.Server.Api
 @inject AppDbContext Db
 @inject TriageService Triage
+@inject ProjectAccessService Access
 
 <PageTitle>@(_finding?.Title ?? "Finding")</PageTitle>
 
-@if (_finding is null)
+@if (_denied)
+{
+    <h1>No access</h1>
+    <p>You do not have access to this finding's project.</p>
+}
+else if (_finding is null)
 {
     <h1>Finding not found</h1>
 }
@@ -130,12 +136,14 @@ else
     // Static SSR can render the form before OnInitializedAsync finishes. A null model makes EditForm throw.
     private TriageInput Form => Input ??= new TriageInput();
     private Finding? _finding;
+    private bool _denied;
+    private bool _canTriage;
     private string _project = "?";
     private List<Finding> _duplicates = [];
     private List<TriageEvent> _history = [];
     private Dictionary<string, string[]>? _errors;
 
-    private bool CanTriage => HttpContext?.User.IsInRole(Roles.Triager) == true;
+    private bool CanTriage => _canTriage;
 
     protected override async Task OnInitializedAsync()
     {
@@ -190,6 +198,16 @@ else
             return;
         }
 
+        var user = HttpContext!.User;
+        if (!await Access.AllowsAsync(user, _finding.ProjectId, Roles.Viewer, default))
+        {
+            _denied = true;
+            _finding = null;
+            HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+
+        _canTriage = await Access.AllowsAsync(user, _finding.ProjectId, Roles.Triager, default);
         _project = await Db.Projects.AsNoTracking().Where(p => p.Id == _finding.ProjectId).Select(p => p.Name).FirstOrDefaultAsync() ?? "?";
         _duplicates = await Db.Findings.AsNoTracking().Where(f => f.DuplicateOfId == Id).OrderBy(f => f.Engine).ToListAsync();
         _history = await Db.TriageEvents.AsNoTracking().Where(t => t.FindingId == Id).OrderBy(t => t.At).ThenBy(t => t.Id).ToListAsync();

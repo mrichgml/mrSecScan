@@ -2,6 +2,40 @@ using MrSecScan.Server.Notifications;
 
 namespace MrSecScan.Server.Data;
 
+/// <summary>Who a project role grant applies to.</summary>
+public static class GrantSubjects
+{
+    public const string User = "user";
+    public const string Group = "group";
+    public const string ApiKey = "apiKey";
+
+    public static readonly IReadOnlyList<string> All = [User, Group, ApiKey];
+}
+
+/// <summary>
+/// An optional role on one project for an OIDC user, an OIDC group, or an API key.
+/// The caller's global role still applies when it is higher.
+/// </summary>
+public sealed class ProjectRoleGrant
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+
+    /// <summary><see cref="GrantSubjects"/>.</summary>
+    public required string SubjectKind { get; set; }
+
+    /// <summary>OIDC subject, group claim value, API key name, or database API key id.</summary>
+    public required string Subject { get; set; }
+
+    /// <summary>viewer, triager or admin.</summary>
+    public required string Role { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public required string CreatedBy { get; set; }
+}
+
 /// <summary>An API key created through the admin API. Only the SHA-256 hash is stored.</summary>
 public sealed class StoredApiKey
 {

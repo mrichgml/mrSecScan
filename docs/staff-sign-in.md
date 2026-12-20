@@ -25,6 +25,7 @@ Each role includes the ones below it in the table. On the API, GET and HEAD need
 | `/staff/findings/{id}` | One finding and its triage history, including the commit or changelist that introduced it and the one that fixed it. A triager sets a manual state with the same rules as `POST /api/findings/{id}/triage` (reason, future expiry for accepted risk, optional VEX justification). The change, including copies onto open duplicates, is recorded with the person's name |
 | `/staff/reports`, `/staff/reports/{id}` | Report inbox; triagers change status, write to the reporter (or an internal note), and start a reporting-clock case from the report |
 | `/staff/projects/{id}` | Project metrics, NOTICE and evidence pack download ([compliance-reports.md](compliance-reports.md)) |
+| `/staff/projects/{id}/access` | Project grants. An admin on that project adds or removes a grant for an OIDC user, group or API key |
 | `/staff/cases`, `/staff/cases/{id}` | Reporting clock: deadlines per stage, the draft text for each stage, record a submission, close the case |
 
 Starting a case from a report uses the same rules as `POST /api/regulatory-cases` with `vulnerabilityReportId`:
@@ -67,8 +68,38 @@ MrSecScan__Oidc__ViewerValues__0=engineering
 | `SessionHours` | 8 | Sliding session length (1 to 24) |
 | `AllowHttpAuthority` | false | Local test providers only |
 
-Someone who signs in without any mapped value sees "No access". In Docker Compose use the `OIDC_*` variables in
-`deploy/compose/docker-compose.yml`; in Helm the `oidc` values.
+Someone who signs in without any mapped value sees "No access", unless a project grant matches their subject or one
+of their groups. In Docker Compose use the `OIDC_*` variables in `deploy/compose/docker-compose.yml`; in Helm the
+`oidc` values.
+
+## Project grants
+
+Global roles are the fallback. With no grants, every viewer, triager and admin can use every project, as before.
+
+An admin on a project can grant a higher role on that project, or give access to someone who has no global role:
+
+| Subject kind | Subject |
+|---|---|
+| `user` | The person's OIDC `sub` |
+| `group` | A value of `RoleClaimType` (kept on the staff session even when it is not a global role) |
+| `apiKey` | The API key name, or the id of a key created with `POST /api/api-keys` |
+
+The effective role on a project is the higher of the global role and any matching grant. A grant does not remove a
+global role. To limit someone who already has a global viewer role, remove that global mapping and grant only the
+projects they should see.
+
+Reading a project needs viewer on it. Triage, scan upload and YouTrack sync need triager. YouTrack settings,
+notification settings and grant management need admin. Creating a project and the API key routes still need the
+global role.
+
+```
+GET    /api/projects/{id}/grants
+POST   /api/projects/{id}/grants          { "subjectKind": "group", "subject": "shop-team", "role": "triager" }
+DELETE /api/projects/{id}/grants/{grantId}
+```
+
+Reports and reporting-clock cases linked to a project follow that project's role. A report or case with no project
+is visible only to a global role.
 
 ## API key roles
 
@@ -87,4 +118,5 @@ If `role` is omitted, the new key is a `viewer`.
   (behind your reverse proxy, set `MrSecScan__Portal__TrustedProxies__0` so the scheme is known) so it is also `Secure`.
 - When you expose the public portal to the internet, you can keep `/staff` internal in the same way as `/api`
   (see [portal.md](portal.md)), or expose it too: it requires sign-in.
-- Per-project roles (who may see which project) are not done yet: roles apply to all projects.
+- Global roles apply to every project. Optional per-project grants can add access or raise a role on one project
+  (ADR 0020). A grant does not lower a global role.

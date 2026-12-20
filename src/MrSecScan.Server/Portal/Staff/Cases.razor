@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = Policies.StaffViewer)]
 @layout StaffLayout
 @inject RegulatoryCaseService Service
+@inject ProjectAccessService Access
 
 <PageTitle>Reporting clock</PageTitle>
 
@@ -23,7 +24,20 @@ else
     [SupplyParameterFromQuery]
     private bool All { get; set; }
 
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private List<CaseSummaryDto> _cases = [];
 
-    protected override async Task OnInitializedAsync() => _cases = await Service.ListAsync(!All, default);
+    protected override async Task OnInitializedAsync()
+    {
+        var cases = await Service.ListAsync(!All, default);
+        foreach (var item in cases)
+        {
+            if (await Access.CanSeeLinkedAsync(HttpContext!.User, item.ProjectId, Roles.Viewer, default))
+            {
+                _cases.Add(item);
+            }
+        }
+    }
 }

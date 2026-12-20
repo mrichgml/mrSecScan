@@ -146,12 +146,15 @@ public static class StaffAuthentication
             });
         }
 
-        services.AddSingleton<IAuthorizationHandler, ApiAccessRequirement>();
+        services.AddScoped<ProjectAccessService>();
+        services.AddScoped<IAuthorizationHandler, ApiAccessHandler>();
+        services.AddScoped<IAuthorizationHandler, StaffAccessHandler>();
+        services.AddScoped<IAuthorizationHandler, StaffTriagerHandler>();
         services.AddAuthorizationBuilder()
             .AddPolicy(Policies.Api, p => p.AddAuthenticationSchemes(ApiKeyAuthenticationHandler.SchemeName).RequireAuthenticatedUser().AddRequirements(new ApiAccessRequirement()))
             .AddPolicy(Policies.ApiAdmin, p => p.AddAuthenticationSchemes(ApiKeyAuthenticationHandler.SchemeName).RequireRole(Roles.Admin))
-            .AddPolicy(Policies.StaffViewer, p => p.AddAuthenticationSchemes(CookieScheme).RequireRole(Roles.Viewer))
-            .AddPolicy(Policies.StaffTriager, p => p.AddAuthenticationSchemes(CookieScheme).RequireRole(Roles.Triager));
+            .AddPolicy(Policies.StaffViewer, p => p.AddAuthenticationSchemes(CookieScheme).RequireAuthenticatedUser().AddRequirements(new StaffAccessRequirement()))
+            .AddPolicy(Policies.StaffTriager, p => p.AddAuthenticationSchemes(CookieScheme).RequireAuthenticatedUser().AddRequirements(new StaffTriagerRequirement()));
         return services;
     }
 
@@ -170,6 +173,12 @@ public static class StaffAuthentication
         {
             claims.Add(new Claim(ClaimTypes.Email, email));
         }
+
+        var groups = external.FindAll(options.RoleClaimType).Select(c => c.Value)
+            .Concat(external.FindAll(AccessClaims.Group).Select(c => c.Value))
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Distinct(StringComparer.Ordinal);
+        claims.AddRange(groups.Select(g => new Claim(AccessClaims.Group, g)));
 
         var already = external.FindAll(ClaimTypes.Role).Select(c => c.Value).Where(Roles.All.Contains);
         var mapped = options.MapRoles(external.FindAll(options.RoleClaimType).Select(c => c.Value)).Concat(already).Distinct(StringComparer.Ordinal);

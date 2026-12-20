@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = Policies.StaffViewer)]
 @layout StaffLayout
 @inject ReportService Service
+@inject ProjectAccessService Access
 
 <PageTitle>Vulnerability reports</PageTitle>
 
@@ -35,8 +36,20 @@ else
     [SupplyParameterFromQuery]
     private string? Status { get; set; }
 
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private List<ReportSummaryDto> _reports = [];
 
     protected override async Task OnInitializedAsync()
-        => _reports = await Service.ListAsync(Status == "all" ? null : "open", default);
+    {
+        var reports = await Service.ListAsync(Status == "all" ? null : "open", default);
+        foreach (var report in reports)
+        {
+            if (await Access.CanSeeLinkedAsync(HttpContext!.User, report.ProjectId, Roles.Viewer, default))
+            {
+                _reports.Add(report);
+            }
+        }
+    }
 }

@@ -3,6 +3,7 @@
 @layout StaffLayout
 @using MrSecScan.Server.Sbom
 @inject ComponentInventoryService Inventory
+@inject ProjectAccessService Access
 
 <PageTitle>Components</PageTitle>
 
@@ -57,6 +58,9 @@ else if (Purl is not null)
     [SupplyParameterFromQuery]
     private string? Purl { get; set; }
 
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private string? _error;
     private IReadOnlyList<ComponentUse> _matches = [];
 
@@ -72,6 +76,8 @@ else if (Purl is not null)
             return;
         }
 
-        _matches = await Inventory.SearchAsync(query!, default);
+        var matches = await Inventory.SearchAsync(query!, default);
+        var visible = await Access.VisibleProjectIdsAsync(HttpContext!.User, default);
+        _matches = visible is null ? matches : matches.Where(m => visible.Contains(m.ProjectId)).ToList();
     }
 }

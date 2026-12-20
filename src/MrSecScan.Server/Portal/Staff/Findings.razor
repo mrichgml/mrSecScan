@@ -3,6 +3,7 @@
 @layout StaffLayout
 @using Microsoft.EntityFrameworkCore
 @inject AppDbContext Db
+@inject ProjectAccessService Access
 
 <PageTitle>Findings</PageTitle>
 
@@ -132,6 +133,9 @@ else
 
     private string StateFilter => string.IsNullOrEmpty(State) ? "open" : State;
 
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
     private List<(Guid Id, string Name)> _projects = [];
     private List<string> _engines = [];
     private List<FindingRow> _rows = [];
@@ -139,9 +143,18 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        var user = HttpContext!.User;
+        var visible = await Access.VisibleProjectIdsAsync(user, default);
         _projects = (await Db.Projects.AsNoTracking().OrderBy(p => p.Name).Select(p => new { p.Id, p.Name }).ToListAsync())
+            .Where(p => visible is null || visible.Contains(p.Id))
             .Select(p => (p.Id, p.Name)).ToList();
-        _engines = await Db.Findings.AsNoTracking().Select(f => f.Engine).Distinct().OrderBy(e => e).ToListAsync();
+        var engineQuery = Db.Findings.AsNoTracking().AsQueryable();
+        if (visible is not null)
+        {
+            engineQuery = engineQuery.Where(f => visible.Contains(f.ProjectId));
+        }
+
+        _engines = await engineQuery.Select(f => f.Engine).Distinct().OrderBy(e => e).ToListAsync();
 
         Guid? projectId = null;
         if (!string.IsNullOrEmpty(Project))
@@ -153,6 +166,13 @@ else
             }
 
             projectId = parsed;
+            if (!await Access.AllowsAsync(user, parsed, Roles.Viewer, default)
+                && await Db.Projects.AnyAsync(p => p.Id == parsed))
+            {
+                HttpContext.Response.StatusCode = StatusCodes.Status403Forbidden;
+                _error = "You do not have access to this project.";
+                return;
+            }
         }
 
         if (!string.IsNullOrEmpty(Severity) && !Severities.All.Contains(Severity))
@@ -168,6 +188,11 @@ else
         }
 
         var query = Db.Findings.AsNoTracking().Where(f => f.DuplicateOfId == null);
+        if (visible is not null)
+        {
+            query = query.Where(f => visible.Contains(f.ProjectId));
+        }
+
         if (projectId is { } id)
         {
             query = query.Where(f => f.ProjectId == id);

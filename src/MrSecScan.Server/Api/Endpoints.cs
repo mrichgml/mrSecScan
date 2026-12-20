@@ -31,7 +31,7 @@ public static class Endpoints
 
         var api = app.MapGroup("/api").RequireAuthorization(Policies.Api);
 
-        api.MapGet("/components", async (string? purl, ComponentInventoryService inventory, CancellationToken ct) =>
+        api.MapGet("/components", async (string? purl, ComponentInventoryService inventory, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             if (!PurlQuery.TryParse(purl, out var query, out var error))
             {
@@ -39,14 +39,34 @@ public static class Endpoints
             }
 
             var matches = await inventory.SearchAsync(query!, ct).ConfigureAwait(false);
+            var visible = await access.VisibleProjectIdsAsync(user, ct).ConfigureAwait(false);
+            if (visible is not null)
+            {
+                matches = matches.Where(m => visible.Contains(m.ProjectId)).ToList();
+            }
+
             return Results.Ok(matches.Select(m => new ComponentUseDto(m.ProjectId, m.Project, m.Name, m.Version, m.Purl, m.Licence, m.Scope, m.ScanId, m.Commit)));
         });
 
-        api.MapGet("/projects", async (AppDbContext db, CancellationToken ct) =>
-            await db.Projects.OrderBy(p => p.Name).Select(p => ToDto(p)).ToListAsync(ct).ConfigureAwait(false));
-
-        api.MapPost("/projects", async (CreateProjectRequest request, AppDbContext db, CancellationToken ct) =>
+        api.MapGet("/projects", async (AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var projects = await db.Projects.OrderBy(p => p.Name).ToListAsync(ct).ConfigureAwait(false);
+            var visible = await access.VisibleProjectIdsAsync(user, ct).ConfigureAwait(false);
+            if (visible is not null)
+            {
+                projects = projects.Where(p => visible.Contains(p.Id)).ToList();
+            }
+
+            return Results.Ok(projects.Select(ToDto));
+        });
+
+        api.MapPost("/projects", async (CreateProjectRequest request, AppDbContext db, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            if (!ProjectAccessService.HasGlobal(user, Roles.Triager))
+            {
+                return Results.Forbid();
+            }
+
             if (string.IsNullOrWhiteSpace(request.Name) || request.Name.Length > 200)
             {
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Name is required (max 200 characters)."] });
@@ -69,10 +89,18 @@ public static class Endpoints
             return Results.Created($"/api/projects/{project.Id}", ToDto(project));
         });
 
-        api.MapGet("/projects/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Projects.FindAsync([id], ct).ConfigureAwait(false) is { } p ? Results.Ok(ToDto(p)) : Results.NotFound());
+        api.MapGet("/projects/{id:guid}", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
 
-        api.MapPost("/scans", async (UploadScanRequest request, AppDbContext db, ScanIngestionService ingestion, ClaimsPrincipal user, CancellationToken ct) =>
+            return await access.AllowsAsync(user, id, Roles.Viewer, ct).ConfigureAwait(false) ? Results.Ok(ToDto(project)) : Results.Forbid();
+        });
+
+        api.MapPost("/scans", async (UploadScanRequest request, AppDbContext db, ScanIngestionService ingestion, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(request.Project) || request.Project.Length > 200 || string.IsNullOrWhiteSpace(request.Sarif))
             {
@@ -95,7 +123,25 @@ public static class Endpoints
                 return Results.BadRequest(new { error = "Invalid SARIF or SBOM: " + ex.Message });
             }
 
+            var existing = await db.Projects.AsNoTracking().FirstOrDefaultAsync(p => p.Name == request.Project, ct).ConfigureAwait(false);
+            if (existing is null)
+            {
+                if (!ProjectAccessService.HasGlobal(user, Roles.Triager))
+                {
+                    return Results.Forbid();
+                }
+            }
+            else if (!await access.AllowsAsync(user, existing.Id, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var project = await GetOrCreateProjectAsync(db, request.Project, ct).ConfigureAwait(false);
+            if (!await access.AllowsAsync(user, project.Id, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var branch = BranchNames.Normalize(request.Branch ?? project.DefaultBranch);
             if (branch is null || branch.Length > BranchNames.MaxLength)
             {
@@ -106,12 +152,17 @@ public static class Endpoints
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
         }).DisableAntiforgery();
 
-        api.MapPut("/projects/{id:guid}/youtrack", async (Guid id, YouTrackSettingsRequest request, AppDbContext db, CancellationToken ct) =>
+        api.MapPut("/projects/{id:guid}/youtrack", async (Guid id, YouTrackSettingsRequest request, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
             if (project is null)
             {
                 return Results.NotFound();
+            }
+
+            if (!await access.AllowsAsync(user, id, Roles.Admin, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
             }
 
             var minSeverity = request.MinSeverity ?? "high";
@@ -129,14 +180,19 @@ public static class Endpoints
             project.YouTrackMinSeverity = minSeverity;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(project));
-        }).RequireAuthorization(Policies.ApiAdmin);
+        });
 
-        api.MapPut("/projects/{id:guid}/notifications", async (Guid id, NotificationSettingsRequest request, AppDbContext db, Microsoft.Extensions.Options.IOptionsMonitor<NotificationOptions> options, CancellationToken ct) =>
+        api.MapPut("/projects/{id:guid}/notifications", async (Guid id, NotificationSettingsRequest request, AppDbContext db, Microsoft.Extensions.Options.IOptionsMonitor<NotificationOptions> options, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
             if (project is null)
             {
                 return Results.NotFound();
+            }
+
+            if (!await access.AllowsAsync(user, id, Roles.Admin, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
             }
 
             var url = string.IsNullOrWhiteSpace(request.WebhookUrl) ? null : request.WebhookUrl.Trim();
@@ -163,34 +219,62 @@ public static class Endpoints
             project.NotificationWebhookFormat = format;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(project));
-        }).RequireAuthorization(Policies.ApiAdmin);
+        });
 
-        api.MapPost("/notifications/digest", async (NotificationDispatcher dispatcher, CancellationToken ct) =>
-            Results.Ok(new { sent = await dispatcher.SendDigestAsync(ct).ConfigureAwait(false) }));
+        api.MapPost("/notifications/digest", async (NotificationDispatcher dispatcher, ClaimsPrincipal user, CancellationToken ct) =>
+            ProjectAccessService.HasGlobal(user, Roles.Triager)
+                ? Results.Ok(new { sent = await dispatcher.SendDigestAsync(ct).ConfigureAwait(false) })
+                : Results.Forbid());
 
-        api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, CancellationToken ct) =>
+        api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (!await access.AllowsAsync(user, id, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             if (!options.CurrentValue.IsConfigured)
             {
                 return Results.Problem("YouTrack is not configured on this server (MrSecScan:YouTrack:BaseUrl and Token).", statusCode: 409);
             }
 
-            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
-            return project is null ? Results.NotFound() : Results.Ok(await sync.SyncAsync(project, ct).ConfigureAwait(false));
+            return Results.Ok(await sync.SyncAsync(project, ct).ConfigureAwait(false));
         });
 
-        api.MapGet("/projects/{id:guid}/scans", async (Guid id, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
-            await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).ThenByDescending(s => s.Id)
+        api.MapGet("/projects/{id:guid}/scans", async (Guid id, int? skip, int? take, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            if (await db.Projects.AnyAsync(p => p.Id == id, ct).ConfigureAwait(false)
+                && !await access.AllowsAsync(user, id, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            return Results.Ok(await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).ThenByDescending(s => s.Id)
                 .Skip(Math.Max(skip ?? 0, 0)).Take(Math.Clamp(take ?? 100, 1, 500))
                 .Select(s => new ScanDto(s.Id, s.ProjectId, s.Branch, s.Commit, s.UploadedAt, s.UploadedBy, s.Engines, s.TotalFindings, s.NewFindings, s.FixedFindings, s.ReopenedFindings, s.Sbom != null))
                 .ToListAsync(ct).ConfigureAwait(false));
+        });
 
-        api.MapGet("/scans/{id:guid}/sarif", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Scans.Where(s => s.Id == id).Select(s => s.Sarif).FirstOrDefaultAsync(ct).ConfigureAwait(false) is { } sarif
-                ? Results.Text(sarif, "application/sarif+json")
-                : Results.NotFound());
+        api.MapGet("/scans/{id:guid}/sarif", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var scan = await db.Scans.AsNoTracking().Where(s => s.Id == id).Select(s => new { s.ProjectId, s.Sarif }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (scan is null)
+            {
+                return Results.NotFound();
+            }
 
-        api.MapGet("/scans/{id:guid}/sbom", async (Guid id, string? format, AppDbContext db, CancellationToken ct) =>
+            return await access.AllowsAsync(user, scan.ProjectId, Roles.Viewer, ct).ConfigureAwait(false)
+                ? Results.Text(scan.Sarif, "application/sarif+json")
+                : Results.Forbid();
+        });
+
+        api.MapGet("/scans/{id:guid}/sbom", async (Guid id, string? format, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             format = string.IsNullOrEmpty(format) ? "cyclonedx" : format.ToLowerInvariant();
             if (format is not ("cyclonedx" or "spdx"))
@@ -198,11 +282,18 @@ public static class Endpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["format"] = ["Format must be cyclonedx or spdx."] });
             }
 
-            var sbom = await db.Scans.Where(s => s.Id == id).Select(s => s.Sbom).FirstOrDefaultAsync(ct).ConfigureAwait(false);
-            if (sbom is null)
+            var scan = await db.Scans.AsNoTracking().Where(s => s.Id == id).Select(s => new { s.ProjectId, s.Sbom }).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (scan is null || scan.Sbom is null)
             {
                 return Results.NotFound();
             }
+
+            if (!await access.AllowsAsync(user, scan.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            var sbom = scan.Sbom;
 
             if (format == "cyclonedx")
             {
@@ -219,8 +310,14 @@ public static class Endpoints
             }
         });
 
-        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, string? path, bool? includeDuplicates, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
+        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, string? path, bool? includeDuplicates, int? skip, int? take, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            if (await db.Projects.AnyAsync(p => p.Id == id, ct).ConfigureAwait(false)
+                && !await access.AllowsAsync(user, id, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var query = db.Findings.Where(f => f.ProjectId == id);
             if (includeDuplicates != true)
             {
@@ -251,14 +348,24 @@ public static class Endpoints
                 query = query.Where(f => f.Path == path);
             }
 
-            return await query.OrderBy(f => f.Severity == "critical" ? 0 : f.Severity == "high" ? 1 : f.Severity == "medium" ? 2 : f.Severity == "low" ? 3 : 4)
+            return Results.Ok(await query.OrderBy(f => f.Severity == "critical" ? 0 : f.Severity == "high" ? 1 : f.Severity == "medium" ? 2 : f.Severity == "low" ? 3 : 4)
                 .ThenBy(f => f.Path).ThenBy(f => f.Line)
                 .Skip(Math.Max(skip ?? 0, 0)).Take(Math.Clamp(take ?? 100, 1, 500))
-                .Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false);
+                .Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false));
         });
 
-        api.MapGet("/projects/{id:guid}/vex", async (Guid id, string? format, VexService vex, IOptions<VexOptions> options, CancellationToken ct) =>
+        api.MapGet("/projects/{id:guid}/vex", async (Guid id, string? format, VexService vex, IOptions<VexOptions> options, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            if (!await db.Projects.AnyAsync(p => p.Id == id, ct).ConfigureAwait(false))
+            {
+                return Results.NotFound();
+            }
+
+            if (!await access.AllowsAsync(user, id, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             format = string.IsNullOrEmpty(format) ? "cyclonedx" : format.ToLowerInvariant();
             if (format is not ("cyclonedx" or "csaf"))
             {
@@ -276,9 +383,15 @@ public static class Endpoints
                 : Results.Text(CycloneDxVexWriter.Write(input), CycloneDxVexWriter.MediaType);
         });
 
-        api.MapGet("/accepted-risks", async (int? expiringWithinDays, AppDbContext db, TimeProvider clock, CancellationToken ct) =>
+        api.MapGet("/accepted-risks", async (int? expiringWithinDays, AppDbContext db, TimeProvider clock, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
             var query = db.Findings.Where(f => f.State == FindingStates.AcceptedRisk);
+            var visible = await access.VisibleProjectIdsAsync(user, ct).ConfigureAwait(false);
+            if (visible is not null)
+            {
+                query = query.Where(f => visible.Contains(f.ProjectId));
+            }
+
             if (expiringWithinDays is { } days)
             {
                 var until = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime).AddDays(Math.Max(days, 0));
@@ -289,21 +402,68 @@ public static class Endpoints
                 .Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false);
         });
 
-        api.MapPost("/accepted-risks/check", async (RiskExpiryService service, CancellationToken ct) =>
-            Results.Ok(await service.RunAsync(ct).ConfigureAwait(false)));
+        api.MapPost("/accepted-risks/check", async (RiskExpiryService service, ClaimsPrincipal user, CancellationToken ct) =>
+            ProjectAccessService.HasGlobal(user, Roles.Triager)
+                ? Results.Ok(await service.RunAsync(ct).ConfigureAwait(false))
+                : Results.Forbid());
 
-        api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Findings.FindAsync([id], ct).ConfigureAwait(false) is { } f ? Results.Ok(ToDto(f)) : Results.NotFound());
-
-        api.MapGet("/findings/{id:guid}/duplicates", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Findings.Where(f => f.DuplicateOfId == id).OrderBy(f => f.Engine).Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false));
-
-        api.MapGet("/findings/{id:guid}/history", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.TriageEvents.Where(t => t.FindingId == id).OrderBy(t => t.At).ThenBy(t => t.Id)
-                .Select(t => new TriageEventDto(t.FromState, t.ToState, t.Actor, t.Reason, t.At)).ToListAsync(ct).ConfigureAwait(false));
-
-        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, TriageService triage, ClaimsPrincipal user, CancellationToken ct) =>
+        api.MapGet("/findings/{id:guid}", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var finding = await db.Findings.FindAsync([id], ct).ConfigureAwait(false);
+            if (finding is null)
+            {
+                return Results.NotFound();
+            }
+
+            return await access.AllowsAsync(user, finding.ProjectId, Roles.Viewer, ct).ConfigureAwait(false) ? Results.Ok(ToDto(finding)) : Results.Forbid();
+        });
+
+        api.MapGet("/findings/{id:guid}/duplicates", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var finding = await db.Findings.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
+            if (finding is null)
+            {
+                return Results.Ok(Array.Empty<FindingDto>());
+            }
+
+            if (!await access.AllowsAsync(user, finding.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            return Results.Ok(await db.Findings.Where(f => f.DuplicateOfId == id).OrderBy(f => f.Engine).Select(f => ToDto(f)).ToListAsync(ct).ConfigureAwait(false));
+        });
+
+        api.MapGet("/findings/{id:guid}/history", async (Guid id, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var finding = await db.Findings.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
+            if (finding is null)
+            {
+                return Results.Ok(Array.Empty<TriageEventDto>());
+            }
+
+            if (!await access.AllowsAsync(user, finding.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            return Results.Ok(await db.TriageEvents.Where(t => t.FindingId == id).OrderBy(t => t.At).ThenBy(t => t.Id)
+                .Select(t => new TriageEventDto(t.FromState, t.ToState, t.Actor, t.Reason, t.At)).ToListAsync(ct).ConfigureAwait(false));
+        });
+
+        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, TriageService triage, AppDbContext db, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var finding = await db.Findings.AsNoTracking().FirstOrDefaultAsync(f => f.Id == id, ct).ConfigureAwait(false);
+            if (finding is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (!await access.AllowsAsync(user, finding.ProjectId, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var result = await triage.ApplyAsync(id, request, Actor(user), ct).ConfigureAwait(false);
             if (result.NotFound)
             {

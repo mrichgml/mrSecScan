@@ -32,14 +32,50 @@ public static class PortalEndpoints
 
         var api = app.MapGroup("/api/reports").RequireAuthorization(Policies.Api);
 
-        api.MapGet("/", async (string? status, ReportService reports, CancellationToken ct) =>
-            await reports.ListAsync(status, ct).ConfigureAwait(false));
-
-        api.MapGet("/{id:guid}", async (Guid id, ReportService reports, CancellationToken ct) =>
-            await reports.GetAsync(id, ct).ConfigureAwait(false) is { } dto ? Results.Ok(dto) : Results.NotFound());
-
-        api.MapPost("/{id:guid}", async (Guid id, ReportUpdateRequest request, ReportService reports, ClaimsPrincipal user, CancellationToken ct) =>
+        api.MapGet("/", async (string? status, ReportService reports, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
         {
+            var list = await reports.ListAsync(status, ct).ConfigureAwait(false);
+            var visible = new List<ReportSummaryDto>();
+            foreach (var report in list)
+            {
+                if (await access.CanSeeLinkedAsync(user, report.ProjectId, Roles.Viewer, ct).ConfigureAwait(false))
+                {
+                    visible.Add(report);
+                }
+            }
+
+            return Results.Ok(visible);
+        });
+
+        api.MapGet("/{id:guid}", async (Guid id, ReportService reports, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var dto = await reports.GetAsync(id, ct).ConfigureAwait(false);
+            if (dto is null)
+            {
+                return Results.NotFound();
+            }
+
+            return await access.CanSeeLinkedAsync(user, dto.ProjectId, Roles.Viewer, ct).ConfigureAwait(false) ? Results.Ok(dto) : Results.Forbid();
+        });
+
+        api.MapPost("/{id:guid}", async (Guid id, ReportUpdateRequest request, ReportService reports, ProjectAccessService access, ClaimsPrincipal user, CancellationToken ct) =>
+        {
+            var current = await reports.GetAsync(id, ct).ConfigureAwait(false);
+            if (current is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (!await access.CanSeeLinkedAsync(user, current.ProjectId, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
+            if (request.ProjectId is { } linked && !await access.AllowsAsync(user, linked, Roles.Triager, ct).ConfigureAwait(false))
+            {
+                return Results.Forbid();
+            }
+
             var result = await reports.UpdateAsync(id, request, user.Identity?.Name ?? "unknown", ct).ConfigureAwait(false);
             return result.NotFound ? Results.NotFound()
                 : result.Errors.Count > 0 ? Results.ValidationProblem(result.Errors)

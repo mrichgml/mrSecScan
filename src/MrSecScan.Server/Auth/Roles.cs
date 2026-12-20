@@ -42,18 +42,23 @@ public static class Policies
 }
 
 /// <summary>Read-only methods need <see cref="Roles.Viewer"/>; changes need <see cref="Roles.Triager"/>.</summary>
-public sealed class ApiAccessRequirement : AuthorizationHandler<ApiAccessRequirement>, IAuthorizationRequirement
+public sealed class ApiAccessRequirement : IAuthorizationRequirement;
+
+/// <summary>
+/// A global role is enough. Otherwise a project grant of the needed level lets the request reach the handler,
+/// which checks the project named by the route.
+/// </summary>
+public sealed class ApiAccessHandler(ProjectAccessService access) : AuthorizationHandler<ApiAccessRequirement>
 {
-    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, ApiAccessRequirement requirement)
+    protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, ApiAccessRequirement requirement)
     {
         ArgumentNullException.ThrowIfNull(context);
         var method = context.Resource is HttpContext http ? http.Request.Method : HttpMethods.Post;
         var needed = HttpMethods.IsGet(method) || HttpMethods.IsHead(method) ? Roles.Viewer : Roles.Triager;
-        if (context.User.IsInRole(needed))
+        if (ProjectAccessService.HasGlobal(context.User, needed)
+            || await access.HasGrantAtLeastAsync(context.User, needed, CancellationToken.None).ConfigureAwait(false))
         {
             context.Succeed(requirement);
         }
-
-        return Task.CompletedTask;
     }
 }

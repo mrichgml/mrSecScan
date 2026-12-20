@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Windows cppcheck PATH selection (`cursor/windows-cli`).
+Last updated: 2026-12-20 by Auto (Composer), per-project role grants (`cursor/project-roles`).
 
 ## Current phase
 
@@ -41,7 +41,8 @@ Done on main: Perforce classic depot paths as the TeamCity branch, and `upload -
 Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
 Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder (PR 40).
 Done on main: pull-request CI jobs run only when their files change, and superseded PR runs are cancelled (PR 41).
-In review: Windows CLI path handling and a windows-2025 CI job, on branch `cursor/windows-cli`.
+Done on main: Windows CLI path handling and a windows-2025 CI job (PR 42).
+In review: optional per-project role grants for OIDC users, groups and API keys, on branch `cursor/project-roles`.
 
 ## Owner requirements (do not drop)
 
@@ -124,7 +125,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only). NOTICE generation done in step 4 (components and licences; copyright lines still manual).
 - [x] Server API + PostgreSQL schema (`src/MrSecScan.Server`, EF Core 10 + Npgsql, migrations at start-up): projects, scans (SARIF/SBOM stored as jsonb), findings keyed by fingerprint, append-only triage history. Default-branch scans mark fixed/reopened (only for engines that ran); branch scans never fix. Triage API with reason/expiry rules. API-key auth (SHA-256 hashes in config). ADR 0007, `docs/server.md`.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
-- [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
+- [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Optional per-project grants are in ADR 0020; global roles remain the fallback.
 - [x] API key management (create/revoke via API with hashed storage in DB). Admin routes `GET`/`POST /api/api-keys` and `POST /api/api-keys/{id}/revoke`. The database stores only the SHA-256 hash. The plaintext key is returned once, on creation. Configuration keys keep working. Migration `ApiKeys`.
 - [ ] Move stored SARIF/SBOM to object storage with retention.
 - [x] Scan list paging. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default take 100, maximum 500), newest first.
@@ -174,7 +175,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
 - [x] Staff sign-in (ADR 0017, `docs/staff-sign-in.md`): OIDC code flow + PKCE for people (cookie limited to `/staff`), three global roles (viewer, triager, admin) mapped from provider claims, API keys get a role (unset = admin), API policy GET=viewer / other=triager / YouTrack settings=admin. Staff pages: dashboard (cases, reports, open findings per project), report inbox with update form, reporting-clock cases with drafts, submissions and closing. Tests run the full code flow against an in-process fake provider (6 new tests; 231 pass locally).
 - [x] Findings browser (`/staff/findings`, filters for project, severity, state and engine), triage on `/staff/findings/{id}` with the same rules and audit trail as the API, and a "Start reporting-clock case" button on a portal report. Tests sign in through the fake OIDC provider.
-- [ ] Per-project roles; open and edit reporting-clock cases from the staff pages.
+- [x] Per-project roles. Optional grants (viewer, triager, admin) for an OIDC user, group or API key. The effective role is the higher of the global role and a matching grant. Enforced on project-scoped API routes and staff pages. Admins manage grants at `/api/projects/{id}/grants` and `/staff/projects/{id}/access`. Migration `ProjectRoleGrants`. ADR 0020.
+- [ ] Open and edit reporting-clock cases from the staff pages.
 - [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
 - [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
@@ -201,7 +203,7 @@ See `docs/roadmap.md`.
 
 ## Known risks and gaps
 
-- Roles are global (no per-project access control yet). Expose only the public portal paths to the internet (docs/portal.md).
+- A global role still applies to every project. A grant can add or raise access on one project; it does not lower a global role. Expose only the public portal paths to the internet (docs/portal.md).
 - C++ depth vs Coverity (inter-procedural analysis) — mitigated by Clang SA, CodeChecker CTU later.
 - No open equivalent of Black Duck snippet knowledge base — ScanCode file-level detection only.
 - F# security analysis is thin: FSharpLint covers defect and exception-handling rules, not taint-style injection. Opengrep has no F# language support.
@@ -211,6 +213,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Per-project role grants on `cursor/project-roles`. Optional grants give an OIDC user (`sub`), a group claim value, or an API key a viewer, triager or admin role on one project. The effective role is the higher of that grant and the caller's global role, so installs with no grants behave as before. Project-scoped API routes and staff pages check the effective role. Admins manage grants through the API and `/staff/projects/{id}/access`. Migration `ProjectRoleGrants`. ADR 0020. Local Release run with PostgreSQL: 336 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check).
 
 - **2026-12-20** — Windows CLI CI on `cursor/windows-cli`: the `windows-cli` job failed because `PATHEXT` selected Strawberry Perl's cppcheck 2.14.0 at `C:\Strawberry\c\bin\cppcheck.exe`. That build answers `--version` and then exits with `Failed to load library configuration file 'std.cfg'`. The adapter now probes each cppcheck on `PATH` and uses the first one that can load `std.cfg`. The windows-2025 job installs the official Cppcheck 2.14.0 MSI and checks it against `tools/ci/cppcheck-2.14.0-windows.sha256` (`df27b2346d941d7c502b3a95b10ffb0dff9e06b6063f5c282452fadd8a78f54b`, downloaded from the GitHub release on 2026-12-20). Local Release run: 329 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check). The cppcheck fixture test passed against cppcheck 2.13.0.
 
