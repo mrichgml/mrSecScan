@@ -1,0 +1,24 @@
+rules:
+  - id: mrsecscan.java.ssrf-url
+    languages: [java]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input reaches a URL open or HTTP client call. An attacker can make the server
+      request internal addresses (SSRF). Allow-list hosts and reject private and link-local
+      addresses.
+    metadata:
+      cwe: CWE-918
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/918.html]
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: System.getenv(...)
+    pattern-sinks:
+      - pattern: new URL(...).openConnection()
+      - pattern: new URL(...).openStream()
+      - pattern: new URL(...)
+      - pattern: $C.send(...)
+      - pattern: $C.sendAsync(...)
+      - pattern: Request.Get(...)

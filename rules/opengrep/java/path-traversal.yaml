@@ -1,0 +1,29 @@
+rules:
+  - id: mrsecscan.java.path-traversal
+    languages: [java]
+    severity: ERROR
+    mode: taint
+    message: >-
+      Untrusted input is used in a file path. An attacker can read or write files outside the
+      intended directory. Resolve the canonical path and check it stays under the base directory.
+    metadata:
+      cwe: CWE-22
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/22.html]
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: System.getenv(...)
+    pattern-sanitizers:
+      - pattern: $P.getFileName()
+      - pattern: new File(...).getName()
+    pattern-sinks:
+      - pattern: new File(...)
+      - pattern: new FileInputStream(...)
+      - pattern: new FileOutputStream(...)
+      - pattern: new FileReader(...)
+      - pattern: new FileWriter(...)
+      - pattern: Paths.get(...)
+      - pattern: Path.of(...)
+      - pattern: Files.readAllBytes(...)
+      - pattern: Files.newInputStream(...)

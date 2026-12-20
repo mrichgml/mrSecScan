@@ -1,0 +1,26 @@
+rules:
+  - id: mrsecscan.cpp.xxe-libxml2
+    languages: [c, cpp]
+    severity: ERROR
+    message: >-
+      libxml2 is asked to substitute entities (XML_PARSE_NOENT) or is used without XML_PARSE_NONET.
+      Untrusted XML can then read local files or make network requests (XXE). Parse with
+      XML_PARSE_NONET and without XML_PARSE_NOENT.
+    metadata:
+      cwe: CWE-611
+      mrsecscan-severity: high
+      references: [https://cheatsheetseries.owasp.org/cheatsheets/XML_External_Entity_Prevention_Cheat_Sheet.html]
+    pattern-either:
+      - pattern: xmlReadFile(..., XML_PARSE_NOENT)
+      - pattern: xmlReadMemory(..., XML_PARSE_NOENT)
+      - pattern: xmlReadDoc(..., XML_PARSE_NOENT)
+      - pattern: xmlCtxtReadFile(..., XML_PARSE_NOENT)
+      - pattern: xmlCtxtReadMemory(..., XML_PARSE_NOENT)
+      - pattern: xmlParseFile(...)
+      - pattern: xmlParseMemory(...)
+      - patterns:
+          - pattern: xmlReadFile($FILE, $ENC, $OPTS)
+          - pattern-not: xmlReadFile($FILE, $ENC, XML_PARSE_NONET)
+      - patterns:
+          - pattern: xmlReadMemory($BUF, $SIZE, $URL, $ENC, $OPTS)
+          - pattern-not: xmlReadMemory($BUF, $SIZE, $URL, $ENC, XML_PARSE_NONET)

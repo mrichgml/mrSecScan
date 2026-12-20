@@ -1,0 +1,40 @@
+rules:
+  - id: mrsecscan.java.insecure-deserialization
+    languages: [java]
+    severity: ERROR
+    message: >-
+      ObjectInputStream.readObject or XMLDecoder.readObject rebuilds arbitrary types from the
+      stream. Untrusted input can lead to remote code execution. Use a data-only format and
+      allow-list classes with ObjectInputFilter.
+    metadata:
+      cwe: CWE-502
+      mrsecscan-severity: critical
+      references: [https://cheatsheetseries.owasp.org/cheatsheets/Deserialization_Cheat_Sheet.html]
+    pattern-either:
+      - pattern: new ObjectInputStream(...).readObject()
+      - pattern: new ObjectInputStream(...).readUnshared()
+      - pattern: new XMLDecoder(...).readObject()
+      - patterns:
+          - pattern: $OIS.readObject()
+          - pattern-either:
+              - pattern-inside: |
+                  try (ObjectInputStream $OIS = ...) { ... }
+              - pattern-inside: |
+                  ObjectInputStream $OIS = ...;
+                  ...
+      - patterns:
+          - pattern: $OIS.readUnshared()
+          - pattern-either:
+              - pattern-inside: |
+                  try (ObjectInputStream $OIS = ...) { ... }
+              - pattern-inside: |
+                  ObjectInputStream $OIS = ...;
+                  ...
+      - patterns:
+          - pattern: $DEC.readObject()
+          - pattern-either:
+              - pattern-inside: |
+                  try (XMLDecoder $DEC = ...) { ... }
+              - pattern-inside: |
+                  XMLDecoder $DEC = ...;
+                  ...

@@ -1,0 +1,15 @@
+rules:
+  - id: mrsecscan.java.jackson-default-typing
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Jackson default typing embeds class names in JSON, so untrusted input can instantiate
+      dangerous types. Keep default typing off, or use a PolymorphicTypeValidator that allow-lists
+      types.
+    metadata:
+      cwe: CWE-502
+      mrsecscan-severity: high
+      references: [https://cowtowncoder.medium.com/on-jackson-cves-dont-panic-here-is-what-you-need-to-know-54cd0d6e8062]
+    pattern-either:
+      - pattern: $M.enableDefaultTyping(...)
+      - pattern: $M.activateDefaultTyping(...)

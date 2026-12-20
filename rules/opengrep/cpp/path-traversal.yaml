@@ -1,0 +1,32 @@
+rules:
+  - id: mrsecscan.cpp.path-traversal
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      A file is opened with a path built at run time. If any part comes from a user this is path
+      traversal. Resolve the real path and check it stays under the intended directory.
+    metadata:
+      cwe: CWE-22
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/22.html]
+    patterns:
+      - pattern-either:
+          - pattern: fopen($PATH, ...)
+          - pattern: open($PATH, ...)
+          - pattern: $STREAM.open($PATH, ...)
+          - pattern: $STREAM.open($PATH)
+      - pattern-not: fopen("...", ...)
+      - pattern-not: open("...", ...)
+      - pattern-not: $STREAM.open("...", ...)
+      - pattern-not: $STREAM.open("...")
+  - id: mrsecscan.cpp.path-traversal-stream
+    languages: [c, cpp]
+    severity: WARNING
+    message: >-
+      A file stream is constructed with a path built at run time. If any part comes from a user
+      this is path traversal. Resolve the real path and check it stays under the intended directory.
+    metadata:
+      cwe: CWE-22
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/22.html]
+    pattern-regex: \b(?:std::)?(?:ifstream|ofstream|fstream)\s+\w+\s*\(\s*[^"'\s)]

@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), F# SAST (`cursor/fsharp-scanning`).
+Last updated: 2026-12-20 by Auto (Composer), Opengrep rules (`cursor/more-rules`).
 
 ## Current phase
 
@@ -20,7 +20,8 @@ Done on main: container images, Docker Compose and Helm (PR 7).
 Done on main: TeamCity integration (PR 8).
 Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete.
 Done on main: Rust SAST (Clippy, Opengrep Rust rules, `fixtures/rust`) (PR 19).
-In review: F# SAST (FSharpLint adapter, `fixtures/fsharp`) on branch `cursor/fsharp-scanning`.
+Done on main: F# SAST (FSharpLint adapter, `fixtures/fsharp`) (PR 21).
+In review: more Opengrep rules for C#, Java and C++ on branch `cursor/more-rules`.
 
 ## Owner requirements (do not drop)
 
@@ -82,7 +83,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Rust SAST: Clippy adapter (`src/MrSecScan.Engines.Rust`) reads `cargo clippy --message-format=json` and maps security-relevant lints to SARIF. Opengrep rules for Rust (hard-coded credentials, `sh -c`, SQL `format!`, TLS verification disabled) with rule tests. Fixture `fixtures/rust` with planted bugs and `expected.json`. ADR 0018. Clippy 0.1.100 / Rust 1.100.1 pinned in CI and the scanner image.
 - [x] OSV-Scanner 2.8.0 already reads `Cargo.lock`: on `fixtures/rust` it found 6 crates.io packages from the lock file and reported `time` 0.1.44 as RUSTSEC-2020-0071 / GHSA-wcg3-cvx6-7396 (`pkg:cargo/time@0.1.44`, source `Cargo.lock`).
 - [x] F# SAST: FSharpLint 0.27.2 adapter (`src/MrSecScan.Engines.FSharp`) runs `dotnet-fsharplint --format msbuild lint` and maps defect, exception-handling, partial-function and sync-over-async rules to SARIF. Fixture `fixtures/fsharp` with planted bugs and `expected.json`. ADR 0019. MIT licence verified 2026-12-20 and recorded in `policy/approved-components.yaml`.
-- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection. Opengrep has no F# language support, so F# injection rules wait on the engine.
+- [x] More Opengrep rules for C#, Java and C++: deserialization (BinaryFormatter, ObjectInputStream/XMLDecoder, Jackson default typing), XXE (libxml2), path traversal, weak crypto (MD5/SHA-1/DES), hard-coded secrets, and SSRF. Each rule has CWE metadata and positive/negative tests. Fixture detections added where planted defects already existed. Opengrep has no F# language support, so F# injection rules wait on the engine.
+- [ ] Weak JWT validation and log injection rules.
 - [ ] Pin the Opengrep binary by SHA-256 and verify its cosign signature (CI and scanner image).
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
@@ -176,6 +178,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — More Opengrep rules on `cursor/more-rules`. Added 14 Apache-2.0 rules (C# 4, Java 5, C++ 5) for deserialization, XXE, path traversal, weak crypto, hard-coded secrets and SSRF. `opengrep test rules/opengrep` passed 34/34. Existing fixtures now expect the new weak-crypto, Java deserialization and Java path-traversal detections. Weak JWT validation and log injection stay on the backlog. Semgrep Registry rules were not copied.
 
 - **2026-12-20** — F# SAST on `cursor/fsharp-scanning`. FSharpLint 0.27.2 (MIT) runs as a separate process; MSBuild warnings are mapped to SARIF. Style rules are dropped. `noPartialFunctions` is enabled in the shipped config (derived from FSharpLint's MIT default). Fixture plants empty `failwith`, extra `failwith`/`raise` arguments, `raise ex` instead of `reraise()`, `List.head`, and `Async.RunSynchronously`. F# Analyzers SDK not adopted (framework only). Opengrep has no F# parser.
 

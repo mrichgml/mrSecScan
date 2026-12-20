@@ -1,0 +1,27 @@
+rules:
+  - id: mrsecscan.java.weak-crypto
+    languages: [java]
+    severity: ERROR
+    message: >-
+      MD5, SHA-1 or DES is used. These algorithms are broken for security use. Prefer SHA-256
+      or SHA-3 for hashing and AES-GCM for encryption.
+    metadata:
+      cwe: CWE-327
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/327.html]
+    pattern-either:
+      - pattern: MessageDigest.getInstance("MD5")
+      - pattern: MessageDigest.getInstance("MD5", ...)
+      - pattern: MessageDigest.getInstance("SHA-1")
+      - pattern: MessageDigest.getInstance("SHA-1", ...)
+      - pattern: MessageDigest.getInstance("SHA1")
+      - patterns:
+          - pattern: Cipher.getInstance($ALG)
+          - metavariable-regex:
+              metavariable: $ALG
+              regex: (?i)^"?(DES|DESede)(/.*)?"?$
+      - patterns:
+          - pattern: Cipher.getInstance($ALG, ...)
+          - metavariable-regex:
+              metavariable: $ALG
+              regex: (?i)^"?(DES|DESede)(/.*)?"?$
