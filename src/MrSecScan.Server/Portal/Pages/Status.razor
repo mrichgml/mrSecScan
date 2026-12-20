@@ -44,7 +44,7 @@ else if (_notFound)
     [SupplyParameterFromForm(FormName = "status", Name = "Form")]
     private StatusInput? Input { get; set; }
 
-    private StatusInput Form => Input!;
+    private StatusInput Form => Input ??= new StatusInput();
 
     protected override void OnInitialized() => Input ??= new StatusInput();
 

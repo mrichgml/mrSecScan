@@ -34,7 +34,8 @@ pages and cannot post those forms.
 
 Everything a person changes is recorded with their name (`preferred_username`, else `name`, else `email`). The
 pages use no JavaScript, are never cached (`Cache-Control: no-store`) and run under the same strict CSP as the
-public portal.
+public portal. Each staff form keeps a non-null model while the page loads, so a render that happens before
+the page finishes loading still returns the form.
 
 ## Setting up your provider
 

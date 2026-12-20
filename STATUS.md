@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Perforce depot paths and upload new-finding gate (`cursor/p4-branch-gate`).
+Last updated: 2026-12-20 by Auto (Composer), Perforce depot paths and staff form models (`cursor/p4-branch-gate`).
 
 ## Current phase
 
@@ -202,6 +202,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Staff form models on `cursor/p4-branch-gate`. CI on PR 38 failed once because `GET /staff/findings/{id}` returned 500: `EditForm` threw when the triage model was still null. The finding, report and case pages, and the public report and status forms, now create the form model before the page finishes loading and keep a non-null model for `EditForm`. A staff test requests the triage page eight times and expects 200 each time. See `docs/staff-sign-in.md`. Local Release run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed.
 
 - **2026-12-20** — Perforce branch gate on `cursor/p4-branch-gate`. The TeamCity meta-runner sends `mrsecscan.branch`, defaulting to `%teamcity.build.branch%`, so a classic depot build can set `//depot/Product/MAIN`. The commit is `%build.vcs.number%`, the changelist. The server stores depot paths up to 1024 characters and treats a trailing `/` or `/...` as the same default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above the severity, and with `--teamcity` prints a build problem. JetBrains Perforce and predefined-parameter pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here).
 

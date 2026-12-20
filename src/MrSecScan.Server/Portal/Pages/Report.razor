@@ -78,7 +78,7 @@ else
     [SupplyParameterFromForm(FormName = "report", Name = "Form")]
     private ReportInput? Input { get; set; }
 
-    private ReportInput Form => Input!;
+    private ReportInput Form => Input ??= new ReportInput();
 
     protected override void OnInitialized() => Input ??= new ReportInput();
 
