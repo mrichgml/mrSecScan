@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
@@ -87,13 +88,7 @@ public static class Endpoints
                 return Results.BadRequest(new { error = "Invalid SARIF or SBOM: " + ex.Message });
             }
 
-            var project = await db.Projects.FirstOrDefaultAsync(p => p.Name == request.Project, ct).ConfigureAwait(false);
-            if (project is null)
-            {
-                project = new Project { Name = request.Project };
-                db.Projects.Add(project);
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            }
+            var project = await GetOrCreateProjectAsync(db, request.Project, ct).ConfigureAwait(false);
 
             var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
@@ -135,8 +130,9 @@ public static class Endpoints
             return project is null ? Results.NotFound() : Results.Ok(await sync.SyncAsync(project, ct).ConfigureAwait(false));
         });
 
-        api.MapGet("/projects/{id:guid}/scans", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).Take(100)
+        api.MapGet("/projects/{id:guid}/scans", async (Guid id, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
+            await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).ThenByDescending(s => s.Id)
+                .Skip(Math.Max(skip ?? 0, 0)).Take(Math.Clamp(take ?? 100, 1, 500))
                 .Select(s => new ScanDto(s.Id, s.ProjectId, s.Branch, s.Commit, s.UploadedAt, s.UploadedBy, s.Engines, s.TotalFindings, s.NewFindings, s.FixedFindings, s.ReopenedFindings, s.Sbom != null))
                 .ToListAsync(ct).ConfigureAwait(false));
 
@@ -336,6 +332,40 @@ public static class Endpoints
 
         return errors;
     }
+
+    /// <summary>
+    /// Returns the named project, creating it on first upload. Two uploads for a new name can both miss the
+    /// lookup and insert; the unique index on <see cref="Project.Name"/> rejects the loser, which then reads the winner.
+    /// </summary>
+    private static async Task<Project> GetOrCreateProjectAsync(AppDbContext db, string name, CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var existing = await db.Projects.FirstOrDefaultAsync(p => p.Name == name, cancellationToken).ConfigureAwait(false);
+            if (existing is not null)
+            {
+                return existing;
+            }
+
+            var created = new Project { Name = name };
+            db.Projects.Add(created);
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return created;
+            }
+            catch (DbUpdateException ex) when (IsProjectNameConflict(ex))
+            {
+                // The failed insert stays tracked; drop it so the next lookup reads the row the other upload committed.
+                db.ChangeTracker.Clear();
+            }
+        }
+
+        return await db.Projects.FirstAsync(p => p.Name == name, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool IsProjectNameConflict(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Projects_Name" };
 
     private static string Actor(ClaimsPrincipal user) => user.Identity?.Name ?? "unknown";
 

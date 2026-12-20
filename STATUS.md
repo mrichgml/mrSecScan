@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), SBOM component tables (`cursor/sbom-tables`).
+Last updated: 2026-12-20 by Auto (Composer), upload robustness (`cursor/upload-robustness`).
 
 ## Current phase
 
@@ -31,7 +31,8 @@ Done on main: admin API key create, list and revoke (PR 28).
 Done on main: SPDX 2.3 JSON export (PR 29).
 Done on main: Roslyn SARIF importer refactor and Opengrep SHA-256 pin (PR 30).
 Done on main: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists (PR 31).
-In review: SBOM component tables, `GET /api/components?purl=` and the staff component search, on branch `cursor/sbom-tables`.
+Done on main: SBOM component tables, `GET /api/components?purl=` and the staff component search (PR 32).
+In review: concurrent uploads for a new project, and scan list paging, on branch `cursor/upload-robustness`.
 
 ## Owner requirements (do not drop)
 
@@ -112,12 +113,13 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
 - [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
 - [x] API key management (create/revoke via API with hashed storage in DB). Admin routes `GET`/`POST /api/api-keys` and `POST /api/api-keys/{id}/revoke`. The database stores only the SHA-256 hash. The plaintext key is returned once, on creation. Configuration keys keep working. Migration `ApiKeys`.
-- [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
+- [ ] Move stored SARIF/SBOM to object storage with retention.
+- [x] Scan list paging. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default take 100, maximum 500), newest first.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
 - [x] Store SBOM components in tables and query which projects use a package. Each default-branch SBOM is stored in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` and `/staff/components` accept a package URL prefix, an exact version, or a version range.
 - [ ] Dependency and licence findings views.
 - [x] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients). `GET /openapi/v1.json` lists the `/api` routes and the `X-Api-Key` security scheme. Built with Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1, both MIT.
-- [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
+- [x] Concurrent uploads for a new project no longer fail when both try to insert the same project name. The upload retries after the unique index rejects the second insert and uses the project the other upload created.
 - [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
 - [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
 - [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
@@ -193,6 +195,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Upload robustness on `cursor/upload-robustness`. `POST /api/scans` creates a missing project and, if a concurrent upload wins the unique index on the project name, reads that project and continues. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default 100, maximum 500). A test runs eight uploads in parallel for a new project. Local run with PostgreSQL: main tests 288 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — SBOM component tables on `cursor/sbom-tables`. Each default-branch upload that includes an SBOM replaces that project's rows in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` lists the projects that use a matching component; the query accepts a package URL prefix, an exact version, and a version range. Staff can run the same search at `/staff/components`. Start-up fills the table from default-branch SBOMs uploaded before the migration. The step 2 cross-engine deduplication line is ticked because that work landed in PR 14. Local run with PostgreSQL: main tests 286 passed and 7 skipped (engines not installed here).
 
