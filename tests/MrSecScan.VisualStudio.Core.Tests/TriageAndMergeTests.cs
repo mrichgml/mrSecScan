@@ -91,7 +91,7 @@ public class TriageAndMergeTests
         var local = new[] { Make("a"), Make("b"), Make("c"), Make("d") };
         var server = new[]
         {
-            Make("a", TriageStates.Confirmed, "id-a") with { YouTrackIssueId = "SEC-9", Kind = FindingKinds.DependencyVuln, VexJustification = "code_not_reachable" },
+            Make("a", TriageStates.Confirmed, "id-a") with { YouTrackIssueId = "SEC-9", Kind = FindingKinds.DependencyVuln, VexJustification = "code_not_reachable", IntroducedCommit = "1001", FixedCommit = "1003" },
             Make("b", TriageStates.Fixed, "id-b"),
             Make("c", TriageStates.New, "id-c", duplicateOf: "id-a"),
         };
@@ -99,7 +99,7 @@ public class TriageAndMergeTests
         var merged = FindingMerger.Merge(local, server);
 
         Assert.Equal(["a", "b", "d"], merged.Select(f => f.Fingerprint));
-        Assert.Equal(("id-a", TriageStates.Confirmed, "SEC-9", FindingKinds.DependencyVuln, "code_not_reachable"), (merged[0].Id, merged[0].State, merged[0].YouTrackIssueId, merged[0].Kind, merged[0].VexJustification));
+        Assert.Equal(("id-a", TriageStates.Confirmed, "SEC-9", FindingKinds.DependencyVuln, "code_not_reachable", "1001", "1003"), (merged[0].Id, merged[0].State, merged[0].YouTrackIssueId, merged[0].Kind, merged[0].VexJustification, merged[0].IntroducedCommit, merged[0].FixedCommit));
         Assert.Equal(TriageStates.Reopened, merged[1].State);
         Assert.Null(merged[2].Id);
     }

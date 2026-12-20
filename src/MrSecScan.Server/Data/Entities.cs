@@ -203,6 +203,15 @@ public sealed class Finding
 
     public DateTimeOffset LastSeen { get; set; }
 
+    /// <summary>Commit or Perforce changelist of the scan that first recorded this finding.</summary>
+    public string? IntroducedCommit { get; set; }
+
+    /// <summary>
+    /// Commit or Perforce changelist of the default-branch scan that last marked this finding fixed.
+    /// Cleared when a scan reopens the finding.
+    /// </summary>
+    public string? FixedCommit { get; set; }
+
     public Guid LastScanId { get; set; }
 
     /// <summary>Readable YouTrack issue id, e.g. "SEC-12".</summary>

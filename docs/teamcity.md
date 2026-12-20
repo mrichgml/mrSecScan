@@ -47,6 +47,7 @@ mrsecscan scan . -o mrsecscan.sarif --sbom mrsecscan.cdx.json --fail-on high
 - Perforce classic depots: `%teamcity.build.branch%` is not the depot path. Set `mrsecscan.branch` to the depot path, for example `//depot/Product/MAIN`, and create the server project with that path as its default branch. The commit sent to the server is `%build.vcs.number%`, the changelist. See [perforce.md](perforce.md).
 - Pull request builds: give them `--branch` values other than the default branch (the default), so they never close findings on main.
 - `--fail-on-new` on upload fails only when that upload creates new findings at or above the severity. Findings already on the server do not fail it. The meta-runner parameter is `mrsecscan.failOnNew`.
+- Shelved changelists: on a Perforce personal build, set **Shelved changelist** to the TeamCity shelved-changelist parameter. The step uploads the scan as `shelf/<CL>` and reports only new findings. See [perforce.md](perforce.md).
 - Exit codes: 1 means the gate failed, 2 a usage error and 3 an upload failure. All of them fail the step.
 
 ## Not done yet

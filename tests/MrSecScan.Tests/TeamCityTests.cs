@@ -97,6 +97,9 @@ public class TeamCityTests
         Assert.Contains("--branch \"%mrsecscan.branch%\"", xml, StringComparison.Ordinal);
         Assert.Contains("--commit \"%build.vcs.number%\"", xml, StringComparison.Ordinal);
         Assert.Contains("--fail-on-new", xml, StringComparison.Ordinal);
+        Assert.Contains("name=\"mrsecscan.shelvedChangelist\" value=\"\"", xml, StringComparison.Ordinal);
+        Assert.Contains("--branch \"shelf/$shelf\"", xml, StringComparison.Ordinal);
+        Assert.Contains("--commit \"$shelf\"", xml, StringComparison.Ordinal);
         Assert.DoesNotContain("--branch \"%teamcity.build.branch%\"", xml, StringComparison.Ordinal);
     }
 

@@ -65,11 +65,11 @@ public sealed class EvidencePackService(
             .OrderBy(f => f.Kind).ThenBy(f => f.Path).ThenBy(f => f.Line).ToListAsync(ct).ConfigureAwait(false);
         Add("findings/findings.json", JsonSerializer.Serialize(findings.Select(Endpoints.ToDto), Json));
         Add("findings/findings.csv", Csv(
-            ["id", "kind", "severity", "state", "engine", "rule", "title", "path", "line", "cwes", "purl", "first_seen", "last_seen", "duplicate_of", "youtrack"],
+            ["id", "kind", "severity", "state", "engine", "rule", "title", "path", "line", "cwes", "purl", "first_seen", "last_seen", "introduced_commit", "fixed_commit", "duplicate_of", "youtrack"],
             findings.Select(f => new string?[]
             {
                 f.Id.ToString(), f.Kind, f.Severity, f.State, f.Engine, f.RuleId, f.Title, f.Path, f.Line.ToString(CultureInfo.InvariantCulture),
-                string.Join(' ', f.Cwes), f.Purl, Iso(f.FirstSeen), Iso(f.LastSeen), f.DuplicateOfId?.ToString(), f.YouTrackIssueId,
+                string.Join(' ', f.Cwes), f.Purl, Iso(f.FirstSeen), Iso(f.LastSeen), f.IntroducedCommit, f.FixedCommit, f.DuplicateOfId?.ToString(), f.YouTrackIssueId,
             })));
 
         var ids = findings.Select(f => f.Id).ToList();

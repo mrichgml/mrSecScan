@@ -39,4 +39,16 @@ public static class BranchNames
         var b = Normalize(right);
         return a is not null && b is not null && string.Equals(a, b, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// A TeamCity personal build of a shelved changelist uploads as <c>shelf/&lt;CL&gt;</c>.
+    /// Those scans are compared with the project and never change finding state.
+    /// </summary>
+    public static bool IsShelf(string? branch)
+    {
+        var value = Normalize(branch);
+        return value is not null
+            && value.StartsWith("shelf/", StringComparison.Ordinal)
+            && value.Length > "shelf/".Length;
+    }
 }

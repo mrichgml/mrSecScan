@@ -36,6 +36,8 @@ public static class FindingMerger
                 DuplicateOfId = known.DuplicateOfId,
                 Kind = string.IsNullOrWhiteSpace(known.Kind) ? finding.Kind : known.Kind,
                 VexJustification = known.VexJustification,
+                IntroducedCommit = known.IntroducedCommit,
+                FixedCommit = known.FixedCommit,
             };
         }).ToList();
     }

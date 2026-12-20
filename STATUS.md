@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Perforce depot paths and staff form models (`cursor/p4-branch-gate`).
+Last updated: 2026-12-20 by Auto (Composer), Perforce shelved changelists and finding changelists (`cursor/p4-shelves`).
 
 ## Current phase
 
@@ -37,7 +37,8 @@ Done on main: SMTP email, Teams webhook format, per-project webhooks and an opti
 Done on main: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report (PR 35).
 Done on main: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release (PR 36).
 Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
-In review: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new`, on branch `cursor/p4-branch-gate`.
+Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
+In review: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding, on branch `cursor/p4-shelves`.
 
 ## Owner requirements (do not drop)
 
@@ -139,6 +140,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
 - [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
 - [x] Perforce classic depots with TeamCity: `mrsecscan.branch` (default `%teamcity.build.branch%`) so a build configuration can send a depot path such as `//depot/Product/MAIN`; `%build.vcs.number%` is the changelist. The server matches depot paths, including a trailing `/` or `/...`, as the default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above that severity, and prints a TeamCity build problem. See `docs/perforce.md`.
+- [ ] TeamCity personal builds of shelved changelists: upload as `shelf/<CL>`, never fix or reopen findings, and report only new findings. Each finding records the changelist that introduced it and the one that fixed it. In review on `cursor/p4-shelves`.
 
 ## Next up (Step 3: triage, YouTrack, Rider)
 
@@ -202,6 +204,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Shelved changelists on `cursor/p4-shelves`. A TeamCity personal build can set `mrsecscan.shelvedChangelist`. The step uploads the scan as `shelf/<CL>`. That upload stores the scan, reports findings the project does not already have open or triaged, and does not create, fix or reopen findings. Each finding stores the commit or changelist that introduced it and the one that fixed it (migration `FindingChangelists`). The API, evidence pack, staff finding page and both IDE details show both values. TeamCity personal-build and shelve pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local Release run with PostgreSQL: main tests 320 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed; Rider core tests 28 passed. The Rider plugin and the Visual Studio extension compiled.
 
 - **2026-12-20** — Staff form models on `cursor/p4-branch-gate`. CI on PR 38 failed once because `GET /staff/findings/{id}` returned 500: `EditForm` threw when the triage model was still null. The finding, report and case pages, and the public report and status forms, now create the form model before the page finishes loading and keep a non-null model for `EditForm`. A staff test requests the triage page eight times and expects 200 each time. See `docs/staff-sign-in.md`. Local Release run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed.
 

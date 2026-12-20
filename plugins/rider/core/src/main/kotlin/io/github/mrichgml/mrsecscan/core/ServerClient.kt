@@ -133,6 +133,8 @@ class ServerClient(
             youTrackIssueId = json.string("youTrackIssueId"),
             duplicateOfId = json.string("duplicateOfId"),
             vexJustification = json.string("vexJustification"),
+            introducedCommit = json.string("introducedCommit"),
+            fixedCommit = json.string("fixedCommit"),
         )
     }
 }

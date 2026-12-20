@@ -158,6 +158,10 @@ public sealed class ComplianceReportTests : IAsyncLifetime
         }
 
         Assert.Contains("- Newtonsoft.Json 13.0.3", entries["sbom/NOTICE.txt"], StringComparison.Ordinal);
+        Assert.Contains("introduced_commit", entries["findings/findings.csv"], StringComparison.Ordinal);
+        Assert.Contains("fixed_commit", entries["findings/findings.csv"], StringComparison.Ordinal);
+        Assert.Contains("abc123", entries["findings/findings.csv"], StringComparison.Ordinal);
+        Assert.Contains("\"introducedCommit\": \"abc123\"", entries["findings/findings.json"], StringComparison.Ordinal);
         Assert.Contains("'=cmd", entries["findings/triage-history.csv"], StringComparison.Ordinal);
         Assert.Contains("\"title\": \"RCE\"", entries["regulatory/cases.json"], StringComparison.Ordinal);
         Assert.Contains("P. Person", entries["disclosure/reports.json"], StringComparison.Ordinal);

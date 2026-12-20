@@ -20,7 +20,7 @@ APIs). Design: [ADR 0012](adr/0012-rider-plugin.md). Source: `plugins/rider`.
   VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The justification is
   posted only for dependency findings. Only findings that the server knows can be triaged. Fixed and reopened are
   set by scans only.
-- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
+- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on, and the commit or changelist that introduced the finding and the one that fixed it.
 
 ## Install
 

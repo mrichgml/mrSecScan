@@ -22,6 +22,8 @@ object FindingMerger {
                 duplicateOfId = known.duplicateOfId,
                 kind = known.kind.ifBlank { finding.kind },
                 vexJustification = known.vexJustification,
+                introducedCommit = known.introducedCommit,
+                fixedCommit = known.fixedCommit,
             )
         }
     }

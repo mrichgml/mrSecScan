@@ -16,6 +16,7 @@
       <param name="mrsecscan.failOn" value="high" spec="select data_1='critical' data_2='high' data_3='medium' data_4='low' data_5='info' data_6='none' label='Fail build at severity' description='Fail the build if any finding is at or above this severity' display='normal'" />
       <param name="mrsecscan.failOnNew" value="none" spec="select data_1='none' data_2='critical' data_3='high' data_4='medium' data_5='low' data_6='info' label='Fail build on new findings' description='After upload, fail the build only when the server records new findings at or above this severity. Findings already on the server do not fail it. Needs a server URL.' display='normal'" />
       <param name="mrsecscan.branch" value="%teamcity.build.branch%" spec="text description='Branch or Perforce depot path sent to the server, for example //depot/Product/MAIN. Defaults to the TeamCity branch name. Set this on classic Perforce depots, where the TeamCity branch name is not the depot path.' validationMode='not_empty' label='Branch or depot path' display='normal'" />
+      <param name="mrsecscan.shelvedChangelist" value="" spec="text description='Shelved Perforce changelist for a personal build. Leave empty on a normal build. On a Perforce build configuration set this to the shelved changelist parameter, for example vcsRoot.1.shelvedChangelist. The step then uploads the scan as branch shelf/CL and reports only new findings.' label='Shelved changelist' display='normal'" />
       <param name="mrsecscan.extraArgs" value="" spec="text description='Extra scan options, e.g. --engines clang-tidy,cppcheck --compile-commands build --strict' label='Extra options' display='normal'" />
       <param name="mrsecscan.server" value="" spec="text description='mrSecScan server URL (https). Leave empty to skip uploading.' label='Server URL' display='normal'" />
       <param name="mrsecscan.project" value="%system.teamcity.projectName%" spec="text description='Project name on the server' label='Server project' display='normal'" />
@@ -30,7 +31,37 @@ fail_on="%mrsecscan.failOn%"
 gate=""
 if [ "$fail_on" != "none" ]; then gate="--fail-on $fail_on"; fi
 
+shelf="%mrsecscan.shelvedChangelist%"
+shelf=$(printf '%s' "$shelf" | tr -d ' ')
+
 status=0
+if [ -n "$shelf" ]; then
+  # A personal build of a shelved changelist. Existing findings in the depot must not fail it,
+  # and the upload must not close or reopen findings on the default branch.
+  case "$shelf" in
+    *[!0-9,]*) echo "mrsecscan.shelvedChangelist must be a changelist number." >&2; exit 2 ;;
+  esac
+  if [ -z "%mrsecscan.server%" ]; then
+    echo "A shelved changelist build needs a server URL so it can report only new findings." >&2
+    exit 2
+  fi
+  # shellcheck disable=SC2086 # extra args are intentionally split
+  mrsecscan scan "%mrsecscan.path%" -o mrsecscan.sarif --sbom mrsecscan.cdx.json --no-teamcity %mrsecscan.extraArgs% || status=$?
+  if [ "$status" -gt 1 ]; then exit "$status"; fi
+  echo "##teamcity[publishArtifacts 'mrsecscan.sarif']"
+  echo "##teamcity[publishArtifacts 'mrsecscan.cdx.json']"
+  fail_on_new="%mrsecscan.failOnNew%"
+  if [ -z "$fail_on_new" ] || [ "$fail_on_new" = "none" ]; then fail_on_new="$fail_on"; fi
+  new_gate=""
+  if [ -n "$fail_on_new" ] && [ "$fail_on_new" != "none" ]; then new_gate="--fail-on-new $fail_on_new"; fi
+  # shellcheck disable=SC2086 # new_gate is intentionally split
+  MRSECSCAN_API_KEY="%mrsecscan.apiKey%" mrsecscan upload mrsecscan.sarif --sbom mrsecscan.cdx.json \
+    --server "%mrsecscan.server%" --project "%mrsecscan.project%" \
+    --branch "shelf/$shelf" --commit "$shelf" --teamcity $new_gate || status=$?
+  if [ "$status" -gt 1 ]; then exit "$status"; fi
+  exit "$status"
+fi
+
 # shellcheck disable=SC2086 # extra args and gate are intentionally split
 mrsecscan scan "%mrsecscan.path%" -o mrsecscan.sarif --sbom mrsecscan.cdx.json --teamcity $gate %mrsecscan.extraArgs% || status=$?
 if [ "$status" -gt 1 ]; then exit "$status"; fi

@@ -40,7 +40,7 @@ under the CRA (Annex VII technical documentation, Annex I Part II vulnerability 
 | `sbom/NOTICE.txt` | Third-party notices |
 | `vex/vex.cdx.json`, `vex/vex.csaf.json` | VEX in CycloneDX and CSAF 2.0 |
 | `scan/latest.sarif` | Latest default-branch scan |
-| `findings/findings.json`, `findings/findings.csv` | All findings and their states |
+| `findings/findings.json`, `findings/findings.csv` | All findings and their states, including the commit or changelist that introduced each finding and the one that fixed it |
 | `findings/triage-history.csv` | Every state change with who, when and why |
 | `metrics/metrics.json` | Metrics over the last 365 days |
 | `regulatory/cases.json` | Reporting-clock cases linked to the project, with deadlines and history |

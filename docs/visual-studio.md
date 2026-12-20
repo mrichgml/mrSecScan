@@ -23,7 +23,7 @@ licence exception it needs: [ADR 0018](adr/0018-visual-studio-extension.md). Sou
   an optional VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The
   justification is posted only for dependency findings. Only findings that the server knows can be triaged; fixed
   and reopened are set by scans only. Needs an API key with the `triager` role.
-- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
+- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on, and the commit or changelist that introduced the finding and the one that fixed it.
 
 ## Install
 

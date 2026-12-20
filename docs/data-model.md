@@ -28,7 +28,7 @@ Organisation ─┬─ Project ─┬─ Branch ─── Scan ─┬─ Finding
 |---|---|
 | Project | id, name, repo URL, languages, YouTrack project, TeamCity build config IDs, CRA product class |
 | Scan | id, project, branch, commit, started/finished, tool versions, trigger (CI/IDE/manual) |
-| Finding | id, fingerprint, kind (`sast` \| `dependency_vuln` \| `licence`), rule/CVE, CWE, severity, state, first/last seen, YouTrack issue ID |
+| Finding | id, fingerprint, kind (`sast` \| `dependency_vuln` \| `licence`), rule/CVE, CWE, severity, state, first/last seen, introducing and fixing commit or changelist, YouTrack issue ID |
 | Occurrence | finding id, scan id, file, line range, snippet hash, engine |
 | Component | purl, name, version, ecosystem, licences (SPDX), hashes, direct/transitive, supplier |
 | Vulnerability match | component, advisory IDs (CVE/GHSA/OSV), CVSS, EPSS, KEV flag, fixed versions, VEX status |

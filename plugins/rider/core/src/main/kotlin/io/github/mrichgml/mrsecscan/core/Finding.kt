@@ -50,6 +50,10 @@ data class Finding(
     val duplicateOfId: String? = null,
     /** Optional VEX justification recorded with triage of a dependency finding. */
     val vexJustification: String? = null,
+    /** Commit or Perforce changelist that first recorded this finding. */
+    val introducedCommit: String? = null,
+    /** Commit or Perforce changelist that last marked this finding fixed. */
+    val fixedCommit: String? = null,
 ) {
     val isOpen: Boolean get() = state in TriageStates.OPEN
     val isDependency: Boolean get() = kind == FindingKinds.DEPENDENCY_VULN

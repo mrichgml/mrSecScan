@@ -15,7 +15,7 @@ class FindingMergerTest {
         val merged = FindingMerger.merge(
             listOf(finding("a"), finding("b"), finding("c")),
             listOf(
-                finding("a", "id-a", "false_positive").copy(stateReason = "guarded", youTrackIssueId = "SEC-1", kind = "dependency_vuln", vexJustification = "code_not_reachable"),
+                finding("a", "id-a", "false_positive").copy(stateReason = "guarded", youTrackIssueId = "SEC-1", kind = "dependency_vuln", vexJustification = "code_not_reachable", introducedCommit = "1001", fixedCommit = "1003"),
                 finding("c", "id-c", "fixed"),
             ),
         )
@@ -25,6 +25,8 @@ class FindingMergerTest {
         assertEquals("SEC-1", merged[0].youTrackIssueId)
         assertEquals("dependency_vuln", merged[0].kind)
         assertEquals("code_not_reachable", merged[0].vexJustification)
+        assertEquals("1001", merged[0].introducedCommit)
+        assertEquals("1003", merged[0].fixedCommit)
         assertNull(merged[1].id)
         assertEquals("new", merged[1].state)
         assertEquals("reopened", merged[2].state)
