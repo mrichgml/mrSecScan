@@ -1,0 +1,21 @@
+rules:
+  - id: mrsecscan.java.jwt-weak-validation
+    languages: [java]
+    severity: ERROR
+    message: >-
+      A JWT is decoded or parsed without verifying its signature, or the "none" algorithm
+      is accepted. Anyone can forge the token. Verify the signature with the expected key
+      and algorithm before reading claims.
+    metadata:
+      cwe: CWE-347
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/347.html]
+    pattern-either:
+      - pattern: JWT.decode(...)
+      - pattern: $JWT.decode(...)
+      - pattern: $PARSER.parseClaimsJwt(...)
+      - pattern: $PARSER.parseUnsecuredClaims(...)
+      - pattern: Jwts.parser().unsecured(...)
+      - pattern: Jwts.parser().unsecured()
+      - pattern: Algorithm.none()
+      - pattern: SignatureAlgorithm.NONE
