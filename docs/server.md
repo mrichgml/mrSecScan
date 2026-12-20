@@ -102,6 +102,8 @@ review meeting. `POST /api/accepted-risks/check` runs the job now.
 
 All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role to be at least `viewer`, other methods `triager`, and the YouTrack settings `admin` (see [staff-sign-in.md](staff-sign-in.md)).
 
+The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no API key, so a client can read the contract before it has one. The document lists only `/api` routes and declares the `X-Api-Key` header as an API-key security scheme named `ApiKey`. Health checks, the portal and the staff pages are left out.
+
 | Method and path | Purpose |
 |---|---|
 | `GET /health` | Readiness: server up and database reachable (no key) |

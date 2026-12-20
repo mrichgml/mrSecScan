@@ -156,6 +156,28 @@ public sealed class ServerApiTests : IAsyncLifetime
     }
 
     [RequiresPostgresFact]
+    public async Task OpenApi_document_is_served_and_lists_the_main_routes()
+    {
+        using var client = _server.CreateClient();
+        var response = await client.GetAsync(new Uri("/openapi/v1.json", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var document = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var paths = document.RootElement.GetProperty("paths");
+        Assert.True(paths.TryGetProperty("/api/projects", out _));
+        Assert.True(paths.TryGetProperty("/api/scans", out _));
+        Assert.True(paths.TryGetProperty("/api/projects/{id}/findings", out _));
+        Assert.True(paths.TryGetProperty("/api/findings/{id}/triage", out _));
+        Assert.False(paths.TryGetProperty("/health", out _));
+        Assert.False(paths.TryGetProperty("/staff", out _));
+
+        var scheme = document.RootElement.GetProperty("components").GetProperty("securitySchemes").GetProperty("ApiKey");
+        Assert.Equal("apiKey", scheme.GetProperty("type").GetString());
+        Assert.Equal("header", scheme.GetProperty("in").GetString());
+        Assert.Equal("X-Api-Key", scheme.GetProperty("name").GetString());
+    }
+
+    [RequiresPostgresFact]
     public async Task Findings_can_be_filtered_by_path()
     {
         using var client = _server.CreateAuthorisedClient();

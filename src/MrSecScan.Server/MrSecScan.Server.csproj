@@ -13,6 +13,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
+    <!-- AspNetCore.OpenApi 10.0.16 accepts Microsoft.OpenApi 2.x; pin the current 2.x patch. -->
+    <PackageReference Include="Microsoft.OpenApi" Version="2.13.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
     <!-- Transitive via Microsoft.IdentityModel 8.x at 10.0.2, which has a known vulnerability (GHSA-jhxf-6qff-p2jg); pin the patched line. -->
     <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
