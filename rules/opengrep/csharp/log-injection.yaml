@@ -1,0 +1,37 @@
+rules:
+  - id: mrsecscan.csharp.log-injection
+    languages: [csharp]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted input is written to a log. A newline in the value can forge extra log
+      lines. Strip CR and LF, or log a fixed message and put the value in a structured field
+      after sanitising it.
+    metadata:
+      cwe: CWE-117
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/117.html]
+    pattern-sources:
+      - pattern: Console.ReadLine()
+      - pattern: Environment.GetEnvironmentVariable(...)
+      - patterns:
+          - pattern-inside: static $R Main(string[] $ARGS) { ... }
+          - pattern: $ARGS
+    pattern-sanitizers:
+      - pattern: $S.Replace("\n", ...)
+      - pattern: $S.Replace("\r", ...)
+      - pattern: $S.Replace("\r\n", ...)
+      - pattern: $S.ReplaceLineEndings(...)
+    pattern-sinks:
+      - pattern: $LOG.LogTrace(...)
+      - pattern: $LOG.LogDebug(...)
+      - pattern: $LOG.LogInformation(...)
+      - pattern: $LOG.LogWarning(...)
+      - pattern: $LOG.LogError(...)
+      - pattern: $LOG.LogCritical(...)
+      - pattern: Log.Verbose(...)
+      - pattern: Log.Debug(...)
+      - pattern: Log.Information(...)
+      - pattern: Log.Warning(...)
+      - pattern: Log.Error(...)
+      - pattern: Log.Fatal(...)

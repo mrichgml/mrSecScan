@@ -9,6 +9,15 @@ imagePullSecrets: []
 
 replicaCount: 1
 
+# Optional HorizontalPodAutoscaler. Off by default. When it is on, the Deployment leaves the
+# replica count to the autoscaler. CPU scaling needs the metrics server and a CPU request.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
 # PostgreSQL connection. Use an external, managed or operator-run PostgreSQL (14+) in production.
 database:
   # Name of an existing Secret holding the full Npgsql connection string, e.g.
@@ -150,6 +159,29 @@ serviceMonitor:
   path: /metrics
   labels: {}
   annotations: {}
+
+# Outgoing notifications. Every channel stays off until a webhook URL or SMTP host is set.
+notifications:
+  webhookUrl: ""
+  # Secret holding the global webhook URL. Used instead of webhookUrl when set.
+  webhookExistingSecret: ""
+  webhookSecretKey: url
+  # slack (JSON with a text field) or teams (MessageCard).
+  webhookFormat: slack
+  allowHttp: false
+  # Hold accepted-risk finding notifications and send them once a day.
+  digest: false
+  digestHourUtc: 8
+  smtp:
+    host: ""
+    port: 587
+    username: ""
+    from: ""
+    # One recipient. Further recipients can go in extraEnv.
+    to: ""
+    startTls: true
+    passwordSecret: ""
+    passwordSecretKey: password
 
 extraEnv: []
 nodeSelector: {}

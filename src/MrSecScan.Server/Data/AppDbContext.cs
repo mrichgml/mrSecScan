@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using MrSecScan.Server.Ingestion;
+using MrSecScan.Server.Notifications;
 
 namespace MrSecScan.Server.Data;
 
@@ -9,6 +11,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Scan> Scans => Set<Scan>();
+
+    public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
 
     public DbSet<Finding> Findings => Set<Finding>();
 
@@ -23,6 +27,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Regulatory.RegulatoryCase> RegulatoryCases => Set<Regulatory.RegulatoryCase>();
 
     public DbSet<Regulatory.RegulatoryCaseEvent> RegulatoryCaseEvents => Set<Regulatory.RegulatoryCaseEvent>();
+
+    public DbSet<NotificationDigestItem> NotificationDigestItems => Set<NotificationDigestItem>();
+
+    public DbSet<NotificationDigestState> NotificationDigestStates => Set<NotificationDigestState>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -106,18 +114,50 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         {
             e.HasIndex(p => p.Name).IsUnique();
             e.Property(p => p.Name).HasMaxLength(200);
-            e.Property(p => p.DefaultBranch).HasMaxLength(200);
+            e.Property(p => p.DefaultBranch).HasMaxLength(BranchNames.MaxLength);
             e.Property(p => p.YouTrackProject).HasMaxLength(100);
             e.Property(p => p.YouTrackMinSeverity).HasMaxLength(16).HasDefaultValue("high");
+            e.Property(p => p.NotificationWebhookUrl).HasMaxLength(500);
+            e.Property(p => p.NotificationWebhookFormat).HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<NotificationDigestItem>(e =>
+        {
+            e.HasIndex(i => i.CreatedAt);
+            e.Property(i => i.Event).HasMaxLength(64);
+            e.Property(i => i.Text).HasMaxLength(2000);
+            e.Property(i => i.Project).HasMaxLength(200);
+            e.Property(i => i.Title).HasMaxLength(500);
+            e.Property(i => i.Severity).HasMaxLength(16);
+            e.Property(i => i.Path).HasMaxLength(1000);
+            e.Property(i => i.YouTrackIssueId).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<NotificationDigestState>(e =>
+        {
+            e.HasKey(s => s.Id);
         });
 
         modelBuilder.Entity<Scan>(e =>
         {
             e.HasIndex(s => new { s.ProjectId, s.UploadedAt });
             e.HasOne(s => s.Project).WithMany().HasForeignKey(s => s.ProjectId).OnDelete(DeleteBehavior.Cascade);
-            e.Property(s => s.Branch).HasMaxLength(200);
+            e.Property(s => s.Branch).HasMaxLength(BranchNames.MaxLength);
             e.Property(s => s.Sarif).HasColumnType("jsonb");
             e.Property(s => s.Sbom).HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<SbomComponent>(e =>
+        {
+            e.HasIndex(c => c.ProjectId);
+            e.HasIndex(c => c.Purl);
+            e.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Scan>().WithMany().HasForeignKey(c => c.ScanId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.Name).HasMaxLength(500);
+            e.Property(c => c.Version).HasMaxLength(200);
+            e.Property(c => c.Purl).HasMaxLength(1000);
+            e.Property(c => c.Licence).HasMaxLength(500);
+            e.Property(c => c.Scope).HasMaxLength(32);
         });
 
         modelBuilder.Entity<Finding>(e =>

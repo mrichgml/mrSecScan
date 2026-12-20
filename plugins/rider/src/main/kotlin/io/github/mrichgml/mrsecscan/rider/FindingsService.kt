@@ -19,6 +19,7 @@ import io.github.mrichgml.mrsecscan.core.SarifReader
 import io.github.mrichgml.mrsecscan.core.ScanCommand
 import io.github.mrichgml.mrsecscan.core.TriageRequest
 import io.github.mrichgml.mrsecscan.core.TriageStates
+import io.github.mrichgml.mrsecscan.core.WorkspaceRoot
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -45,7 +46,8 @@ class FindingsService(private val project: Project) {
 
     private val settings get() = MrSecScanSettings.getInstance(project)
 
-    val basePath: Path? get() = project.basePath?.let(Path::of)
+    /** Repository root for finding paths and local scans. See [WorkspaceRoot]. */
+    val basePath: Path? get() = project.basePath?.let { WorkspaceRoot.find(Path.of(it)) }
 
     fun findingsFor(file: VirtualFile): List<Finding> {
         val relative = relativePath(file) ?: return emptyList()

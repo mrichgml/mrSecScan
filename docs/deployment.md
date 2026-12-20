@@ -5,7 +5,7 @@ The same container images run on a single machine (Docker Compose) and on Kubern
 | Image | Dockerfile | Contents |
 |---|---|---|
 | `mrsecscan-server` | `deploy/docker/server.Dockerfile` | ASP.NET Core server on the .NET 10 runtime image, non-root, port 8080 (~350 MB) |
-| `mrsecscan-scanner` | `deploy/docker/scanner.Dockerfile` | CLI plus all engines: clang-tidy 18, Cppcheck 2.13, .NET 10 SDK (Roslyn analyzers), JDK 21 + Maven, SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0, Clippy (Rust 1.100.1), FSharpLint 0.27.2, Opengrep 2.2.0 (SHA-256 checked against `tools/ci/opengrep.sha256`), OSV-Scanner 2.8.0; non-root (~2.7 GB, mostly the SDKs needed to build scanned code) |
+| `mrsecscan-scanner` | `deploy/docker/scanner.Dockerfile` | CLI plus all engines: clang-tidy 18, Cppcheck 2.13, .NET 10 SDK (Roslyn analyzers), JDK 21 + Maven, SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0, Clippy (Rust 1.100.1), FSharpLint 0.27.2, Opengrep 2.2.0 (SHA-256 checked against `tools/ci/opengrep.sha256`, cosign signature checked by `tools/ci/verify-opengrep.sh`), OSV-Scanner 2.8.0; non-root (~2.7 GB, mostly the SDKs needed to build scanned code) |
 
 There is no public registry yet. Build the images yourself (from the repository root) and push them to your registry:
 
@@ -48,7 +48,7 @@ The scanner image runs as a non-root user (uid 1654): the scanned directory must
 
 ## Kubernetes: Helm
 
-The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+).
+The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.3.0 adds the optional autoscaler and the values schema.
 
 ```
 kubectl create secret generic mrsecscan-db --from-literal=password='...'
@@ -76,11 +76,15 @@ Key values (see `values.yaml`):
 | `probes` | Readiness `/health` (database reachable); liveness and startup `/health/live` (process only) |
 | `podDisruptionBudget` | Keeps the server available during voluntary disruptions (`maxUnavailable: 1` by default) |
 | `networkPolicy` | Restricts pod traffic when the cluster CNI enforces NetworkPolicy |
+| `notifications.*` | Webhook URL or Secret, Slack or Teams format, optional daily digest, and SMTP. All off until a URL or SMTP host is set |
 | `serviceMonitor` | Optional Prometheus Operator `ServiceMonitor`; off until the server exposes a scrape path |
+| `autoscaling` | Optional `HorizontalPodAutoscaler`; off by default. When enabled, the Deployment omits `replicas` and the autoscaler uses `minReplicas`, `maxReplicas` and CPU utilisation (memory utilisation is optional). CPU scaling needs the metrics server |
+
+`values.schema.json` describes every value in `values.yaml`. Helm checks installs and upgrades against it, so a misspelled key or a value of the wrong type fails before anything is applied.
 
 Pods run as the image user 1654, non-root, with a read-only root file system, no service account token, all capabilities dropped and the `RuntimeDefault` seccomp profile. `/tmp` is an `emptyDir`. The optional development PostgreSQL pod uses the same non-root, read-only and capability-drop settings.
 
-NetworkPolicy is on by default. The server may receive traffic on port 8080 and may send DNS, database traffic, and HTTPS (OIDC, YouTrack, webhooks). Set `networkPolicy.ingress` to limit who can reach the server, `networkPolicy.databaseCIDRs` to limit an external database, and `networkPolicy.extraEgress` for destinations that are not on port 443. With `devPostgres`, PostgreSQL accepts port 5432 only from the server pods. kind's default CNI does not enforce NetworkPolicy; use a CNI that does in any cluster where the policy must take effect.
+NetworkPolicy is on by default. The server may receive traffic on port 8080 and may send DNS, database traffic, and HTTPS (OIDC, YouTrack, webhooks). When `notifications.smtp.host` is set, the policy also allows TCP to `notifications.smtp.port`. Set `networkPolicy.ingress` to limit who can reach the server, `networkPolicy.databaseCIDRs` to limit an external database, and `networkPolicy.extraEgress` for destinations that are not on port 443. With `devPostgres`, PostgreSQL accepts port 5432 only from the server pods. kind's default CNI does not enforce NetworkPolicy; use a CNI that does in any cluster where the policy must take effect.
 
 ## Air-gapped installs
 

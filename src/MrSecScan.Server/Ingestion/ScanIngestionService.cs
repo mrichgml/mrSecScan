@@ -1,9 +1,19 @@
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Data;
+using MrSecScan.Server.Sbom;
 
 namespace MrSecScan.Server.Ingestion;
 
-public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, int New, int Fixed, int Reopened, IReadOnlyDictionary<string, int> OpenBySeverity);
+public sealed record IngestionSummary(
+    Guid ScanId,
+    Guid ProjectId,
+    int Total,
+    int New,
+    int Fixed,
+    int Reopened,
+    IReadOnlyDictionary<string, int> OpenBySeverity,
+    IReadOnlyDictionary<string, int> NewBySeverity,
+    IReadOnlyList<string>? NewFingerprints = null);
 
 /// <summary>
 /// Applies an uploaded scan to the project's findings:
@@ -12,14 +22,20 @@ public sealed record IngestionSummary(Guid ScanId, Guid ProjectId, int Total, in
 /// longer reported are marked fixed. Every state change is written to the triage history. Afterwards findings that
 /// several engines report for the same problem are grouped (<see cref="Deduplicator"/>).
 /// </summary>
-public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
+public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock, ComponentInventoryService inventory)
 {
     public async Task<IngestionSummary> IngestAsync(Project project, string branch, string? commit, UploadedScan uploaded, string sarif, string? sbom, string actor, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(uploaded);
         var now = clock.GetUtcNow();
-        var isDefaultBranch = string.Equals(branch, project.DefaultBranch, StringComparison.Ordinal);
+        branch = BranchNames.Normalize(branch) ?? branch;
+        // A shelf scan is a preview of unsubmitted work. It must not close, reopen or refresh findings,
+        // even if the project's default branch was set to the same shelf name.
+        var shelf = BranchNames.IsShelf(branch);
+        var isDefaultBranch = !shelf && BranchNames.Same(branch, project.DefaultBranch);
+        var newBySeverity = new Dictionary<string, int>(StringComparer.Ordinal);
+        var newFingerprints = new List<string>();
 
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken).ConfigureAwait(false);
         var scan = new Scan
@@ -39,6 +55,30 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
         var existing = await db.Findings.Where(f => f.ProjectId == project.Id)
             .ToDictionaryAsync(f => f.Fingerprint, StringComparer.Ordinal, cancellationToken).ConfigureAwait(false);
         var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        if (shelf)
+        {
+            foreach (var item in uploaded.Findings)
+            {
+                if (!seen.Add(item.Fingerprint))
+                {
+                    continue;
+                }
+
+                // New to this build: the project has never stored the fingerprint, or a scan already marked it fixed.
+                if (!existing.TryGetValue(item.Fingerprint, out var known) || known.State == FindingStates.Fixed)
+                {
+                    scan.NewFindings++;
+                    newBySeverity[item.Severity] = newBySeverity.GetValueOrDefault(item.Severity) + 1;
+                    newFingerprints.Add(item.Fingerprint);
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var shelfOpen = await OpenBySeverityAsync(project.Id, cancellationToken).ConfigureAwait(false);
+            return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, 0, 0, shelfOpen, newBySeverity, newFingerprints);
+        }
 
         foreach (var item in uploaded.Findings)
         {
@@ -67,11 +107,14 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
                     FirstSeen = now,
                     LastSeen = now,
                     LastScanId = scan.Id,
+                    IntroducedCommit = commit,
                 };
                 db.Findings.Add(finding);
                 existing[finding.Fingerprint] = finding;
                 AddEvent(finding, null, FindingStates.New, $"First found in scan {scan.Id} ({branch}).");
                 scan.NewFindings++;
+                newBySeverity[item.Severity] = newBySeverity.GetValueOrDefault(item.Severity) + 1;
+                newFingerprints.Add(item.Fingerprint);
             }
             else
             {
@@ -90,6 +133,7 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
                     finding.State = FindingStates.Reopened;
                     finding.StateReason = null;
                     finding.VexJustification = null;
+                    finding.FixedCommit = null;
                     scan.ReopenedFindings++;
                 }
             }
@@ -106,6 +150,7 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
                 finding.State = FindingStates.Fixed;
                 finding.StateReason = null;
                 finding.VexJustification = null;
+                finding.FixedCommit = commit;
                 scan.FixedFindings++;
             }
         }
@@ -126,16 +171,25 @@ public sealed class ScanIngestionService(AppDbContext db, TimeProvider clock)
                 duplicate.VexJustification = primary.VexJustification;
             }
         }
+        // The inventory is the latest default-branch SBOM. A branch scan, or a default-branch scan with no SBOM, leaves it alone.
+        if (isDefaultBranch && sbom is not null)
+        {
+            await inventory.ReplaceAsync(project.Id, scan.Id, sbom, cancellationToken).ConfigureAwait(false);
+        }
+
         await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
 
-        var open = await db.Findings.Where(f => f.ProjectId == project.Id && FindingStates.Open.Contains(f.State) && f.DuplicateOfId == null)
-            .GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken).ConfigureAwait(false);
+        var open = await OpenBySeverityAsync(project.Id, cancellationToken).ConfigureAwait(false);
 
-        return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, scan.FixedFindings, scan.ReopenedFindings, open);
+        return new IngestionSummary(scan.Id, project.Id, scan.TotalFindings, scan.NewFindings, scan.FixedFindings, scan.ReopenedFindings, open, newBySeverity, newFingerprints);
 
         void AddEvent(Finding finding, string? from, string to, string reason) =>
             db.TriageEvents.Add(new TriageEvent { FindingId = finding.Id, FromState = from, ToState = to, Actor = FindingStates.SystemActor, Reason = reason, At = now });
     }
+
+    private Task<Dictionary<string, int>> OpenBySeverityAsync(Guid projectId, CancellationToken cancellationToken) =>
+        db.Findings.Where(f => f.ProjectId == projectId && FindingStates.Open.Contains(f.State) && f.DuplicateOfId == null)
+            .GroupBy(f => f.Severity).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count, cancellationToken);
 }

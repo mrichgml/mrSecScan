@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy = Policies.StaffViewer)]
 @layout StaffLayout
 @inject ReportService Service
+@inject RegulatoryCaseService Cases
 
 <PageTitle>Report @_report?.TrackingId</PageTitle>
 
@@ -27,6 +28,42 @@ else
     </dl>
     <h2>Description</h2>
     <p class="note">@_report.Description</p>
+
+    <h2>Reporting clock</h2>
+    @if (_cases.Count == 0)
+    {
+        <p>No reporting-clock case is linked to this report.</p>
+    }
+    else
+    {
+        <ul id="report-cases">
+            @foreach (var c in _cases)
+            {
+                <li><a href="staff/cases/@c.Id">@c.Title</a> · @CaseKinds.Label(c.Kind) · @(c.ClosedAt is null ? "open" : "closed")</li>
+            }
+        </ul>
+    }
+    @if (CanEdit)
+    {
+        <p>Starting a case copies the title, product, versions and description. The clock counts from now.</p>
+        @if (_caseErrors is not null)
+        {
+            <p class="error" role="alert">@string.Join(" ", _caseErrors.Values.SelectMany(v => v))</p>
+        }
+        <EditForm Model="CaseForm" FormName="start-case" OnSubmit="StartCaseAsync" method="post">
+            <label for="case-kind">Kind</label>
+            <InputSelect id="case-kind" @bind-Value="CaseForm.Kind">
+                <option value="@CaseKinds.ActivelyExploitedVulnerability">@CaseKinds.Label(CaseKinds.ActivelyExploitedVulnerability)</option>
+                <option value="@CaseKinds.SevereIncident">@CaseKinds.Label(CaseKinds.SevereIncident)</option>
+            </InputSelect>
+            <label for="case-regime">Regime</label>
+            <InputSelect id="case-regime" @bind-Value="CaseForm.Regime">
+                <option value="@Regimes.Cra">CRA Article 14</option>
+                <option value="@Regimes.Nis2">NIS2 Article 23</option>
+            </InputSelect>
+            <button type="submit">Start reporting-clock case</button>
+        </EditForm>
+    }
 
     @if (CanEdit)
     {
@@ -73,16 +110,57 @@ else
     [SupplyParameterFromForm(FormName = "update", Name = "Form")]
     private UpdateInput? Input { get; set; }
 
-    private UpdateInput Form => Input!;
+    [SupplyParameterFromForm(FormName = "start-case", Name = "CaseForm")]
+    private CaseInput? CaseInputForm { get; set; }
+
+    // Static SSR can render the form before OnInitializedAsync finishes. A null model makes EditForm throw.
+    private UpdateInput Form => Input ??= new UpdateInput();
+    private CaseInput CaseForm => CaseInputForm ??= new CaseInput();
     private ReportDto? _report;
+    private List<CaseSummaryDto> _cases = [];
     private Dictionary<string, string[]>? _errors;
+    private Dictionary<string, string[]>? _caseErrors;
 
     private bool CanEdit => HttpContext?.User.IsInRole(Roles.Triager) == true;
 
     protected override async Task OnInitializedAsync()
     {
+        Input ??= new UpdateInput();
+        CaseInputForm ??= new CaseInput();
         _report = await Service.GetAsync(Id, default);
-        Input ??= new UpdateInput { Status = _report?.Status };
+        if (_report is not null)
+        {
+            _cases = await Cases.ListForReportAsync(Id, default);
+        }
+
+        Input.Status ??= _report?.Status;
+        CaseInputForm.Kind ??= _report?.ReportedActivelyExploited == true ? CaseKinds.ActivelyExploitedVulnerability : CaseKinds.SevereIncident;
+        CaseInputForm.Regime ??= Regimes.Cra;
+    }
+
+    private async Task StartCaseAsync()
+    {
+        if (!CanEdit || _report is null)
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status403Forbidden;
+            _caseErrors = new() { ["role"] = ["You need the triager role to start a reporting-clock case."] };
+            return;
+        }
+
+        var result = await Cases.CreateAsync(new CreateCaseRequest
+        {
+            Kind = CaseForm.Kind,
+            Regime = CaseForm.Regime,
+            VulnerabilityReportId = Id,
+        }, HttpContext!.User.Identity?.Name ?? "unknown", default);
+        if (result.Errors.Count > 0)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _caseErrors = result.Errors;
+            return;
+        }
+
+        HttpContext.Response.Redirect($"/staff/cases/{result.Case!.Case.Id}");
     }
 
     private async Task UpdateAsync()
@@ -116,5 +194,12 @@ else
         public string? NoteToReporter { get; set; }
 
         public string? InternalNote { get; set; }
+    }
+
+    private sealed class CaseInput
+    {
+        public string? Kind { get; set; }
+
+        public string? Regime { get; set; }
     }
 }

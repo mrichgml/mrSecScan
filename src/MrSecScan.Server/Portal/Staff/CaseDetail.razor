@@ -112,8 +112,9 @@ else
     [SupplyParameterFromForm(FormName = "close", Name = "Closing")]
     private CloseInput? CloseForm { get; set; }
 
-    private SubmissionInput Submission => SubmissionForm!;
-    private CloseInput Closing => CloseForm!;
+    // Static SSR can render the form before OnInitializedAsync finishes. A null model makes EditForm throw.
+    private SubmissionInput Submission => SubmissionForm ??= new SubmissionInput();
+    private CloseInput Closing => CloseForm ??= new CloseInput();
     private CaseDto? _case;
     private Dictionary<string, string[]>? _errors;
 
@@ -121,9 +122,9 @@ else
 
     protected override async Task OnInitializedAsync()
     {
-        _case = await Service.GetAsync(Id, default);
         SubmissionForm ??= new SubmissionInput();
         CloseForm ??= new CloseInput();
+        _case = await Service.GetAsync(Id, default);
     }
 
     private async Task SubmitAsync()

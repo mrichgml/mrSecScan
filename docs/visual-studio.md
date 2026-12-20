@@ -23,7 +23,7 @@ licence exception it needs: [ADR 0018](adr/0018-visual-studio-extension.md). Sou
   an optional VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The
   justification is posted only for dependency findings. Only findings that the server knows can be triaged; fixed
   and reopened are set by scans only. Needs an API key with the `triager` role.
-- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
+- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on, and the commit or changelist that introduced the finding and the one that fixed it.
 
 ## Install
 
@@ -34,8 +34,11 @@ licence exception it needs: [ADR 0018](adr/0018-visual-studio-extension.md). Sou
 
 ## Configure
 
-Extensions | mrSecScan | **Edit settings** creates and opens `.mrsecscan/visualstudio.json` at the repository root
-(the folder with `.git`, found from the solution folder). Commit it so the team shares it:
+Extensions | mrSecScan | **Edit settings** creates and opens `.mrsecscan/visualstudio.json` at the repository root.
+From the solution folder the extension walks parents and takes the first folder that contains `.mrsecscan`, then
+a file whose name is the `P4CONFIG` environment variable, then `.git` (a folder or a worktree file). If none of
+those exist, the solution folder is the root. `P4CONFIG` holds a file name, not a path; a value with a path
+separator is ignored. Commit the settings file so the team shares it:
 
 ```jsonc
 {
@@ -52,8 +55,8 @@ under `mrSecScan:<server origin>`. It is never written to the repository. The pr
 paste it when nobody is watching your screen. Without a saved key the extension uses the `MRSECSCAN_API_KEY`
 environment variable, like the CLI. Leave the prompt empty to remove a saved key.
 
-Paths in findings are relative to the repository root, so scan from the repository root on the server side too (as
-the TeamCity meta-runner does).
+Paths in findings are relative to the repository root found above, so scan from that same root on the server side
+too (as the TeamCity meta-runner does). A solution that lives in a subfolder still uses the discovered root.
 
 Local scans need the `mrsecscan` CLI and the engines for your languages installed on the machine. The scan log is
 in the *mrSecScan* pane of the Output window.

@@ -7,7 +7,7 @@ mrSecScan reports to TeamCity through [service messages](https://www.jetbrains.c
 | Where in TeamCity | What mrSecScan reports |
 |---|---|
 | **Code Inspection** tab | Every finding, grouped by engine and rule, with file and line. Critical/high show as errors, medium as warnings, low as weak warnings |
-| **Build problems** | "mrSecScan: N finding(s) at or above high severity" when `--fail-on` is reached; "incomplete results" when `--strict` trips; upload failures |
+| **Build problems** | "mrSecScan: N finding(s) at or above high severity" when `--fail-on` is reached; "mrSecScan: N new finding(s) at or above high severity" when upload `--fail-on-new` is reached; "incomplete results" when `--strict` trips; upload failures |
 | **Statistics** (build parameters and custom charts) | `mrsecscan.findings.total`, `.critical`, `.high`, `.medium`, `.low`, `.info`, `.sast`, `.dependency`, `.licence`, `mrsecscan.components`; after upload `mrsecscan.upload.new`, `.fixed`, `.reopened`, `mrsecscan.open.total` |
 | **Artifacts** | `mrsecscan.sarif` and the CycloneDX SBOM |
 | **Build status text** | After upload: "mrSecScan: 3 new, 1 fixed, 0 reopened" |
@@ -18,7 +18,7 @@ The CLI switches this output on by itself inside TeamCity (it sees `TEAMCITY_VER
 
 1. Build the scanner image (`deploy/docker/scanner.Dockerfile`) and push it to a registry your agents can pull from.
 2. In TeamCity: **Project settings → Meta-Runners → Upload Meta-Runner** and choose [`deploy/teamcity/mrSecScan_Scan.xml`](../deploy/teamcity/mrSecScan_Scan.xml).
-3. Add a build step of type **mrSecScan: scan**. Set the scanner image, the severity that fails the build, and optionally the server URL, project and API key (a password parameter).
+3. Add a build step of type **mrSecScan: scan**. Set the scanner image, the severity that fails the build, and optionally the server URL, project and API key (a password parameter). **Branch or depot path** defaults to `%teamcity.build.branch%`. On a classic Perforce depot, set it to the depot path, for example `//depot/Product/MAIN` (see [perforce.md](perforce.md)). **Fail build on new findings** stays `none` unless the build should fail only when the upload creates new findings at or above that severity.
 
 The step runs inside the scanner image with TeamCity's container wrapper, so agents need Docker or Podman. The step:
 
@@ -43,8 +43,11 @@ mrsecscan scan . -o mrsecscan.sarif --sbom mrsecscan.cdx.json --fail-on high
 
 - Finding paths are relative to the scanned directory. Scan the checkout root (the default), so the Code Inspection tab links to the right files.
 - The scanner image runs as uid 1654. If the step cannot write to the checkout directory, add `--user=<agent uid>` under the step's **Additional run arguments**.
-- Branches: the server only marks findings fixed for uploads on the project's default branch (`docs/server.md`). The step sends `%teamcity.build.branch%`, so make sure the project's default branch on the server matches the VCS root's default branch name.
+- Branches: the server only marks findings fixed for uploads on the project's default branch (`docs/server.md`). The step sends `mrsecscan.branch`, which defaults to `%teamcity.build.branch%`, so make sure the project's default branch on the server matches that value.
+- Perforce classic depots: `%teamcity.build.branch%` is not the depot path. Set `mrsecscan.branch` to the depot path, for example `//depot/Product/MAIN`, and create the server project with that path as its default branch. The commit sent to the server is `%build.vcs.number%`, the changelist. See [perforce.md](perforce.md).
 - Pull request builds: give them `--branch` values other than the default branch (the default), so they never close findings on main.
+- `--fail-on-new` on upload fails only when that upload creates new findings at or above the severity. Findings already on the server do not fail it. The meta-runner parameter is `mrsecscan.failOnNew`.
+- Shelved changelists: on a Perforce personal build, set **Shelved changelist** to the TeamCity shelved-changelist parameter. The step uploads the scan as `shelf/<CL>` and reports only new findings. See [perforce.md](perforce.md).
 - Exit codes: 1 means the gate failed, 2 a usage error and 3 an upload failure. All of them fail the step.
 
 ## Not done yet

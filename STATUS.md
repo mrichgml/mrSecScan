@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Claude (Opus 5.5), CI usage trim after the repository went public (`ci/trim-actions-usage`).
+Last updated: 2026-12-20 by Auto (Composer), merged main into CI usage trim (`ci/trim-actions-usage`).
 
 ## Current phase
 
@@ -30,7 +30,17 @@ Done on main: OpenAPI document for the `/api` routes (PR 27).
 Done on main: admin API key create, list and revoke (PR 28).
 Done on main: SPDX 2.3 JSON export (PR 29).
 Done on main: Roslyn SARIF importer refactor and Opengrep SHA-256 pin (PR 30).
-In review: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists, on branch `cursor/ide-triage`.
+Done on main: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists (PR 31).
+Done on main: SBOM component tables, `GET /api/components?purl=` and the staff component search (PR 32).
+Done on main: concurrent uploads for a new project, and scan list paging (PR 33).
+Done on main: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest (PR 34).
+Done on main: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report (PR 35).
+Done on main: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release (PR 36).
+Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
+Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
+Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
+In review: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder, on branch `cursor/ide-workspace-root`.
+In review: pull-request CI jobs run only when their files change, superseded PR runs are cancelled, and STATUS.md lists security settings for the public repository, on branch `ci/trim-actions-usage` (PR 41).
 
 ## Owner requirements (do not drop)
 
@@ -82,7 +92,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
 - [x] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip). Both test projects use xunit.v3.mtp-off 4.0.4 and xunit.runner.visualstudio 4.0.2. `[RequiresPostgresFact]`, `[RequiresToolFact]`, `[RequiresToolTheory]` and `[RequiresOnlineFact]` still skip when the dependency is missing. Merged (PR 24).
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
-- [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
+- [x] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE. Done in PR 14.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
 - [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
@@ -97,9 +107,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] OSV-Scanner 2.8.0 already reads `Cargo.lock`: on `fixtures/rust` it found 6 crates.io packages from the lock file and reported `time` 0.1.44 as RUSTSEC-2020-0071 / GHSA-wcg3-cvx6-7396 (`pkg:cargo/time@0.1.44`, source `Cargo.lock`).
 - [x] F# SAST: FSharpLint 0.27.2 adapter (`src/MrSecScan.Engines.FSharp`) runs `dotnet-fsharplint --format msbuild lint` and maps defect, exception-handling, partial-function and sync-over-async rules to SARIF. Fixture `fixtures/fsharp` with planted bugs and `expected.json`. ADR 0019. MIT licence verified 2026-12-20 and recorded in `policy/approved-components.yaml`.
 - [x] More Opengrep rules for C#, Java and C++: deserialization (BinaryFormatter, ObjectInputStream/XMLDecoder, Jackson default typing), XXE (libxml2), path traversal, weak crypto (MD5/SHA-1/DES), hard-coded secrets, and SSRF. Each rule has CWE metadata and positive/negative tests. Fixture detections added where planted defects already existed. Opengrep has no F# language support, so F# injection rules wait on the engine.
-- [ ] Weak JWT validation and log injection rules.
+- [x] Weak JWT validation and log injection rules for C#, Java and Rust, with CWE metadata and `opengrep test` cases. Written for this pack; Semgrep Registry rules were not copied.
 - [x] Pin the Opengrep binary by SHA-256 in CI and the scanner image. Both download `opengrep_linux_x86` v2.2.0 and fail if the hash differs from `tools/ci/opengrep.sha256` (`c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74`, matching the GitHub release asset digest checked 2026-12-20).
-- [ ] Verify the Opengrep cosign signature (CI and scanner image).
+- [x] Verify the Opengrep cosign signature (CI and scanner image). `tools/ci/verify-opengrep.sh` checks the binary, signature and certificate hashes and runs cosign v3.1.7 with the certificate identity pinned to the Opengrep rolling-release workflow. Checked locally against the v2.2.0 release on 2026-12-20: the real binary verified, a modified binary failed.
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
 - [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
@@ -115,11 +125,13 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
 - [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
 - [x] API key management (create/revoke via API with hashed storage in DB). Admin routes `GET`/`POST /api/api-keys` and `POST /api/api-keys/{id}/revoke`. The database stores only the SHA-256 hash. The plaintext key is returned once, on creation. Configuration keys keep working. Migration `ApiKeys`.
-- [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
+- [ ] Move stored SARIF/SBOM to object storage with retention.
+- [x] Scan list paging. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default take 100, maximum 500), newest first.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
-- [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
+- [x] Store SBOM components in tables and query which projects use a package. Each default-branch SBOM is stored in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` and `/staff/components` accept a package URL prefix, an exact version, or a version range.
+- [ ] Dependency and licence findings views.
 - [x] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients). `GET /openapi/v1.json` lists the `/api` routes and the `X-Api-Key` security scheme. Built with Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1, both MIT.
-- [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
+- [x] Concurrent uploads for a new project no longer fail when both try to insert the same project name. The upload retries after the unique index rejects the second insert and uses the project the other upload created.
 - [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
 - [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
 - [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
@@ -128,18 +140,20 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines.
 - [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
-- [ ] Helm: HorizontalPodAutoscaler and values JSON schema. NetworkPolicy and PodDisruptionBudget are done.
+- [x] Helm: optional HorizontalPodAutoscaler (off by default) and `values.schema.json` covering every value in `values.yaml`. Chart version 0.3.0. NetworkPolicy and PodDisruptionBudget were already done.
 - [x] TeamCity integration (ADR 0009, `docs/teamcity.md`): CLI prints service messages (`--teamcity`, automatic when `TEAMCITY_VERSION` is set) for Code Inspection results, build statistics, build problems (gate, strict, upload) and artifacts; upload adds new/fixed/reopened to the build status. Meta-runner `deploy/teamcity/mrSecScan_Scan.xml` (runs in the scanner image, uploads to the server) and Kotlin DSL example. CI runs the meta-runner script in the scanner image (`tools/ci/run-teamcity-meta-runner.py`).
 - [ ] Owner: try the meta-runner on a real TeamCity server (not possible from the agent sandbox).
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
 - [ ] TeamCity commit status / PR comments with new findings (needs server diff of findings between branch and default branch).
+- [x] Perforce classic depots with TeamCity: `mrsecscan.branch` (default `%teamcity.build.branch%`) so a build configuration can send a depot path such as `//depot/Product/MAIN`; `%build.vcs.number%` is the changelist. The server matches depot paths, including a trailing `/` or `/...`, as the default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above that severity, and prints a TeamCity build problem. See `docs/perforce.md`.
+- [x] TeamCity personal builds of shelved changelists: upload as `shelf/<CL>`, never fix or reopen findings, and report only new findings. Each finding records the changelist that introduced it and the one that fixed it. Merged (PR 39).
 
 ## Next up (Step 3: triage, YouTrack, Rider)
 
 - [x] YouTrack two-way sync (ADR 0011, `docs/youtrack.md`): per-project settings (`PUT /api/projects/{id}/youtrack`), issue creation at or above a severity with fingerprint duplicate guard and creation cap, fixed/reopened pushed as YouTrack commands with comments, YouTrack state changes mapped to audited triage (actor `youtrack`), background worker + `POST .../youtrack/sync`. Tests use an in-memory fake YouTrack. Merged (PR 10).
 - [ ] Owner: try the sync against a real YouTrack project (not possible from the agent sandbox).
 - [ ] YouTrack: webhook/workflow for instant updates, copy comments, multiple YouTrack instances, per-project state maps.
-- [x] Rider plugin (ADR 0012, `docs/rider.md`, `plugins/rider`): findings tool window with fix guidance, gutter and error-stripe marks, triage dialog (server audit trail), refresh from server, local scan via the CLI matched to server state by fingerprint, load any SARIF file, API key in the IDE password safe. Front end only, platform APIs only (also runs in IDEA/CLion). CI builds the zip and runs the Plugin Verifier. Merged (PR 11). The tool window now filters by severity and engine, and the triage dialog can send an optional VEX justification on dependency findings (28 unit tests in `plugins/rider/core`).
+- [x] Rider plugin (ADR 0012, `docs/rider.md`, `plugins/rider`): findings tool window with fix guidance, gutter and error-stripe marks, triage dialog (server audit trail), refresh from server, local scan via the CLI matched to server state by fingerprint, load any SARIF file, API key in the IDE password safe. Front end only, platform APIs only (also runs in IDEA/CLion). CI builds the zip and runs the Plugin Verifier. Merged (PR 11). The tool window now filters by severity and engine, and the triage dialog can send an optional VEX justification on dependency findings. The plugin finds the repository root from the nearest `.mrsecscan` folder, then the file named by `P4CONFIG`, then `.git`, then the project folder (33 unit tests in `plugins/rider/core`).
 - [ ] Owner: install the plugin zip in Rider and try it against the server (no IDE UI in the agent sandbox).
 - [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, re-highlight after edits shift lines.
 - [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
@@ -148,8 +162,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Rider plugin: VEX justification in the triage dialog. Optional, only for dependency findings, and only with false positive, won't fix or accepted risk. Sent on `POST /api/findings/{id}/triage`.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
 - [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. Merged (PR 13).
-- [ ] Notifications: email (SMTP) and Microsoft Teams formats; per-project webhook; digest instead of one message per finding.
-- [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. In review (branch `step3/dedup`, PR 14).
+- [x] Notifications: SMTP email (MailKit 5.1.1, MIT), Microsoft Teams MessageCard format, per-project webhook (`PUT /api/projects/{id}/notifications`), and an optional daily digest of accepted-risk finding notifications. Every channel is off by default. Migration `Notifications`.
+- [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. Merged (PR 14).
 - [ ] Dedup: line tolerance and CWE equivalence table if real projects need them; group in the Rider plugin's local-only mode; show "also reported by" in the Rider details pane.
 
 ## Next up (Step 4: portal and reporting)
@@ -158,7 +172,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Reporting clock (ADR 0016, `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory`): cases for actively exploited vulnerabilities and severe incidents (CRA Art. 14) and significant incidents (NIS2 Art. 23); deadlines computed from the became-aware time (24 h, 72 h, 14 days after fix / 1 month after notification); plain-text drafts per stage plus a user notice; submissions recorded with SRP reference and lateness; due-soon and overdue webhook alerts once per stage; case can start from a portal report. Migration `RegulatoryCases`.
 - [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
 - [x] Staff sign-in (ADR 0017, `docs/staff-sign-in.md`): OIDC code flow + PKCE for people (cookie limited to `/staff`), three global roles (viewer, triager, admin) mapped from provider claims, API keys get a role (unset = admin), API policy GET=viewer / other=triager / YouTrack settings=admin. Staff pages: dashboard (cases, reports, open findings per project), report inbox with update form, reporting-clock cases with drafts, submissions and closing. Tests run the full code flow against an in-process fake provider (6 new tests; 231 pass locally).
-- [ ] Per-project roles; open/edit cases and triage findings from the staff pages; findings browser; turn a report into a case with one click.
+- [x] Findings browser (`/staff/findings`, filters for project, severity, state and engine), triage on `/staff/findings/{id}` with the same rules and audit trail as the API, and a "Start reporting-clock case" button on a portal report. Tests sign in through the fake OIDC provider.
+- [ ] Per-project roles; open and edit reporting-clock cases from the staff pages.
 - [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
 - [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
@@ -168,7 +183,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 ## Next up (Visual Studio extension, ADR 0018)
 
 - [x] Licence exception recorded: Microsoft VS extensibility SDK allowed only in `plugins/visualstudio` (owner decision 2026-12-20; `docs/open-source-policy.md`, `policy/approved-components.yaml`).
-- [x] `src/MrSecScan.VisualStudio.Core` (net8.0, Apache-2.0, no packages): SARIF reader, server client, triage rules, merge by fingerprint, fix guidance, scan command, safe path resolution, `.mrsecscan/visualstudio.json` settings, Error List mapping, findings-list filters. 52 unit tests in `tests/MrSecScan.VisualStudio.Core.Tests` (part of the main solution and CI).
+- [x] `src/MrSecScan.VisualStudio.Core` (net8.0, Apache-2.0, no packages): SARIF reader, server client, triage rules, merge by fingerprint, fix guidance, scan command, safe path resolution, `.mrsecscan/visualstudio.json` settings, Error List mapping, findings-list filters, and repository-root lookup (`.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution folder). 58 unit tests in `tests/MrSecScan.VisualStudio.Core.Tests` (part of the main solution and CI).
 - [x] `plugins/visualstudio/MrSecScan.VisualStudio` (VisualStudio.Extensibility, `vs17_14`): Extensions | mrSecScan menu, tool window (Remote UI) with details, links, history and triage, Error List entries via the diagnostics API, local scan via the CLI (no shell), load SARIF, API key in Windows Credential Manager (fallback `MRSECSCAN_API_KEY`). Compiles on Linux with `-p:EnableWindowsTargeting=true`.
 - [x] CI job `visual-studio-extension` (windows-2025, MSBuild) builds and checks the VSIX and uploads it; dependency-check scans the extension's lock file for vulnerabilities.
 - [ ] Owner: install the VSIX in Visual Studio and try it against the server (no Visual Studio in the agent sandbox; the tool window and Error List have not been seen running yet).
@@ -196,7 +211,29 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-20** — Merged current `main` into `ci/trim-actions-usage` (PR 41) so the CI trim can land on PRs 32–40. `STATUS.md` was the only conflict: kept the public-repository security settings and the CI-trim log, and kept the later main log entries. Auto-merge kept the `changes` job, pull-request path filters and cancel-in-progress from this branch, plus cosign/Opengrep verification in `build.yml` and the Helm HPA checks in `deploy.yml` from main. Windows CLI work is not on main yet.
+
 - **2026-12-20** — Repository made public by the owner. CI trimmed: a `changes` job in `build.yml` runs `build-test`, `rider-plugin` and `visual-studio-extension` on a pull request only when their files change (pushes to main still run everything); `deploy.yml` and `dependency-check.yml` use pull-request path filters; new pushes cancel a PR's older runs. Docs-only PRs now run no build.
+
+- **2026-12-20** — IDE repository root on `cursor/ide-workspace-root`. Rider and Visual Studio walk up from the project or solution folder and take the nearest folder that contains `.mrsecscan`, then a file named by the `P4CONFIG` environment variable, then `.git`, then that project or solution folder. The lookup lives in `plugins/rider/core` and `src/MrSecScan.VisualStudio.Core`, with unit tests. Visual Studio core tests: 58 passed. Rider core tests: 33 passed. The Rider plugin and the Visual Studio extension compiled. The Perforce P4CONFIG page (file name, parents searched, unused when unset) was checked on 2026-12-20.
+
+- **2026-12-20** — Shelved changelists on `cursor/p4-shelves`. A TeamCity personal build can set `mrsecscan.shelvedChangelist`. The step uploads the scan as `shelf/<CL>`. That upload stores the scan, reports findings the project does not already have open or triaged, and does not create, fix or reopen findings. Each finding stores the commit or changelist that introduced it and the one that fixed it (migration `FindingChangelists`). The API, evidence pack, staff finding page and both IDE details show both values. TeamCity personal-build and shelve pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local Release run with PostgreSQL: main tests 320 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed; Rider core tests 28 passed. The Rider plugin and the Visual Studio extension compiled.
+
+- **2026-12-20** — Staff form models on `cursor/p4-branch-gate`. CI on PR 38 failed once because `GET /staff/findings/{id}` returned 500: `EditForm` threw when the triage model was still null. The finding, report and case pages, and the public report and status forms, now create the form model before the page finishes loading and keep a non-null model for `EditForm`. A staff test requests the triage page eight times and expects 200 each time. See `docs/staff-sign-in.md`. Local Release run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here); Visual Studio core tests 52 passed.
+
+- **2026-12-20** — Perforce branch gate on `cursor/p4-branch-gate`. The TeamCity meta-runner sends `mrsecscan.branch`, defaulting to `%teamcity.build.branch%`, so a classic depot build can set `//depot/Product/MAIN`. The commit is `%build.vcs.number%`, the changelist. The server stores depot paths up to 1024 characters and treats a trailing `/` or `/...` as the same default branch. `upload --fail-on-new` fails only when the upload creates new findings at or above the severity, and with `--teamcity` prints a build problem. JetBrains Perforce and predefined-parameter pages were checked on 2026-12-20. No Perforce or TeamCity server is available here. Local run with PostgreSQL: main tests 313 passed and 7 skipped (engines not installed here).
+
+- **2026-12-20** — Helm autoscaler and values schema on `cursor/helm-schema`. The chart can render a HorizontalPodAutoscaler; it stays off unless `autoscaling.enabled` is set. When it is on, the Deployment leaves the replica count to the autoscaler. `values.schema.json` covers every value in `values.yaml` and rejects unknown keys and wrong types. Local `helm lint` and `helm template` passed with Helm 3.19.0, including the autoscaler on, `replicaCount=many` rejected, and an unknown value rejected. The kind install stays in CI.
+
+- **2026-12-20** — JWT and log-injection rules on `cursor/rules-jwt-logging`. Added six Apache-2.0 Opengrep rules: weak JWT validation (CWE-347) and log injection (CWE-117) for C#, Java and Rust. `opengrep test rules/opengrep` passed 40/40. CI and the scanner Dockerfile install cosign v3.1.7 (SHA-256 pinned) and run `tools/ci/verify-opengrep.sh` next to the existing Opengrep SHA-256 pin. Local cosign verification of `opengrep_linux_x86` v2.2.0 succeeded; a modified binary was rejected. Docker was not available here, so the scanner image build runs in CI.
+
+- **2026-12-20** — Staff findings on `cursor/staff-findings`. Viewers browse findings at `/staff/findings` filtered by project, severity, state and engine. A triager triages from the finding page through `TriageService`, the same validation, duplicate copy and audit trail as `POST /api/findings/{id}/triage`. A triager starts a reporting-clock case from a portal report through `RegulatoryCaseService.CreateAsync`, which the API now uses too. The dashboard now shows the open-findings table when projects exist. Local run with PostgreSQL: main tests 293 passed and 7 skipped (engines not installed here).
+
+- **2026-12-20** — Notifications on `cursor/notifications`. SMTP email uses MailKit 5.1.1 (MIT, checked on nuget.org). The global webhook can post Slack JSON or a Teams MessageCard. A project can set its own webhook for finding notifications. With the digest on, accepted-risk warnings and expiries are queued and sent once a day; reporting-clock and portal alerts stay immediate. Channels stay off until configured. Helm chart 0.2.1 and Compose pass the new settings. Local run with PostgreSQL: main tests 291 passed and 7 skipped (engines not installed here).
+
+- **2026-12-20** — Upload robustness on `cursor/upload-robustness`. `POST /api/scans` creates a missing project and, if a concurrent upload wins the unique index on the project name, reads that project and continues. `GET /api/projects/{id}/scans` accepts `skip` and `take` (default 100, maximum 500). A test runs eight uploads in parallel for a new project. Local run with PostgreSQL: main tests 288 passed and 7 skipped (engines not installed here).
+
+- **2026-12-20** — SBOM component tables on `cursor/sbom-tables`. Each default-branch upload that includes an SBOM replaces that project's rows in `SbomComponents` (migration `SbomComponents`). `GET /api/components?purl=` lists the projects that use a matching component; the query accepts a package URL prefix, an exact version, and a version range. Staff can run the same search at `/staff/components`. Start-up fills the table from default-branch SBOMs uploaded before the migration. The step 2 cross-engine deduplication line is ticked because that work landed in PR 14. Local run with PostgreSQL: main tests 286 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — IDE triage on `cursor/ide-triage`. The Rider plugin and the Visual Studio extension can attach an optional VEX justification when triaging a dependency finding as false positive, won't fix or accepted risk, and post it to `POST /api/findings/{id}/triage`. Both findings lists filter by severity and by engine. No new proprietary dependency; the Visual Studio SDK stays only in `plugins/visualstudio` (ADR 0018). Local: Rider core tests 28 passed and `buildPlugin` succeeded with JDK 25; Visual Studio core tests 52 passed; the extension compiled on Linux with `-p:EnableWindowsTargeting=true`.
 

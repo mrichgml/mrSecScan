@@ -20,7 +20,7 @@ APIs). Design: [ADR 0012](adr/0012-rider-plugin.md). Source: `plugins/rider`.
   VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The justification is
   posted only for dependency findings. Only findings that the server knows can be triaged. Fixed and reopened are
   set by scans only.
-- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
+- Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on, and the commit or changelist that introduced the finding and the one that fixed it.
 
 ## Install
 
@@ -43,8 +43,12 @@ Settings | Tools | mrSecScan (stored per project in `.idea/mrsecscan.xml`, so it
 | mrsecscan CLI | Path to the CLI, or `mrsecscan` if it is on PATH. Local scans need the engines installed, or use the scanner image in CI instead. |
 | Engines | Optional comma-separated list, for example `cppcheck,opengrep`. |
 
-Paths in findings are relative to the scanned folder, so the server project should be scanned from the repository
-root (as the TeamCity meta-runner does) and the IDE project should be opened at the repository root.
+Paths in findings are relative to the repository root. From the Rider project folder, the plugin walks parents
+and takes the first folder that contains `.mrsecscan`, then a file whose name is the `P4CONFIG` environment
+variable, then `.git` (a folder or a worktree file). If none of those exist, the project folder is the root.
+`P4CONFIG` holds a file name, not a path; a value with a path separator is ignored. The server project should
+still be scanned from that same root, as the TeamCity meta-runner does. A Rider project opened in a subfolder
+uses the discovered root for local scans, SARIF paths and opening a finding.
 
 ## Build
 

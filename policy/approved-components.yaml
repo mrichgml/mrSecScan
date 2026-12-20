@@ -90,6 +90,23 @@ components:
     pinned: 16 in CI (postgres:16 image); any 14+ supported
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: MailKit
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server SMTP notifications; off unless SMTP is configured)
+    source: https://github.com/jstedfast/MailKit (NuGet)
+    pinned: 5.1.1 (packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+    notes: Licence checked on nuget.org and in the upstream LICENSE file (MIT) on 2026-12-20. Depends on MimeKit.Core 5.1.1, also MIT. MailKit 5.1.1 is a security release.
+  - name: MimeKit.Core
+    kind: library
+    licence: MIT
+    usage: linked (transitive via MailKit; MIME message construction)
+    source: https://github.com/jstedfast/MimeKit (NuGet)
+    pinned: 5.1.1 (packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Microsoft.AspNetCore.OpenApi and Microsoft.OpenApi
     kind: library
     licence: MIT
@@ -159,9 +176,17 @@ components:
     licence: LGPL-2.1
     usage: separate_process (product engine running mrSecScan's own rules, ADR 0010)
     source: https://github.com/opengrep/opengrep (release asset opengrep_linux_x86)
-    pinned: v2.2.0, linux x86 SHA-256 c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74 (tools/ci/opengrep.sha256). Matches the GitHub release asset digest for opengrep_linux_x86, checked 2026-12-20.
-    verified_by: Claude (agent)
-    verified_on: 2026-12-19
+    pinned: v2.2.0, linux x86 SHA-256 c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74 (tools/ci/opengrep.sha256). Matches the GitHub release asset digest for opengrep_linux_x86, checked 2026-12-20. CI and the scanner image also verify the release cosign signature (tools/ci/verify-opengrep.sh); the v2.2.0 certificate identity is the rolling-release workflow on refs/heads/main, checked 2026-12-20.
+    verified_by: Auto (agent)
+    verified_on: 2026-12-20
+  - name: cosign
+    kind: tool
+    licence: Apache-2.0
+    usage: ci_only (verifies the Opengrep release signature in CI and in the scanner image build; not copied into the image)
+    source: https://github.com/sigstore/cosign (release asset cosign-linux-amd64)
+    pinned: v3.1.7, linux amd64 SHA-256 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe (tools/ci/cosign.sha256). Matches the GitHub release asset digest and cosign_checksums.txt, checked 2026-12-20. Licence Apache-2.0 checked on the v3.1.7 LICENSE file the same day.
+    verified_by: Auto (agent)
+    verified_on: 2026-12-20
   - name: Clippy (Rust 1.100.1 toolchain)
     kind: tool
     licence: MIT OR Apache-2.0

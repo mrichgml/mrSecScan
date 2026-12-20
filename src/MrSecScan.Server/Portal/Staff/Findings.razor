@@ -1,0 +1,205 @@
+@page "/staff/findings"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@using Microsoft.EntityFrameworkCore
+@inject AppDbContext Db
+
+<PageTitle>Findings</PageTitle>
+
+<h1>Findings</h1>
+<p>Primary findings only. Duplicates reported by another engine are listed on the finding they match.
+   Leave a filter empty to include every value. State <code>open</code> is new, confirmed and reopened.</p>
+
+<form method="get" action="staff/findings" id="finding-filters">
+    <p>
+        <label for="project">Project</label>
+        <select id="project" name="project">
+            <option value="">All projects</option>
+            @foreach (var p in _projects)
+            {
+                @if (Project == p.Id.ToString())
+            {
+                <option value="@p.Id" selected>@p.Name</option>
+            }
+            else
+            {
+                <option value="@p.Id">@p.Name</option>
+            }
+            }
+        </select>
+        <label for="severity">Severity</label>
+        <select id="severity" name="severity">
+            <option value="">All</option>
+            @foreach (var s in Severities.All)
+            {
+                @if (Severity == s)
+                {
+                    <option value="@s" selected>@s</option>
+                }
+                else
+                {
+                    <option value="@s">@s</option>
+                }
+            }
+        </select>
+        <label for="state">State</label>
+        <select id="state" name="state">
+            @if (StateFilter == "open") { <option value="open" selected>open</option> } else { <option value="open">open</option> }
+            @if (StateFilter == "all") { <option value="all" selected>all</option> } else { <option value="all">all</option> }
+            @foreach (var s in States)
+            {
+                @if (StateFilter == s)
+                {
+                    <option value="@s" selected>@s</option>
+                }
+                else
+                {
+                    <option value="@s">@s</option>
+                }
+            }
+        </select>
+        <label for="engine">Engine</label>
+        <select id="engine" name="engine">
+            <option value="">All engines</option>
+            @foreach (var e in _engines)
+            {
+                @if (Engine == e)
+                {
+                    <option value="@e" selected>@e</option>
+                }
+                else
+                {
+                    <option value="@e">@e</option>
+                }
+            }
+        </select>
+        <button type="submit">Filter</button>
+    </p>
+</form>
+
+@if (_error is not null)
+{
+    <p class="error" role="alert">@_error</p>
+}
+else if (_rows.Count == 0)
+{
+    <p>No findings match these filters.</p>
+}
+else
+{
+    <table id="findings">
+        <thead><tr><th>Severity</th><th>Title</th><th>Project</th><th>Engine</th><th>State</th><th>Location</th></tr></thead>
+        <tbody>
+            @foreach (var row in _rows)
+            {
+                <tr>
+                    <td>@row.Severity</td>
+                    <td><a href="staff/findings/@row.Id">@row.Title</a></td>
+                    <td><a href="staff/projects/@row.ProjectId">@row.Project</a></td>
+                    <td>@row.Engine</td>
+                    <td>@row.State</td>
+                    <td><code>@row.Path:@row.Line</code></td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_rows.Count == PageSize)
+    {
+        <p class="muted">Showing the first @PageSize matches. Narrow the filters.</p>
+    }
+}
+
+@code {
+    private const int PageSize = 100;
+
+    private static readonly string[] States =
+    [
+        FindingStates.New, FindingStates.Confirmed, FindingStates.FalsePositive, FindingStates.AcceptedRisk,
+        FindingStates.WontFix, FindingStates.Fixed, FindingStates.Reopened,
+    ];
+
+    [SupplyParameterFromQuery]
+    private string? Project { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Severity { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? State { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Engine { get; set; }
+
+    private string StateFilter => string.IsNullOrEmpty(State) ? "open" : State;
+
+    private List<(Guid Id, string Name)> _projects = [];
+    private List<string> _engines = [];
+    private List<FindingRow> _rows = [];
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _projects = (await Db.Projects.AsNoTracking().OrderBy(p => p.Name).Select(p => new { p.Id, p.Name }).ToListAsync())
+            .Select(p => (p.Id, p.Name)).ToList();
+        _engines = await Db.Findings.AsNoTracking().Select(f => f.Engine).Distinct().OrderBy(e => e).ToListAsync();
+
+        Guid? projectId = null;
+        if (!string.IsNullOrEmpty(Project))
+        {
+            if (!Guid.TryParse(Project, out var parsed))
+            {
+                _error = "Project must be a project id.";
+                return;
+            }
+
+            projectId = parsed;
+        }
+
+        if (!string.IsNullOrEmpty(Severity) && !Severities.All.Contains(Severity))
+        {
+            _error = "Unknown severity.";
+            return;
+        }
+
+        if (StateFilter is not ("open" or "all") && !States.Contains(StateFilter))
+        {
+            _error = "Unknown state.";
+            return;
+        }
+
+        var query = Db.Findings.AsNoTracking().Where(f => f.DuplicateOfId == null);
+        if (projectId is { } id)
+        {
+            query = query.Where(f => f.ProjectId == id);
+        }
+
+        if (!string.IsNullOrEmpty(Severity))
+        {
+            query = query.Where(f => f.Severity == Severity);
+        }
+
+        if (StateFilter == "open")
+        {
+            query = query.Where(f => FindingStates.Open.Contains(f.State));
+        }
+        else if (StateFilter != "all")
+        {
+            query = query.Where(f => f.State == StateFilter);
+        }
+
+        if (!string.IsNullOrEmpty(Engine))
+        {
+            query = query.Where(f => f.Engine == Engine);
+        }
+
+        var names = _projects.ToDictionary(p => p.Id, p => p.Name);
+        var findings = await query
+            .OrderBy(f => f.Severity == "critical" ? 0 : f.Severity == "high" ? 1 : f.Severity == "medium" ? 2 : f.Severity == "low" ? 3 : 4)
+            .ThenBy(f => f.Path).ThenBy(f => f.Line)
+            .Take(PageSize)
+            .ToListAsync();
+        _rows = findings.Select(f => new FindingRow(f.Id, f.ProjectId, names.GetValueOrDefault(f.ProjectId, "?"), f.Title, f.Severity, f.Engine, f.State, f.Path, f.Line)).ToList();
+    }
+
+    private sealed record FindingRow(Guid Id, Guid ProjectId, string Project, string Title, string Severity, string Engine, string State, string Path, int Line);
+}

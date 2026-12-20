@@ -46,7 +46,7 @@ class ServerClientTest {
         """{"id":"$id","projectId":"p1","fingerprint":"fp-$id","kind":"sast","engine":"cppcheck","ruleId":"nullPointer",
            "title":"Null pointer","severity":"high","state":"$state","stateReason":null,"acceptedRiskExpires":null,
            "path":"src/a.cpp","line":12,"cwes":["CWE-476"],"purl":null,"youTrackIssueId":"SEC-7",
-           "vexJustification":"code_not_reachable"}"""
+           "vexJustification":"code_not_reachable","introducedCommit":"1001","fixedCommit":"1003"}"""
 
     @Test
     fun `lists projects with the API key`() {
@@ -68,6 +68,8 @@ class ServerClientTest {
         assertEquals(Severity.HIGH, findings.first().severity)
         assertEquals("SEC-7", findings.first().youTrackIssueId)
         assertEquals("code_not_reachable", findings.first().vexJustification)
+        assertEquals("1001", findings.first().introducedCommit)
+        assertEquals("1003", findings.first().fixedCommit)
         assertTrue(findings.all { it.isOpen })
     }
 

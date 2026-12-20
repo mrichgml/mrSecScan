@@ -1,13 +1,16 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Notifications;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Core.Sbom;
+using MrSecScan.Server.Sbom;
 using MrSecScan.Server.Vex;
 
 namespace MrSecScan.Server.Api;
@@ -28,6 +31,17 @@ public static class Endpoints
 
         var api = app.MapGroup("/api").RequireAuthorization(Policies.Api);
 
+        api.MapGet("/components", async (string? purl, ComponentInventoryService inventory, CancellationToken ct) =>
+        {
+            if (!PurlQuery.TryParse(purl, out var query, out var error))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["purl"] = [error!] });
+            }
+
+            var matches = await inventory.SearchAsync(query!, ct).ConfigureAwait(false);
+            return Results.Ok(matches.Select(m => new ComponentUseDto(m.ProjectId, m.Project, m.Name, m.Version, m.Purl, m.Licence, m.Scope, m.ScanId, m.Commit)));
+        });
+
         api.MapGet("/projects", async (AppDbContext db, CancellationToken ct) =>
             await db.Projects.OrderBy(p => p.Name).Select(p => ToDto(p)).ToListAsync(ct).ConfigureAwait(false));
 
@@ -38,12 +52,18 @@ public static class Endpoints
                 return Results.ValidationProblem(new Dictionary<string, string[]> { ["name"] = ["Name is required (max 200 characters)."] });
             }
 
+            var defaultBranch = BranchNames.Normalize(request.DefaultBranch ?? "main");
+            if (defaultBranch is null || defaultBranch.Length > BranchNames.MaxLength)
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["defaultBranch"] = [$"Default branch is required (max {BranchNames.MaxLength} characters)."] });
+            }
+
             if (await db.Projects.AnyAsync(p => p.Name == request.Name, ct).ConfigureAwait(false))
             {
                 return Results.Conflict(new { error = $"Project '{request.Name}' already exists." });
             }
 
-            var project = new Project { Name = request.Name, RepositoryUrl = request.RepositoryUrl, DefaultBranch = request.DefaultBranch ?? "main" };
+            var project = new Project { Name = request.Name, RepositoryUrl = request.RepositoryUrl, DefaultBranch = defaultBranch };
             db.Projects.Add(project);
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Created($"/api/projects/{project.Id}", ToDto(project));
@@ -75,15 +95,14 @@ public static class Endpoints
                 return Results.BadRequest(new { error = "Invalid SARIF or SBOM: " + ex.Message });
             }
 
-            var project = await db.Projects.FirstOrDefaultAsync(p => p.Name == request.Project, ct).ConfigureAwait(false);
-            if (project is null)
+            var project = await GetOrCreateProjectAsync(db, request.Project, ct).ConfigureAwait(false);
+            var branch = BranchNames.Normalize(request.Branch ?? project.DefaultBranch);
+            if (branch is null || branch.Length > BranchNames.MaxLength)
             {
-                project = new Project { Name = request.Project };
-                db.Projects.Add(project);
-                await db.SaveChangesAsync(ct).ConfigureAwait(false);
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["branch"] = [$"Branch is required (max {BranchNames.MaxLength} characters)."] });
             }
 
-            var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
+            var summary = await ingestion.IngestAsync(project, branch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
         }).DisableAntiforgery();
 
@@ -112,6 +131,43 @@ public static class Endpoints
             return Results.Ok(ToDto(project));
         }).RequireAuthorization(Policies.ApiAdmin);
 
+        api.MapPut("/projects/{id:guid}/notifications", async (Guid id, NotificationSettingsRequest request, AppDbContext db, Microsoft.Extensions.Options.IOptionsMonitor<NotificationOptions> options, CancellationToken ct) =>
+        {
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var url = string.IsNullOrWhiteSpace(request.WebhookUrl) ? null : request.WebhookUrl.Trim();
+            if (url is { Length: > 500 })
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookUrl"] = ["Webhook URL is too long (max 500 characters)."] });
+            }
+
+            if (url is not null)
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && options.CurrentValue.AllowHttp)))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookUrl"] = ["Webhook URL must be https (or http when AllowHttp is set)."] });
+                }
+            }
+
+            var format = string.IsNullOrWhiteSpace(request.WebhookFormat) ? null : request.WebhookFormat.Trim().ToLowerInvariant();
+            if (format is not null && !WebhookFormats.IsKnown(format))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookFormat"] = ["Use slack or teams."] });
+            }
+
+            project.NotificationWebhookUrl = url;
+            project.NotificationWebhookFormat = format;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Results.Ok(ToDto(project));
+        }).RequireAuthorization(Policies.ApiAdmin);
+
+        api.MapPost("/notifications/digest", async (NotificationDispatcher dispatcher, CancellationToken ct) =>
+            Results.Ok(new { sent = await dispatcher.SendDigestAsync(ct).ConfigureAwait(false) }));
+
         api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, CancellationToken ct) =>
         {
             if (!options.CurrentValue.IsConfigured)
@@ -123,8 +179,9 @@ public static class Endpoints
             return project is null ? Results.NotFound() : Results.Ok(await sync.SyncAsync(project, ct).ConfigureAwait(false));
         });
 
-        api.MapGet("/projects/{id:guid}/scans", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).Take(100)
+        api.MapGet("/projects/{id:guid}/scans", async (Guid id, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
+            await db.Scans.Where(s => s.ProjectId == id).OrderByDescending(s => s.UploadedAt).ThenByDescending(s => s.Id)
+                .Skip(Math.Max(skip ?? 0, 0)).Take(Math.Clamp(take ?? 100, 1, 500))
                 .Select(s => new ScanDto(s.Id, s.ProjectId, s.Branch, s.Commit, s.UploadedAt, s.UploadedBy, s.Engines, s.TotalFindings, s.NewFindings, s.FixedFindings, s.ReopenedFindings, s.Sbom != null))
                 .ToListAsync(ct).ConfigureAwait(false));
 
@@ -245,91 +302,70 @@ public static class Endpoints
             await db.TriageEvents.Where(t => t.FindingId == id).OrderBy(t => t.At).ThenBy(t => t.Id)
                 .Select(t => new TriageEventDto(t.FromState, t.ToState, t.Actor, t.Reason, t.At)).ToListAsync(ct).ConfigureAwait(false));
 
-        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct) =>
+        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, TriageService triage, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            var finding = await db.Findings.FindAsync([id], ct).ConfigureAwait(false);
-            if (finding is null)
+            var result = await triage.ApplyAsync(id, request, Actor(user), ct).ConfigureAwait(false);
+            if (result.NotFound)
             {
                 return Results.NotFound();
             }
 
-            var errors = ValidateTriage(request, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-            if (errors.Count > 0)
+            if (result.Errors.Count > 0)
             {
-                return Results.ValidationProblem(errors);
+                return Results.ValidationProblem(result.Errors);
             }
 
-            if (finding.State == FindingStates.Fixed)
+            if (result.Conflict)
             {
                 return Results.Conflict(new { error = "Finding is fixed; it can only be reopened by a scan." });
             }
 
-            db.TriageEvents.Add(new TriageEvent { FindingId = finding.Id, FromState = finding.State, ToState = request.State, Actor = Actor(user), Reason = request.Reason, At = clock.GetUtcNow() });
-            finding.State = request.State;
-            finding.StateReason = request.Reason;
-            finding.AcceptedRiskExpires = request.State == FindingStates.AcceptedRisk ? request.Expires : null;
-            finding.VexJustification = request.Justification;
-
-            // A decision on the primary finding of a duplicate group applies to the other engines' reports too.
-            var duplicates = await db.Findings.Where(f => f.DuplicateOfId == finding.Id && f.State != FindingStates.Fixed).ToListAsync(ct).ConfigureAwait(false);
-            foreach (var duplicate in duplicates.Where(d => d.State != request.State || d.StateReason != request.Reason))
-            {
-                db.TriageEvents.Add(new TriageEvent
-                {
-                    FindingId = duplicate.Id, FromState = duplicate.State, ToState = request.State, Actor = Actor(user),
-                    Reason = $"Same problem as finding {finding.Id} ({finding.Engine} {finding.RuleId}): {request.Reason}".TrimEnd(' ', ':'),
-                    At = clock.GetUtcNow(),
-                });
-                duplicate.State = request.State;
-                duplicate.StateReason = request.Reason;
-                duplicate.AcceptedRiskExpires = finding.AcceptedRiskExpires;
-                duplicate.VexJustification = request.Justification;
-            }
-
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Results.Ok(ToDto(finding));
+            return Results.Ok(ToDto(result.Finding!));
         });
     }
 
-    internal static Dictionary<string, string[]> ValidateTriage(TriageRequest request, DateOnly today)
+    internal static Dictionary<string, string[]> ValidateTriage(TriageRequest request, DateOnly today) => TriageService.Validate(request, today);
+
+    /// <summary>
+    /// Returns the named project, creating it on first upload. Two uploads for a new name can both miss the
+    /// lookup and insert; the unique index on <see cref="Project.Name"/> rejects the loser, which then reads the winner.
+    /// </summary>
+    private static async Task<Project> GetOrCreateProjectAsync(AppDbContext db, string name, CancellationToken cancellationToken)
     {
-        var errors = new Dictionary<string, string[]>();
-        if (!FindingStates.Manual.Contains(request.State))
+        for (var attempt = 0; attempt < 3; attempt++)
         {
-            errors["state"] = [$"State must be one of: {string.Join(", ", FindingStates.Manual)}. 'fixed' and 'reopened' are set by scans."];
-            return errors;
-        }
-
-        if (FindingStates.NeedReason.Contains(request.State) && string.IsNullOrWhiteSpace(request.Reason))
-        {
-            errors["reason"] = [$"A reason is required for '{request.State}'."];
-        }
-
-        if (request.State == FindingStates.AcceptedRisk && (request.Expires is null || request.Expires <= today))
-        {
-            errors["expires"] = ["Accepted risk needs a future expiry date."];
-        }
-
-        if (request.Justification is not null)
-        {
-            if (!VexJustifications.All.Contains(request.Justification))
+            var existing = await db.Projects.FirstOrDefaultAsync(p => p.Name == name, cancellationToken).ConfigureAwait(false);
+            if (existing is not null)
             {
-                errors["justification"] = [$"Justification must be one of: {string.Join(", ", VexJustifications.All)}."];
+                return existing;
             }
-            else if (request.State is not (FindingStates.FalsePositive or FindingStates.AcceptedRisk or FindingStates.WontFix))
+
+            var created = new Project { Name = name };
+            db.Projects.Add(created);
+            try
             {
-                errors["justification"] = ["A VEX justification says why the product is not affected; use it with false_positive, wont_fix or accepted_risk."];
+                await db.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+                return created;
+            }
+            catch (DbUpdateException ex) when (IsProjectNameConflict(ex))
+            {
+                // The failed insert stays tracked; drop it so the next lookup reads the row the other upload committed.
+                db.ChangeTracker.Clear();
             }
         }
 
-        return errors;
+        return await db.Projects.FirstAsync(p => p.Name == name, cancellationToken).ConfigureAwait(false);
     }
+
+    private static bool IsProjectNameConflict(DbUpdateException exception) =>
+        exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: "IX_Projects_Name" };
 
     private static string Actor(ClaimsPrincipal user) => user.Identity?.Name ?? "unknown";
 
-    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity);
+    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity,
+        !string.IsNullOrWhiteSpace(p.NotificationWebhookUrl), p.NotificationWebhookFormat);
 
     internal static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
         f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,
-        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId);
+        f.Aliases, f.FixedVersions, f.VexJustification, f.DuplicateOfId, f.IntroducedCommit, f.FixedCommit);
 }

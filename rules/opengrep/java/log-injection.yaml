@@ -1,0 +1,57 @@
+rules:
+  - id: mrsecscan.java.log-injection
+    languages: [java]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted input is written to a log. A newline in the value can forge extra log
+      lines. Strip CR and LF before logging, and do not build the format string from the input.
+    metadata:
+      cwe: CWE-117
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/117.html]
+    pattern-sources:
+      - pattern: $REQ.getParameter(...)
+      - pattern: $REQ.getHeader(...)
+      - pattern: System.getenv(...)
+    pattern-sanitizers:
+      - pattern: $S.replace("\n", ...)
+      - pattern: $S.replace("\r", ...)
+      - pattern: $S.replace("\r\n", ...)
+      - pattern: $S.replaceAll(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $LOG.info(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.warn(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.error(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.debug(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.trace(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.warning(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*
+      - patterns:
+          - pattern: $LOG.severe(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: (?i).*(log|logger).*

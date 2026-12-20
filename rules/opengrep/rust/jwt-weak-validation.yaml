@@ -1,0 +1,17 @@
+rules:
+  - id: mrsecscan.rust.jwt-weak-validation
+    languages: [rust]
+    severity: ERROR
+    message: >-
+      A JWT is decoded with signature checks turned off. Anyone can forge the token.
+      Use jsonwebtoken::decode with validation left on, and reject the none algorithm.
+    metadata:
+      cwe: CWE-347
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/347.html]
+    pattern-either:
+      - pattern: jsonwebtoken::dangerous::insecure_decode(...)
+      - pattern: dangerous::insecure_decode(...)
+      - pattern: insecure_decode(...)
+      - pattern: $V.insecure_disable_signature_validation()
+      - pattern: Algorithm::None

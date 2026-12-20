@@ -26,7 +26,7 @@ export MrSecScan__ApiKeys__0__Role=triager         # viewer, triager or admin (d
 dotnet run --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080
 ```
 
-The database schema is created and upgraded at start-up (EF Core migrations). Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
+The database schema is created and upgraded at start-up (EF Core migrations), and component rows are filled from existing default-branch SBOMs when the inventory table is empty for a project. Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
 
 Put the server behind a TLS-terminating reverse proxy in production. The CLI refuses to send an API key over plain http except to localhost.
 
@@ -40,7 +40,7 @@ mrsecscan upload results.sarif --server https://scan.example.org --project my-se
   --branch "$BRANCH" --commit "$COMMIT" --sbom bom.cdx.json
 ```
 
-The project is created on first upload; its default branch is `main` unless created with `POST /api/projects`.
+The project is created on first upload; its default branch is `main` unless created with `POST /api/projects`. A Perforce depot path such as `//depot/Product/MAIN` can be the default branch. The server treats a trailing `/` and a trailing `/...` as the same path, so `//depot/Product/MAIN/...` matches `//depot/Product/MAIN`. Names can be up to 1024 characters. See [perforce.md](perforce.md). If two uploads create the same new project at once, the unique index on the project name rejects one insert and that upload reads the project the other upload created.
 
 ## How findings are tracked
 
@@ -52,6 +52,12 @@ Each result in the SARIF carries the `mrSecScan/v1` fingerprint (see [data-model
 | the default branch | A finding in state `fixed` that is reported again becomes `reopened`. An open or triaged finding that is **not** reported, by an engine that **did** run in this scan, becomes `fixed`. Findings from engines that did not run are left alone. |
 
 Branch scans never mark findings fixed, so a feature branch that skips a directory cannot close findings on main.
+
+An upload whose branch is `shelf/<changelist>` is a preview of a TeamCity personal build. The server stores the scan and returns the findings that are new: fingerprints the project has never stored, and fingerprints a scan already marked fixed. The upload does not create, refresh, fix or reopen findings, and it does not change the component inventory. See [perforce.md](perforce.md).
+
+Each finding stores `introducedCommit` (the commit or changelist of the scan that first recorded it) and `fixedCommit` (the commit or changelist of the default-branch scan that last marked it fixed). Reopening clears `fixedCommit`.
+
+When a default-branch upload includes an SBOM, the server replaces that project's rows in `SbomComponents` with the components of that SBOM (name, version, package URL, licence and scope). A branch scan, or a default-branch scan with no SBOM, leaves the stored inventory alone. On start-up, after migrations, the server fills the table from the latest default-branch SBOM of any project that has no rows yet. `GET /api/components?purl=` and the staff page `/staff/components` search that inventory. A query with no version matches every version of the package. A prefix matches on a package URL boundary, so `pkg:maven/g` matches `pkg:maven/g/a` and not `pkg:maven/group`. Version ranges use dotted numeric comparison; a pre-release sorts before its release.
 
 Every state change, by a scan or a person, is written to an append-only history (`triage_events`) with actor, time and reason. This is the audit trail for CRA vulnerability handling evidence.
 
@@ -97,8 +103,18 @@ review meeting. `POST /api/accepted-risks/check` runs the job now.
 |---|---|---|
 | `MrSecScan:RiskExpiry:CheckIntervalMinutes` | 60 | How often the job runs; 0 turns it off. |
 | `MrSecScan:RiskExpiry:WarnDaysBefore` | 14 | Days of warning; 0 turns warnings off. |
-| `MrSecScan:Notifications:WebhookUrl` | empty | URL that receives a JSON POST per event. The body has `event`, `text`, `project`, `findingId`, `title`, `severity`, `path`, `line`, `expires` and `youTrackIssueId`. The `text` field makes it work with Slack and Mattermost incoming webhooks as is. |
+| `MrSecScan:Notifications:WebhookUrl` | empty | Global webhook. Empty leaves it off. Slack format posts `event`, `text`, `project`, `findingId`, `title`, `severity`, `path`, `line`, `expires` and `youTrackIssueId`. |
+| `MrSecScan:Notifications:WebhookFormat` | slack | `slack` (JSON above; Slack and Mattermost accept the `text` field) or `teams` (a MessageCard for a Teams Workflows webhook). |
 | `MrSecScan:Notifications:AllowHttp` | false | Allow a plain http webhook on a private network. |
+| `MrSecScan:Notifications:Smtp:Host` | empty | SMTP host. Email stays off until host, from address and at least one recipient are set. |
+| `MrSecScan:Notifications:Smtp:Port` | 587 | SMTP port. |
+| `MrSecScan:Notifications:Smtp:Username`, `Password` | empty | SMTP login, when the relay needs one. |
+| `MrSecScan:Notifications:Smtp:From`, `To` | empty | Sender and recipients. `To` is a list (`To:0`, `To:1`, …). |
+| `MrSecScan:Notifications:Smtp:StartTls` | true | Use STARTTLS. |
+| `MrSecScan:Notifications:Digest` | false | Hold accepted-risk finding notifications and send one digest per day. Reporting-clock and portal alerts stay immediate. |
+| `MrSecScan:Notifications:DigestHourUtc` | 8 | UTC hour of the daily digest. |
+
+A project can set its own webhook with `PUT /api/projects/{id}/notifications` (`{webhookUrl, webhookFormat}`, admin). Finding notifications for that project go to the project webhook instead of the global one. Email, when configured, still receives them. GET returns only whether a project webhook is set, plus its format. `POST /api/notifications/digest` sends the queued digest now.
 
 ## API
 
@@ -112,16 +128,19 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /health/live` | Liveness: process up, no database check (no key) |
 | `GET /api/projects`, `POST /api/projects` | List, create (`{name, repositoryUrl, defaultBranch}`) |
 | `GET /api/projects/{id}` | One project |
-| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity. `sbom` may be CycloneDX or SPDX 2.3 JSON; SPDX is stored as CycloneDX |
-| `GET /api/projects/{id}/scans` | Latest 100 scans |
+| `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened, open by severity, and new findings by severity (`newBySeverity`). `branch` may be a Git branch or a Perforce depot path, and `commit` may be a changelist. `sbom` may be CycloneDX or SPDX 2.3 JSON; SPDX is stored as CycloneDX |
+| `GET /api/projects/{id}/scans?skip=&take=` | Scans, newest first. `skip` defaults to 0. `take` defaults to 100 and is capped at 500 |
 | `GET /api/scans/{id}/sarif` | Stored SARIF |
 | `GET /api/scans/{id}/sbom?format=cyclonedx\|spdx` | Stored CycloneDX SBOM, or SPDX 2.3 converted from it. Default format is CycloneDX. See [sbom.md](sbom.md) |
+| `GET /api/components?purl=` | Projects whose latest default-branch SBOM contains a matching component. `purl` may be a package URL, a prefix (`pkg:maven/org.apache.logging.log4j/`), an exact version, or a version range (`@>=2.0.0,<2.15.0` or `@[2.0.0,2.15.0)`). At most 500 matches |
 | `GET /api/projects/{id}/findings?state=&severity=&kind=&path=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. `path` is an exact match on the stored finding path, so a client can ask for one file. Duplicates from other engines are left out unless `includeDuplicates=true` |
 | `GET /api/findings/{id}/duplicates` | Other engines' reports of the same problem |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |
 | `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
 | `GET /api/projects/{id}/vex?format=cyclonedx\|csaf` | VEX document from the triage state of dependency findings, see [vex.md](vex.md) |
 | `PUT /api/projects/{id}/youtrack` | `{project, minSeverity}`: turn YouTrack sync on (project short name) or off (null). See [youtrack.md](youtrack.md) |
+| `PUT /api/projects/{id}/notifications` | Admin only. `{webhookUrl, webhookFormat}`: project webhook for finding notifications, or null to use the global webhook. `webhookFormat` is `slack`, `teams`, or null. |
+| `POST /api/notifications/digest` | Send the queued daily digest now. Returns `{sent}` with the number of finding notifications included. |
 | `GET /api/accepted-risks?expiringWithinDays=` | Accepted risks across projects, soonest expiry first |
 | `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
 | `GET /api/reports?status=`, `GET /api/reports/{id}`, `POST /api/reports/{id}` | Vulnerability reports from the public portal, see [portal.md](portal.md) |

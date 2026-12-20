@@ -3,7 +3,12 @@ namespace MrSecScan.Server.Api;
 public sealed record CreateProjectRequest(string Name, string? RepositoryUrl, string? DefaultBranch);
 
 public sealed record ProjectDto(Guid Id, string Name, string? RepositoryUrl, string DefaultBranch, DateTimeOffset CreatedAt,
-    string? YouTrackProject = null, string YouTrackMinSeverity = "high");
+    string? YouTrackProject = null, string YouTrackMinSeverity = "high",
+    bool NotificationWebhookConfigured = false, string? NotificationWebhookFormat = null);
+
+/// <param name="WebhookUrl">Project webhook URL, or null to use the global webhook. The URL is not returned by GET.</param>
+/// <param name="WebhookFormat"><c>slack</c>, <c>teams</c>, or null to use the global format.</param>
+public sealed record NotificationSettingsRequest(string? WebhookUrl, string? WebhookFormat);
 
 /// <param name="Project">YouTrack project short name, or null to turn sync off.</param>
 /// <param name="MinSeverity">Lowest severity that gets an issue (default high).</param>
@@ -21,9 +26,22 @@ public sealed record FindingDto(Guid Id, Guid ProjectId, string Fingerprint, str
     string Severity, string State, string? StateReason, DateOnly? AcceptedRiskExpires, string Path, int Line,
     IReadOnlyList<string> Cwes, string? Purl, DateTimeOffset FirstSeen, DateTimeOffset LastSeen, string? YouTrackIssueId,
     string? YouTrackState = null, IReadOnlyList<string>? Aliases = null, IReadOnlyList<string>? FixedVersions = null,
-    string? VexJustification = null, Guid? DuplicateOfId = null);
+    string? VexJustification = null, Guid? DuplicateOfId = null,
+    string? IntroducedCommit = null, string? FixedCommit = null);
 
 /// <param name="Justification">Optional VEX justification for dependency findings (see <see cref="Data.VexJustifications"/>).</param>
 public sealed record TriageRequest(string State, string? Reason, DateOnly? Expires, string? Justification = null);
 
 public sealed record TriageEventDto(string? FromState, string ToState, string Actor, string? Reason, DateTimeOffset At);
+
+/// <summary>A project whose latest default-branch SBOM contains the searched component.</summary>
+public sealed record ComponentUseDto(
+    Guid ProjectId,
+    string Project,
+    string Name,
+    string? Version,
+    string? Purl,
+    string? Licence,
+    string? Scope,
+    Guid ScanId,
+    string? Commit);

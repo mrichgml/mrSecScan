@@ -52,6 +52,11 @@ spec:
         - protocol: TCP
           port: 443
     {{- end }}
+    {{- if .Values.notifications.smtp.host }}
+    - ports:
+        - protocol: TCP
+          port: {{ .Values.notifications.smtp.port | default 587 }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

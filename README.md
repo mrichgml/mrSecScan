@@ -34,6 +34,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Server](docs/server.md) (running it, uploading results, triage rules, API)
 - [Deployment](docs/deployment.md) (container images, Docker Compose, Helm)
 - [TeamCity](docs/teamcity.md) (meta-runner, Kotlin DSL, what shows up in builds)
+- [Perforce](docs/perforce.md) (classic depots, depot path as the branch, changelist as the commit)
 - [YouTrack](docs/youtrack.md) (two-way issue sync)
 - [Rider plugin](docs/rider.md)
 - [Visual Studio extension](docs/visual-studio.md)

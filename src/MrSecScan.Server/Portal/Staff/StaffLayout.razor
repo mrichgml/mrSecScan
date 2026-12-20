@@ -5,8 +5,10 @@
     <a class="brand" href="staff">@Options.Value.OrganisationName security team</a>
     <nav>
         <a href="staff">Dashboard</a>
+        <a href="staff/findings">Findings</a>
         <a href="staff/reports">Reports</a>
         <a href="staff/cases">Reporting clock</a>
+        <a href="staff/components">Components</a>
         @if (HttpContext?.User.Identity?.IsAuthenticated == true)
         {
             <form method="post" action="staff/signout" class="inline">

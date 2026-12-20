@@ -175,6 +175,8 @@ public sealed class ServerClient : IDisposable
         YouTrackIssueId = json.Str("youTrackIssueId"),
         DuplicateOfId = json.Str("duplicateOfId"),
         VexJustification = json.Str("vexJustification"),
+        IntroducedCommit = json.Str("introducedCommit"),
+        FixedCommit = json.Str("fixedCommit"),
     };
 
     private static JsonElement.ArrayEnumerator ArrayOf(JsonDocument document, string path) =>

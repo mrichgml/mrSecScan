@@ -12,7 +12,9 @@ metadata:
   labels:
     {{- include "mrsecscan.labels" . | nindent 4 }}
 spec:
+  {{- if not .Values.autoscaling.enabled }}
   replicas: {{ .Values.replicaCount }}
+  {{- end }}
   selector:
     matchLabels:
       {{- include "mrsecscan.selectorLabels" . | nindent 6 }}
@@ -103,6 +105,49 @@ spec:
             {{- range $i, $v := .viewerValues }}
             - name: MrSecScan__Oidc__ViewerValues__{{ $i }}
               value: {{ $v | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.notifications }}
+            {{- if .webhookExistingSecret }}
+            - name: MrSecScan__Notifications__WebhookUrl
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .webhookExistingSecret }}
+                  key: {{ .webhookSecretKey | default "url" }}
+            {{- else if .webhookUrl }}
+            - name: MrSecScan__Notifications__WebhookUrl
+              value: {{ .webhookUrl | quote }}
+            {{- end }}
+            - name: MrSecScan__Notifications__WebhookFormat
+              value: {{ .webhookFormat | default "slack" | quote }}
+            - name: MrSecScan__Notifications__AllowHttp
+              value: {{ .allowHttp | quote }}
+            - name: MrSecScan__Notifications__Digest
+              value: {{ .digest | quote }}
+            - name: MrSecScan__Notifications__DigestHourUtc
+              value: {{ .digestHourUtc | default 8 | quote }}
+            {{- if .smtp.host }}
+            - name: MrSecScan__Notifications__Smtp__Host
+              value: {{ .smtp.host | quote }}
+            - name: MrSecScan__Notifications__Smtp__Port
+              value: {{ .smtp.port | default 587 | quote }}
+            - name: MrSecScan__Notifications__Smtp__From
+              value: {{ required "notifications.smtp.from is required when notifications.smtp.host is set" .smtp.from | quote }}
+            - name: MrSecScan__Notifications__Smtp__To__0
+              value: {{ required "notifications.smtp.to is required when notifications.smtp.host is set" .smtp.to | quote }}
+            - name: MrSecScan__Notifications__Smtp__StartTls
+              value: {{ .smtp.startTls | quote }}
+            {{- with .smtp.username }}
+            - name: MrSecScan__Notifications__Smtp__Username
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if .smtp.passwordSecret }}
+            - name: MrSecScan__Notifications__Smtp__Password
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .smtp.passwordSecret }}
+                  key: {{ .smtp.passwordSecretKey | default "password" }}
             {{- end }}
             {{- end }}
             {{- end }}

@@ -55,16 +55,22 @@ public static class CliApp
         Upload options (API key from the MRSECSCAN_API_KEY environment variable):
           --server <url>                    Server base URL (https; http only for localhost)
           --project <name>                  Project name (created on first upload)
-          --branch <name>                   Branch scanned; only the project's default branch
-                                            marks missing findings as fixed
-          --commit <sha>                    Commit scanned
+          --branch <name>                   Branch or Perforce depot path scanned; only the
+                                            project's default branch marks missing findings as fixed.
+                                            shelf/<changelist> is a personal-build preview: it
+                                            never changes finding state, and with --teamcity the
+                                            build reports only findings that are new
+          --commit <sha>                    Commit or Perforce changelist scanned
+          --fail-on-new <severity>          Exit 1 if this upload creates new findings at or
+                                            above this severity (critical, high, medium, low, info).
+                                            Findings that were already on the server do not fail it
           --sbom <file>                     CycloneDX or SPDX 2.3 SBOM to store with the scan
           --allow-http                      Allow plain http to a non-local server (private
                                             networks only, e.g. Docker Compose)
           --teamcity / --no-teamcity        Add the upload summary to the TeamCity build status
 
-        Exit codes: 0 ok, 1 --fail-on threshold reached or --strict warning, 2 usage error,
-        3 upload failed.
+        Exit codes: 0 ok, 1 --fail-on or --fail-on-new threshold reached or --strict warning,
+        2 usage error, 3 upload failed.
         """;
 
     public static IReadOnlyList<IEngineAdapter> DefaultEngines(IProcessRunner runner, KevCatalog? kev = null) =>

@@ -27,7 +27,7 @@ public sealed record RiskExpiryResult(int Expired, int Warned, IReadOnlyList<str
 /// </summary>
 public sealed class RiskExpiryService(
     AppDbContext db,
-    WebhookNotifier notifier,
+    NotificationDispatcher notifier,
     IOptionsMonitor<RiskExpiryOptions> options,
     IOptionsMonitor<YouTrackOptions> youTrackOptions,
     TimeProvider clock)

@@ -1,3 +1,5 @@
+using MrSecScan.Server.Notifications;
+
 namespace MrSecScan.Server.Data;
 
 /// <summary>An API key created through the admin API. Only the SHA-256 hash is stored.</summary>
@@ -29,7 +31,7 @@ public sealed class Project
 
     public string? RepositoryUrl { get; set; }
 
-    /// <summary>Only scans of this branch mark findings fixed or reopened.</summary>
+    /// <summary>Only scans of this branch or depot path mark findings fixed or reopened.</summary>
     public string DefaultBranch { get; set; } = "main";
 
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
@@ -39,6 +41,51 @@ public sealed class Project
 
     /// <summary>Lowest severity that gets a YouTrack issue.</summary>
     public string YouTrackMinSeverity { get; set; } = "high";
+
+    /// <summary>Webhook for this project's finding notifications. Null uses the global webhook.</summary>
+    public string? NotificationWebhookUrl { get; set; }
+
+    /// <summary><c>slack</c> or <c>teams</c>. Null uses the global webhook format.</summary>
+    public string? NotificationWebhookFormat { get; set; }
+}
+
+/// <summary>A finding notification held for the daily digest.</summary>
+public sealed class NotificationDigestItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public required string Event { get; set; }
+
+    public required string Text { get; set; }
+
+    public required string Project { get; set; }
+
+    public Guid FindingId { get; set; }
+
+    public required string Title { get; set; }
+
+    public required string Severity { get; set; }
+
+    public required string Path { get; set; }
+
+    public int Line { get; set; }
+
+    public DateOnly? Expires { get; set; }
+
+    public string? YouTrackIssueId { get; set; }
+
+    public NotificationEvent ToEvent() =>
+        new(Event, Text, Project, FindingId, Title, Severity, Path, Line, Expires, YouTrackIssueId);
+}
+
+/// <summary>One row recording the UTC date of the last digest send.</summary>
+public sealed class NotificationDigestState
+{
+    public int Id { get; set; } = 1;
+
+    public DateOnly? LastSentOn { get; set; }
 }
 
 public sealed class Scan
@@ -73,6 +120,29 @@ public sealed class Scan
 
     /// <summary>CycloneDX SBOM, if uploaded.</summary>
     public string? Sbom { get; set; }
+}
+
+/// <summary>
+/// One component from a project's latest default-branch SBOM. Replaced when a later default-branch scan includes an SBOM.
+/// </summary>
+public sealed class SbomComponent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+
+    public Guid ScanId { get; set; }
+
+    public required string Name { get; set; }
+
+    public string? Version { get; set; }
+
+    public string? Purl { get; set; }
+
+    public string? Licence { get; set; }
+
+    /// <summary>CycloneDX scope, for example <c>excluded</c> for development and test dependencies.</summary>
+    public string? Scope { get; set; }
 }
 
 public sealed class Finding
@@ -132,6 +202,15 @@ public sealed class Finding
     public DateTimeOffset FirstSeen { get; set; }
 
     public DateTimeOffset LastSeen { get; set; }
+
+    /// <summary>Commit or Perforce changelist of the scan that first recorded this finding.</summary>
+    public string? IntroducedCommit { get; set; }
+
+    /// <summary>
+    /// Commit or Perforce changelist of the default-branch scan that last marked this finding fixed.
+    /// Cleared when a scan reopens the finding.
+    /// </summary>
+    public string? FixedCommit { get; set; }
 
     public Guid LastScanId { get; set; }
 

@@ -13,8 +13,12 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
+using MrSecScan.Core.Model;
+using MrSecScan.Server.Api;
 using MrSecScan.Server.Auth;
+using MrSecScan.Server.Data;
 using MrSecScan.Server.Disclosure;
+using MrSecScan.Server.Ingestion;
 using MrSecScan.Server.Regulatory;
 
 namespace MrSecScan.Tests;
@@ -247,6 +251,167 @@ public sealed class StaffTests : IAsyncLifetime
     }
 
     [RequiresPostgresFact]
+    public async Task ViewerBrowsesFindingsAndTriagerTriagesThem()
+    {
+        var api = _server.CreateAuthorisedClient();
+        var upload = await api.PostAsJsonAsync(new Uri("/api/scans", UriKind.Relative), new
+        {
+            project = "shop",
+            branch = "main",
+            commit = "abc",
+            sarif = ServerApiTests.Sarif(
+                ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High),
+                ("clang-tidy", "core.NullDereference", "src/b.cpp", 3, Severity.Medium)),
+        });
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var projectId = (await upload.Content.ReadFromJsonAsync<IngestionSummary>(Json))!.ProjectId;
+        var findings = await api.GetFromJsonAsync<List<FindingDto>>(new Uri($"/api/projects/{projectId}/findings", UriKind.Relative), Json);
+        var high = Assert.Single(findings!, f => f.Severity == "high");
+        var medium = Assert.Single(findings!, f => f.Engine == "clang-tidy");
+
+        var viewer = await SignInAsync("eli", "engineering");
+        var open = await viewer.GetStringAsync(new Uri("/staff/findings", UriKind.Relative));
+        Assert.Contains("nullPointer in src/a.cpp", open, StringComparison.Ordinal);
+        Assert.Contains("core.NullDereference in src/b.cpp", open, StringComparison.Ordinal);
+
+        var highOnly = await viewer.GetStringAsync(new Uri("/staff/findings?severity=high", UriKind.Relative));
+        Assert.Contains("nullPointer in src/a.cpp", highOnly, StringComparison.Ordinal);
+        Assert.DoesNotContain("core.NullDereference in src/b.cpp", highOnly, StringComparison.Ordinal);
+
+        var tidy = await viewer.GetStringAsync(new Uri("/staff/findings?engine=clang-tidy", UriKind.Relative));
+        Assert.Contains("core.NullDereference in src/b.cpp", tidy, StringComparison.Ordinal);
+        Assert.DoesNotContain("nullPointer in src/a.cpp", tidy, StringComparison.Ordinal);
+
+        var project = await viewer.GetStringAsync(new Uri($"/staff/findings?project={projectId}&state=open", UriKind.Relative));
+        Assert.Contains("shop", project, StringComparison.Ordinal);
+        Assert.Contains("nullPointer in src/a.cpp", project, StringComparison.Ordinal);
+
+        var confirmed = await viewer.GetStringAsync(new Uri("/staff/findings?state=confirmed", UriKind.Relative));
+        Assert.Contains("No findings match these filters.", confirmed, StringComparison.Ordinal);
+
+        var page = await viewer.GetStringAsync(new Uri($"/staff/findings/{high.Id}", UriKind.Relative));
+        Assert.Contains("nullPointer in src/a.cpp", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"finding-introduced\">abc<", page, StringComparison.Ordinal);
+        Assert.DoesNotContain("Save triage", page, StringComparison.Ordinal);
+        var viewerToken = Match(page, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
+        using var refused = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = viewerToken,
+            ["_handler"] = "triage",
+            ["Form.State"] = FindingStates.Confirmed,
+        });
+        var denied = await viewer.PostAsync(new Uri($"/staff/findings/{high.Id}", UriKind.Relative), refused);
+        Assert.True(denied.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Forbidden, denied.StatusCode.ToString());
+        Assert.Equal(FindingStates.New, (await api.GetFromJsonAsync<FindingDto>(new Uri($"/api/findings/{high.Id}", UriKind.Relative), Json))!.State);
+
+        var triager = await SignInAsync("dana", "security-team");
+        var triagePages = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => triager.GetAsync(new Uri($"/staff/findings/{high.Id}", UriKind.Relative))));
+        try
+        {
+            Assert.All(triagePages, response => Assert.Equal(HttpStatusCode.OK, response.StatusCode));
+            var triagePage = await triagePages[0].Content.ReadAsStringAsync();
+            Assert.Contains("Save triage", triagePage, StringComparison.Ordinal);
+        }
+        finally
+        {
+            foreach (var response in triagePages)
+            {
+                response.Dispose();
+            }
+        }
+
+        var missingReason = await PostFormRawAsync(triager, $"/staff/findings/{high.Id}", "triage", new()
+        {
+            ["Form.State"] = FindingStates.FalsePositive,
+        });
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+        Assert.Contains("A reason is required", await missingReason.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+        var saved = await PostFormAsync(triager, $"/staff/findings/{high.Id}", "triage", new()
+        {
+            ["Form.State"] = FindingStates.FalsePositive,
+            ["Form.Reason"] = "The pointer is checked before use.",
+        });
+        Assert.Contains("id=\"finding-state\">false_positive<", saved, StringComparison.Ordinal);
+        Assert.Contains("dana", saved, StringComparison.Ordinal);
+        Assert.Contains("The pointer is checked before use.", saved, StringComparison.Ordinal);
+
+        var updated = await api.GetFromJsonAsync<FindingDto>(new Uri($"/api/findings/{high.Id}", UriKind.Relative), Json);
+        Assert.Equal(FindingStates.FalsePositive, updated!.State);
+        var history = await api.GetFromJsonAsync<List<TriageEventDto>>(new Uri($"/api/findings/{high.Id}/history", UriKind.Relative), Json);
+        Assert.Equal("dana", history![^1].Actor);
+        Assert.Equal(FindingStates.FalsePositive, history[^1].ToState);
+
+        var stillOpen = await triager.GetStringAsync(new Uri("/staff/findings?state=false_positive", UriKind.Relative));
+        Assert.Contains("nullPointer in src/a.cpp", stillOpen, StringComparison.Ordinal);
+        Assert.DoesNotContain("core.NullDereference in src/b.cpp", stillOpen, StringComparison.Ordinal);
+        Assert.Equal(FindingStates.New, (await api.GetFromJsonAsync<FindingDto>(new Uri($"/api/findings/{medium.Id}", UriKind.Relative), Json))!.State);
+    }
+
+    [RequiresPostgresFact]
+    public async Task TriagerStartsAReportingClockCaseFromAReport()
+    {
+        var reportId = await SeedReportAsync();
+        var viewer = await SignInAsync("eli", "engineering");
+        var viewerPage = await viewer.GetStringAsync(new Uri($"/staff/reports/{reportId}", UriKind.Relative));
+        Assert.DoesNotContain("Start reporting-clock case", viewerPage, StringComparison.Ordinal);
+
+        var triager = await SignInAsync("dana", "security-team");
+        var page = await triager.GetStringAsync(new Uri($"/staff/reports/{reportId}", UriKind.Relative));
+        var token = Match(page, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["_handler"] = "start-case",
+            ["CaseForm.Kind"] = CaseKinds.ActivelyExploitedVulnerability,
+            ["CaseForm.Regime"] = Regimes.Cra,
+        });
+        var started = await triager.PostAsync(new Uri($"/staff/reports/{reportId}", UriKind.Relative), form);
+        Assert.Equal(HttpStatusCode.Redirect, started.StatusCode);
+        var location = started.Headers.Location!.OriginalString;
+        Assert.StartsWith("/staff/cases/", location, StringComparison.Ordinal);
+
+        var casePage = await triager.GetStringAsync(new Uri(location, UriKind.Relative));
+        Assert.Contains("SQL injection in login", casePage, StringComparison.Ordinal);
+        Assert.Contains("dana", casePage, StringComparison.Ordinal);
+
+        var caseId = Guid.Parse(location["/staff/cases/".Length..]);
+        var dto = await _server.CreateAuthorisedClient().GetFromJsonAsync<CaseDto>(new Uri($"/api/regulatory-cases/{caseId}", UriKind.Relative), Json);
+        Assert.Equal(reportId, dto!.Case.VulnerabilityReportId);
+        Assert.Equal("Example Shop", dto.Case.ProductName);
+        Assert.Equal("dana", dto.History[^1].Actor);
+
+        var linked = await triager.GetStringAsync(new Uri($"/staff/reports/{reportId}", UriKind.Relative));
+        Assert.Contains("SQL injection in login", linked, StringComparison.Ordinal);
+        Assert.Contains($"staff/cases/{caseId}", linked, StringComparison.Ordinal);
+    }
+
+    [RequiresPostgresFact]
+    public async Task ViewerCanSearchComponents()
+    {
+        var api = _server.CreateAuthorisedClient();
+        const string sbom = """{"bomFormat":"CycloneDX","specVersion":"1.6","components":[{"type":"library","group":"org.apache.logging.log4j","name":"log4j-core","version":"2.14.1","purl":"pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1","licenses":[{"license":{"id":"Apache-2.0"}}]}]}""";
+        var upload = await api.PostAsJsonAsync(new Uri("/api/scans", UriKind.Relative), new
+        {
+            project = "shop",
+            branch = "main",
+            commit = "abc",
+            sarif = ServerApiTests.Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)),
+            sbom,
+        });
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+
+        var browser = await SignInAsync("eli", "engineering");
+        var page = await browser.GetStringAsync(new Uri("/staff/components?purl=" + Uri.EscapeDataString("pkg:maven/org.apache.logging.log4j/log4j-core@>=2.0.0,<2.15.0"), UriKind.Relative));
+        Assert.Contains("shop", page, StringComparison.Ordinal);
+        Assert.Contains("log4j-core", page, StringComparison.Ordinal);
+        Assert.Contains("2.14.1", page, StringComparison.Ordinal);
+
+        var miss = await browser.GetStringAsync(new Uri("/staff/components?purl=" + Uri.EscapeDataString("pkg:npm/lodash"), UriKind.Relative));
+        Assert.Contains("No project uses a matching component.", miss, StringComparison.Ordinal);
+    }
+
+    [RequiresPostgresFact]
     public async Task ApiKeyRolesLimitWhatKeysCanDo()
     {
         var viewer = _server.CreateClient();
@@ -326,14 +491,19 @@ public sealed class StaffTests : IAsyncLifetime
 
     private static async Task<string> PostFormAsync(HttpClient client, string path, string formName, Dictionary<string, string> fields)
     {
+        var response = await PostFormRawAsync(client, path, formName, fields);
+        var body = await response.Content.ReadAsStringAsync();
+        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {body}");
+        return WebUtility.HtmlDecode(body);
+    }
+
+    private static async Task<HttpResponseMessage> PostFormRawAsync(HttpClient client, string path, string formName, Dictionary<string, string> fields)
+    {
         var page = await client.GetStringAsync(new Uri(path, UriKind.Relative));
         fields["__RequestVerificationToken"] = Match(page, "name=\"__RequestVerificationToken\" value=\"([^\"]+)\"");
         fields["_handler"] = formName;
         using var content = new FormUrlEncodedContent(fields);
-        var response = await client.PostAsync(new Uri(path, UriKind.Relative), content);
-        var body = await response.Content.ReadAsStringAsync();
-        Assert.True(response.StatusCode == HttpStatusCode.OK, $"{response.StatusCode}: {body}");
-        return WebUtility.HtmlDecode(body);
+        return await client.PostAsync(new Uri(path, UriKind.Relative), content);
     }
 
     private static string Match(string html, string pattern)

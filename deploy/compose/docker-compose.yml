@@ -39,6 +39,17 @@ services:
       MrSecScan__YouTrack__BaseUrl: ${YOUTRACK_URL:-}
       MrSecScan__YouTrack__Token: ${YOUTRACK_TOKEN:-}
       MrSecScan__Notifications__WebhookUrl: ${NOTIFY_WEBHOOK_URL:-}
+      MrSecScan__Notifications__WebhookFormat: ${NOTIFY_WEBHOOK_FORMAT:-slack}
+      MrSecScan__Notifications__AllowHttp: ${NOTIFY_ALLOW_HTTP:-false}
+      MrSecScan__Notifications__Digest: ${NOTIFY_DIGEST:-false}
+      MrSecScan__Notifications__DigestHourUtc: ${NOTIFY_DIGEST_HOUR_UTC:-8}
+      MrSecScan__Notifications__Smtp__Host: ${NOTIFY_SMTP_HOST:-}
+      MrSecScan__Notifications__Smtp__Port: ${NOTIFY_SMTP_PORT:-587}
+      MrSecScan__Notifications__Smtp__Username: ${NOTIFY_SMTP_USERNAME:-}
+      MrSecScan__Notifications__Smtp__Password: ${NOTIFY_SMTP_PASSWORD:-}
+      MrSecScan__Notifications__Smtp__From: ${NOTIFY_SMTP_FROM:-}
+      MrSecScan__Notifications__Smtp__To__0: ${NOTIFY_SMTP_TO:-}
+      MrSecScan__Notifications__Smtp__StartTls: ${NOTIFY_SMTP_STARTTLS:-true}
       # Public vulnerability report portal (docs/portal.md). Expose only the public paths, never /api.
       MrSecScan__Portal__OrganisationName: ${PORTAL_ORGANISATION:-Our organisation}
       MrSecScan__Portal__PublicUrl: ${PORTAL_PUBLIC_URL:-}
