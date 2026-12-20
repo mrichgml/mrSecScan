@@ -25,6 +25,12 @@
           "MrSecScan.Core": "[0.1.0, )"
         }
       },
+      "mrsecscan.engines.fsharp": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[0.1.0, )"
+        }
+      },
       "mrsecscan.engines.java": {
         "type": "Project",
         "dependencies": {

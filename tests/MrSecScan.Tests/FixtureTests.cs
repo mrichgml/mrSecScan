@@ -3,6 +3,7 @@ using MrSecScan.Core.Engines;
 using MrSecScan.Core.Processes;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
+using MrSecScan.Engines.FSharp;
 using MrSecScan.Engines.Java;
 using MrSecScan.Engines.Opengrep;
 using MrSecScan.Engines.Rust;
@@ -32,6 +33,9 @@ public class FixtureTests
 
     [RequiresToolFact("cargo")]
     public Task Clippy_finds_all_expected_issues() => AssertExpected("rust", new ClippyAdapter(new ProcessRunner()));
+
+    [RequiresToolFact("dotnet-fsharplint")]
+    public Task FSharpLint_finds_all_expected_issues() => AssertExpected("fsharp", new FSharpLintAdapter(new ProcessRunner()));
 
     [RequiresToolTheory("opengrep")]
     [InlineData("cpp")]

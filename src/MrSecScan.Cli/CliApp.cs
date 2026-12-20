@@ -8,6 +8,7 @@ using MrSecScan.Core.Sarif;
 using MrSecScan.Core.Sbom;
 using MrSecScan.Engines.Cpp;
 using MrSecScan.Engines.DotNet;
+using MrSecScan.Engines.FSharp;
 using MrSecScan.Engines.Java;
 using MrSecScan.Engines.Opengrep;
 using MrSecScan.Engines.Rust;
@@ -74,6 +75,7 @@ public static class CliApp
         new PmdAdapter(runner),
         new OpengrepAdapter(runner),
         new ClippyAdapter(runner),
+        new FSharpLintAdapter(runner),
         new OsvScannerAdapter(runner, kev),
     ];
 

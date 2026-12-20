@@ -7,6 +7,7 @@
     <ProjectReference Include="..\MrSecScan.Engines.Java\MrSecScan.Engines.Java.csproj" />
     <ProjectReference Include="..\MrSecScan.Engines.Sca\MrSecScan.Engines.Sca.csproj" />
     <ProjectReference Include="..\MrSecScan.Engines.Opengrep\MrSecScan.Engines.Opengrep.csproj" />
+    <ProjectReference Include="..\MrSecScan.Engines.FSharp\MrSecScan.Engines.FSharp.csproj" />
     <ProjectReference Include="..\MrSecScan.Engines.Rust\MrSecScan.Engines.Rust.csproj" />
   </ItemGroup>
 

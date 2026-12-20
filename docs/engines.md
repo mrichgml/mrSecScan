@@ -18,7 +18,8 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 | Java | Should | PMD 7.30.0 — **adopted** (security ruleset) | BSD-style | Source analysis; no build needed |
 | Rust | Nice | Clippy 0.1.100 (Rust 1.100.1) — **adopted** | MIT / Apache-2.0 | **Adopted** (ADR 0018). `cargo clippy --message-format=json`; only security-relevant lints are mapped. Needs a Cargo build of the scanned crate |
 | Rust | Nice | cargo-geiger | MIT / Apache-2.0 | Measures `unsafe` usage; not adopted |
-| F# | Nice | FSharpLint, F# Analyzers SDK | MIT | Thin security coverage; custom analyzers needed later |
+| F# | Nice | FSharpLint 0.27.2 (`dotnet-fsharplint`) — **adopted** | MIT | **Adopted** (ADR 0019). MSBuild output mapped to SARIF; defect, exception-handling and partial-function rules only. Needs a build of the scanned project. Opengrep has no F# language support |
+| F# | Nice | F# Analyzers SDK | MIT | Framework for custom analyzers; not adopted (no security rule pack) |
 
 **Gap to Coverity:** Coverity's strengths are inter-procedural, path-sensitive analysis (especially for C/C++). Clang Static Analyzer is the closest open source equivalent. Longer term options: cross-translation-unit analysis with CodeChecker (Apache-2.0 WITH LLVM-exception), and more custom Opengrep taint rules. Tracked in the roadmap.
 

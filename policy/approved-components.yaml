@@ -162,6 +162,15 @@ components:
     pinned: Rust 1.100.1 / Clippy 0.1.100 (CI rustup toolchain; scanner image)
     verified_by: Auto (agent)
     verified_on: 2026-12-20
+  - name: FSharpLint (dotnet-fsharplint)
+    kind: tool
+    licence: MIT
+    usage: separate_process (product engine, ADR 0019)
+    source: https://github.com/fsprojects/FSharpLint (NuGet dotnet-fsharplint)
+    pinned: 0.27.2 (nupkg SHA-512 obMp/oSdWu05pYR/SOn987A7HZ9VXQu5zgUeBh3dA5rcn3Zc/Y6GNBllno0elPjz2QLGl2TJ2SmA9ITg/csG4A==; CI and scanner image)
+    verified_by: Auto (agent)
+    verified_on: 2026-12-20
+    notes: Licence checked 2026-12-20 against the v0.27.2 LICENSE file (MIT, copyright 2014-2026 FSharpLint contributors) and the NuGet catalog licenseExpression MIT. Originally GPL; relicensed to MIT in 2017.
   - name: xUnit, Microsoft.NET.Test.Sdk, coverlet.collector
     kind: library
     licence: Apache-2.0 / MIT / MIT

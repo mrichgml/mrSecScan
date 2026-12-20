@@ -47,6 +47,15 @@ jobs:
           clang-tidy --version
           cppcheck --version
 
+      - name: Install FSharpLint
+        env:
+          FSHARPLINT_VERSION: "0.27.2"
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          dotnet tool install --tool-path "$HOME/.local/bin" dotnet-fsharplint --version "${FSHARPLINT_VERSION}"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          "$HOME/.local/bin/dotnet-fsharplint" --version
+
       - name: Install Rust Clippy
         env:
           RUST_VERSION: "1.100.1"
@@ -120,6 +129,7 @@ jobs:
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/csharp -o fixture-csharp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/java -o fixture-java.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/rust -o fixture-rust.sarif
+          dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/fsharp -o fixture-fsharp.sarif
           dotnet run --no-build -c Release --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o fixture-deps.sarif --sbom fixture-deps.cdx.json --strict
 
       - name: Server smoke test (start server, upload fixture results with the CLI)

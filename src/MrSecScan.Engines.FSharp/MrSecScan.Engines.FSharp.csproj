@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\MrSecScan.Core\MrSecScan.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="MrSecScan.Tests" />
+  </ItemGroup>
+
+  <!-- FSharpLint 0.27.2 default config (MIT) with noPartialFunctions enabled. -->
+  <ItemGroup>
+    <None Include="fsharplint.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

@@ -25,6 +25,7 @@
     <ProjectReference Include="..\..\src\MrSecScan.Engines.Sca\MrSecScan.Engines.Sca.csproj" />
     <ProjectReference Include="..\..\src\MrSecScan.Server\MrSecScan.Server.csproj" />
     <ProjectReference Include="..\..\src\MrSecScan.Engines.Opengrep\MrSecScan.Engines.Opengrep.csproj" />
+    <ProjectReference Include="..\..\src\MrSecScan.Engines.FSharp\MrSecScan.Engines.FSharp.csproj" />
     <ProjectReference Include="..\..\src\MrSecScan.Engines.Rust\MrSecScan.Engines.Rust.csproj" />
   </ItemGroup>
 

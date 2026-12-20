@@ -31,6 +31,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/compliance-reports.md`, `src/MrSecScan.Server/Reports` | Metrics (time to fix), NOTICE from the SBOM, evidence pack zip |
 | `rules/opengrep` | mrSecScan's own Opengrep rules (Apache-2.0) with rule tests; see its README |
 | `src/MrSecScan.Engines.Rust`, `fixtures/rust` | Clippy adapter (security-relevant lints → SARIF) and the Rust fixture with `Cargo.lock` |
+| `src/MrSecScan.Engines.FSharp`, `fixtures/fsharp` | FSharpLint adapter (defect rules → SARIF) and the F# fixture |
 
 ## Rules
 
