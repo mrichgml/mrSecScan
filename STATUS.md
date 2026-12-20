@@ -172,7 +172,7 @@ See `docs/roadmap.md`.
 
 ## Log
 
-- **2026-12-20** — Visual Studio extension (ADR 0018), the one allowed proprietary SDK. The VisualStudio.Extensibility SDK restores and compiles on Linux (`-p:EnableWindowsTargeting=true`); only VSIX packaging needs Windows, so CI builds the VSIX on windows-2025 with MSBuild. Gotchas: a project reference from the `vs17_14` project to a plain net8.0 project needs `SetTargetFramework="TargetFramework=net8.0"`; the SDK bans `SemaphoreSlim` (RS0030) and marks the Output window API preview (`VSEXTPREVIEW_OUTPUTWINDOW`). The VSIX includes three Microsoft assemblies under the Add-ons and Extensions terms (see ADR 0018 consequences). Not run inside Visual Studio yet.
+- **2026-12-20** — Visual Studio extension (ADR 0018), the one allowed proprietary SDK. The VisualStudio.Extensibility SDK restores and compiles on Linux (`-p:EnableWindowsTargeting=true`); only VSIX packaging needs Windows, so CI builds the VSIX on windows-2025 with MSBuild. Gotchas: a project reference from the `vs17_14` project to a plain net8.0 project needs `SetTargetFramework="TargetFramework=net8.0"`; the SDK bans `SemaphoreSlim` (RS0030) and marks the Output window API preview (`VSEXTPREVIEW_OUTPUTWINDOW`); the SDK pulls MessagePack 2.5.198 (12 OSV advisories), so the project pins 2.5.307 (the host supplies MessagePack at run time; it is not in the VSIX). The VSIX includes three Microsoft assemblies under the Add-ons and Extensions terms (see ADR 0018 consequences). Not run inside Visual Studio yet.
 
 - **2026-12-20** — PR 18 (compliance reports) merged; the four-step plan is complete.
 

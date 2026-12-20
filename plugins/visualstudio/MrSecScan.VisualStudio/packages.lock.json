@@ -2,6 +2,22 @@
   "version": 1,
   "dependencies": {
     "net8.0-windows8.0": {
+      "MessagePack": {
+        "type": "Direct",
+        "requested": "[2.5.307, )",
+        "resolved": "2.5.307",
+        "contentHash": "P9LNJ2bz/wx8J5W0EQW4Bh7G5BiEikXiiDqGvw/WOMRyRI0QcxVvRM4XkqhidGJG6uzMT7iF89o0uYGLwmGifQ==",
+        "dependencies": {
+          "MessagePack.Annotations": "2.5.307",
+          "Microsoft.NET.StringTools": "17.6.3"
+        }
+      },
+      "MessagePack.Annotations": {
+        "type": "Direct",
+        "requested": "[2.5.307, )",
+        "resolved": "2.5.307",
+        "contentHash": "kIGiwydfCKWRim1ZoFbZ1qVHDHrQfXdJ+FEFVPEqse/XzvPT7lVUjIb1LOuocP3Tx1+PtFEdEandRhxB64Xd4A=="
+      },
       "Microsoft.VisualStudio.Extensibility.Build": {
         "type": "Direct",
         "requested": "[17.14.40608, )",
@@ -84,20 +100,6 @@
           "Microsoft.VisualStudio.SDK.Analyzers": "17.7.161",
           "Microsoft.VsSDK.CompatibilityAnalyzer": "18.11.1098"
         }
-      },
-      "MessagePack": {
-        "type": "Transitive",
-        "resolved": "2.5.198",
-        "contentHash": "ul2rGISMatBL4AbXTteEml4xtOsKF8yClEkS0rnrMyFs6Cu3KTbdZwOXrcbEUjGFIDiCwHuYIGyS55FeiaYzBw==",
-        "dependencies": {
-          "MessagePack.Annotations": "2.5.198",
-          "Microsoft.NET.StringTools": "17.6.3"
-        }
-      },
-      "MessagePack.Annotations": {
-        "type": "Transitive",
-        "resolved": "2.5.198",
-        "contentHash": "3U9OvqQGTra+Mz1k1zfNAScSdNHobnqtQ51qdMGUZppkNDZJl0X/igq6Qz5zDBLEZoYqZrFtZwFx6wBJHHI8BA=="
       },
       "Microsoft.Bcl.AsyncInterfaces": {
         "type": "Transitive",
