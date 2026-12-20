@@ -68,5 +68,10 @@ public sealed record Finding
     /// <summary>Server id of the primary finding when another engine reports the same problem (ADR 0014).</summary>
     public string? DuplicateOfId { get; init; }
 
+    /// <summary>Optional VEX justification recorded with triage of a dependency finding.</summary>
+    public string? VexJustification { get; init; }
+
     public bool IsOpen => TriageStates.Open.Contains(State);
+
+    public bool IsDependency => Kind == FindingKinds.DependencyVuln;
 }

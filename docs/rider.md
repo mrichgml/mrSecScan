@@ -5,8 +5,9 @@ APIs). Design: [ADR 0012](adr/0012-rider-plugin.md). Source: `plugins/rider`.
 
 ## What it does
 
-- **mrSecScan tool window** (bottom): findings table sorted by severity, a details pane with fix guidance and CWE or
-  advisory links, and a toolbar.
+- **mrSecScan tool window** (bottom): findings table sorted by severity, severity and engine filters, a details pane
+  with fix guidance and CWE or advisory links, and a toolbar. The filters apply to local SARIF results and to
+  findings loaded from the server.
 - **Editor marks**: a gutter icon and an error-stripe mark on each line with an open finding. Hover for details;
   click the icon to select the finding in the tool window.
 - **Sources**:
@@ -15,7 +16,10 @@ APIs). Design: [ADR 0012](adr/0012-rider-plugin.md). Source: `plugins/rider`.
     configured, local results are matched by fingerprint so they show the server's triage state and can be triaged.
   - *Load SARIF file*: any SARIF 2.1.0 file, for example a CI artifact.
 - **Triage**: confirm, false positive, won't fix or accepted risk (with expiry), sent to the server and recorded in
-  its audit trail. Only findings that the server knows can be triaged. Fixed and reopened are set by scans only.
+  its audit trail. On a dependency finding, false positive, won't fix or accepted risk may also carry an optional
+  VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The justification is
+  posted only for dependency findings. Only findings that the server knows can be triaged. Fixed and reopened are
+  set by scans only.
 - Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
 
 ## Install

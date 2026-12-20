@@ -103,6 +103,10 @@ public sealed class ServerClient : IDisposable
             ["reason"] = request.Reason,
             ["expires"] = request.Expires?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
+        if (!string.IsNullOrWhiteSpace(request.Justification))
+        {
+            body["justification"] = request.Justification.Trim();
+        }
         using var message = new HttpRequestMessage(HttpMethod.Post, new Uri(this.baseUri, $"api/findings/{Uri.EscapeDataString(findingId)}/triage"))
         {
             Content = JsonContent.Create(body),
@@ -170,6 +174,7 @@ public sealed class ServerClient : IDisposable
         AcceptedRiskExpires = json.Str("acceptedRiskExpires"),
         YouTrackIssueId = json.Str("youTrackIssueId"),
         DuplicateOfId = json.Str("duplicateOfId"),
+        VexJustification = json.Str("vexJustification"),
     };
 
     private static JsonElement.ArrayEnumerator ArrayOf(JsonDocument document, string path) =>

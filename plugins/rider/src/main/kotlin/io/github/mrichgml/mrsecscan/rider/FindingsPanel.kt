@@ -15,6 +15,7 @@ import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.options.ShowSettingsUtil
 import com.intellij.openapi.project.DumbAwareAction
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.SimpleToolWindowPanel
 import com.intellij.openapi.util.text.StringUtil
 import com.intellij.ui.JBSplitter
@@ -25,9 +26,12 @@ import com.intellij.util.ui.ColumnInfo
 import com.intellij.util.ui.JBUI
 import com.intellij.util.ui.ListTableModel
 import io.github.mrichgml.mrsecscan.core.Finding
+import io.github.mrichgml.mrsecscan.core.FindingFilters
 import io.github.mrichgml.mrsecscan.core.FixGuidance
+import io.github.mrichgml.mrsecscan.core.Severity
 import io.github.mrichgml.mrsecscan.core.TriageStates
 import java.awt.BorderLayout
+import java.awt.FlowLayout
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.JEditorPane
@@ -57,13 +61,27 @@ class FindingsPanel(private val project: Project, parent: Disposable) : SimpleTo
         addHyperlinkListener { if (it.eventType == HyperlinkEvent.EventType.ACTIVATED) BrowserUtil.browse(it.url) }
     }
     private var showTriaged = false
+    private val severityBox = ComboBox(arrayOf(FindingFilters.ALL) + Severity.entries.map { it.wireName }.toTypedArray())
+    private val engineBox = ComboBox(arrayOf(FindingFilters.ALL))
+    private var updatingFilters = false
 
     val selected: Finding? get() = table.selectedObject
 
     init {
+        val filters = JPanel(FlowLayout(FlowLayout.LEFT, 8, 2)).apply {
+            add(JBLabel("Severity:"))
+            add(severityBox)
+            add(JBLabel("Engine:"))
+            add(engineBox)
+        }
+        severityBox.addActionListener { if (!updatingFilters) reload() }
+        engineBox.addActionListener { if (!updatingFilters) reload() }
         val splitter = JBSplitter(false, 0.65f).apply {
             firstComponent = JPanel(BorderLayout()).apply {
-                add(sourceLabel, BorderLayout.NORTH)
+                add(JPanel(BorderLayout()).apply {
+                    add(filters, BorderLayout.NORTH)
+                    add(sourceLabel, BorderLayout.SOUTH)
+                }, BorderLayout.NORTH)
                 add(JBScrollPane(table), BorderLayout.CENTER)
             }
             secondComponent = JBScrollPane(details)
@@ -85,10 +103,30 @@ class FindingsPanel(private val project: Project, parent: Disposable) : SimpleTo
 
     private fun reload() {
         val previous = selected?.fingerprint
-        model.items = service.findings.filter { showTriaged || it.isOpen }
+        val visible = service.findings.filter { showTriaged || it.isOpen }
+        refreshEngineChoices(FindingFilters.engines(visible))
+        model.items = FindingFilters.apply(
+            service.findings,
+            showTriaged,
+            severityBox.selectedItem as? String,
+            engineBox.selectedItem as? String,
+        )
         sourceLabel.text = service.source
         previous?.let { fp -> select(fp) }
         if (selected == null) showDetails(null)
+    }
+
+    private fun refreshEngineChoices(engines: List<String>) {
+        val selected = engineBox.selectedItem as? String ?: FindingFilters.ALL
+        updatingFilters = true
+        try {
+            engineBox.removeAllItems()
+            engineBox.addItem(FindingFilters.ALL)
+            engines.forEach(engineBox::addItem)
+            engineBox.selectedItem = if (selected == FindingFilters.ALL || selected in engines) selected else FindingFilters.ALL
+        } finally {
+            updatingFilters = false
+        }
     }
 
     private fun select(fingerprint: String) {
@@ -127,6 +165,7 @@ class FindingsPanel(private val project: Project, parent: Disposable) : SimpleTo
             append("<p><b>State:</b> ${TriageStates.label(finding.state)}")
             finding.stateReason?.let { append(" (${esc(it)})") }
             finding.acceptedRiskExpires?.let { append(", until $it") }
+            finding.vexJustification?.let { append("<br><b>VEX justification:</b> ${esc(it)}") }
             finding.youTrackIssueId?.let { append("<br><b>YouTrack:</b> ${esc(it)}") }
             append("</p><h4>How to fix</h4><p>${esc(FixGuidance.summary(finding))}</p>")
             if (links.isNotEmpty()) append("<p>${links.joinToString(" · ")}</p>")

@@ -33,6 +33,12 @@
       <Button DockPanel.Dock="Left" Content="Scan solution" Command="{Binding ScanCommand}" ToolTip="Run mrsecscan scan on the repository and show the results" />
       <Button DockPanel.Dock="Left" Content="Load SARIF..." Command="{Binding LoadSarifCommand}" ToolTip="Show results from a SARIF 2.1.0 file, for example a CI artifact" />
       <CheckBox DockPanel.Dock="Left" Content="Show triaged" IsChecked="{Binding ShowTriaged, Mode=TwoWay}" VerticalAlignment="Center" Margin="6,0,12,0" />
+      <TextBlock DockPanel.Dock="Left" Text="Severity" VerticalAlignment="Center" Margin="0,0,4,0" />
+      <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding SeverityFilterLabels}" SelectedIndex="{Binding SeverityFilterIndex, Mode=TwoWay}"
+                MinWidth="90" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Filter by severity" />
+      <TextBlock DockPanel.Dock="Left" Text="Engine" VerticalAlignment="Center" Margin="0,0,4,0" />
+      <ComboBox DockPanel.Dock="Left" ItemsSource="{Binding EngineFilterLabels}" SelectedIndex="{Binding EngineFilterIndex, Mode=TwoWay}"
+                MinWidth="110" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.Name="Filter by engine" />
       <TextBlock Text="{Binding Status}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Status}" />
     </DockPanel>
 
@@ -87,6 +93,11 @@
             <TextBlock Text="Accepted risk expires (yyyy-mm-dd)" Margin="0,6,0,2" />
             <TextBox Text="{Binding TriageExpires, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" HorizontalAlignment="Left" MinWidth="120"
                      AutomationProperties.Name="Accepted risk expiry date" />
+            <StackPanel IsEnabled="{Binding CanJustify}" Margin="0,6,0,0">
+              <TextBlock Text="VEX justification (optional, dependency findings only; false positive, won't fix or accepted risk)" TextWrapping="Wrap" Margin="0,0,0,2" />
+              <ComboBox ItemsSource="{Binding JustificationLabels}" SelectedIndex="{Binding JustificationIndex, Mode=TwoWay}" HorizontalAlignment="Left" MinWidth="220"
+                        AutomationProperties.Name="VEX justification" />
+            </StackPanel>
             <Button Content="Save triage" Command="{Binding ApplyTriageCommand}" HorizontalAlignment="Left" Margin="0,8,0,0" />
           </StackPanel>
           <TextBlock Text="{Binding TriageMessage}" TextWrapping="Wrap" Margin="0,6,0,0" />

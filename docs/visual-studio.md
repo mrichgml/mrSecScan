@@ -9,8 +9,9 @@ licence exception it needs: [ADR 0018](adr/0018-visual-studio-extension.md). Sou
 - **Error List**: every open finding is an Error List entry (critical and high as errors, medium as warnings, low and
   info as messages) with a squiggle in the file. Double-click to go to the line. The code column shows
   `engine:rule`, and the text shows severity, title, CWE and triage state.
-- **mrSecScan tool window** (Extensions | mrSecScan | Show findings, docked with the Error List): findings list,
-  details with fix guidance and CWE or OSV links, triage history, and triage.
+- **mrSecScan tool window** (Extensions | mrSecScan | Show findings, docked with the Error List): findings list with
+  severity and engine filters, details with fix guidance and CWE or OSV links, triage history, and triage. The
+  filters apply to local SARIF results and to findings loaded from the server.
 - **Sources**:
   - *Refresh from server*: open findings for the configured server project.
   - *Scan solution*: runs `mrsecscan scan` on the repository root and shows the SARIF result. If a server is
@@ -18,8 +19,10 @@ licence exception it needs: [ADR 0018](adr/0018-visual-studio-extension.md). Sou
     triaged. Duplicates that the server groups under another engine's finding are hidden (ADR 0014).
   - *Load SARIF...*: any SARIF 2.1.0 file, for example the `results` artifact of a CI run.
 - **Triage**: confirmed, false positive, won't fix or accepted risk (with an expiry date), sent to the server and
-  recorded in its audit trail. Only findings that the server knows can be triaged; fixed and reopened are set by
-  scans only. Needs an API key with the `triager` role.
+  recorded in its audit trail. On a dependency finding, false positive, won't fix or accepted risk may also carry
+  an optional VEX justification (`code_not_reachable` and the other CycloneDX values; see [vex.md](vex.md)). The
+  justification is posted only for dependency findings. Only findings that the server knows can be triaged; fixed
+  and reopened are set by scans only. Needs an API key with the `triager` role.
 - Shows the linked YouTrack issue id when [YouTrack sync](youtrack.md) is on.
 
 ## Install
@@ -77,4 +80,3 @@ dotnet test tests/MrSecScan.VisualStudio.Core.Tests
 
 - Not on the Visual Studio Marketplace yet, and the VSIX is not signed.
 - Error List entries do not move when you edit the file; refresh or scan again.
-- No VEX justification in the triage form yet (the Rider plugin has the same gap).
