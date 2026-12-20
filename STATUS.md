@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Helm hardening (`cursor/helm-hardening`).
+Last updated: 2026-12-20 by Auto (Composer), server tidy (`cursor/server-tidy`).
 
 ## Current phase
 
@@ -24,7 +24,8 @@ Done on main: F# SAST (FSharpLint adapter, `fixtures/fsharp`) (PR 21).
 Done on main: more Opengrep rules for C#, Java and C++ (PR 22).
 Done on main: official schema tests for SARIF, CycloneDX and CSAF (PR 23).
 Done on main: xUnit v3 migration (PR 24).
-In review: Helm chart hardening on branch `cursor/helm-hardening`.
+Done on main: Helm chart hardening (PR 25).
+In review: EF Core version check and findings `path` filter on branch `cursor/server-tidy`.
 
 ## Owner requirements (do not drop)
 
@@ -131,7 +132,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Owner: install the plugin zip in Rider and try it against the server (no IDE UI in the agent sandbox).
 - [ ] Rider plugin: open the YouTrack issue from a finding (needs the YouTrack base URL from the server), show triage history, filter by severity/engine, re-highlight after edits shift lines.
 - [ ] Rider plugin: automated UI tests (IntelliJ test framework needs a Rider solution host; consider testing against IntelliJ IDEA), publish to JetBrains Marketplace, sign the zip.
-- [ ] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file.
+- [x] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file. `path` is an exact match and combines with the existing filters.
 - [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). Merged (PR 12).
 - [ ] Rider plugin: VEX justification in the triage dialog.
 - [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
@@ -151,7 +152,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
-- [x] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions. The test project now references EF Core 10.0.16. The v3 executable failed to start the server until the versions matched.
+- [x] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions. The test project references EF Core 10.0.16. A clean rebuild on this branch resolved EF Core 10.0.16 and produced no MSB3277 warnings.
 
 ## Next up (Visual Studio extension, ADR 0018)
 
@@ -182,6 +183,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Server tidy on `cursor/server-tidy`. A clean rebuild confirmed the test project already resolves EF Core 10.0.16 and emits no MSB3277 warnings; the 10.0.15 text left in the lock files is Npgsql's minimum version range, not the resolved package. `GET /api/projects/{id}/findings` accepts an optional `path` query value and returns findings whose stored path matches exactly. Local `ServerApiTests`: 9 passed, including the new path filter test.
 
 - **2026-12-20** — Helm hardening on `cursor/helm-hardening`. The server pods keep a non-root user, a read-only root filesystem and dropped capabilities, now with uid 1654 set explicitly. The chart adds NetworkPolicies (server ingress on 8080; egress DNS, PostgreSQL and HTTPS), a PodDisruptionBudget, resource defaults including the development PostgreSQL pod, configurable probes, and an optional ServiceMonitor that stays off because the server has no metrics endpoint yet. `helm lint` and `helm template` passed locally with Helm 3.19.0. The kind install runs in CI.
 

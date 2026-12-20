@@ -135,7 +135,7 @@ public static class Endpoints
                 ? Results.Text(sbom, "application/vnd.cyclonedx+json")
                 : Results.NotFound());
 
-        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, bool? includeDuplicates, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
+        api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, string? path, bool? includeDuplicates, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
         {
             var query = db.Findings.Where(f => f.ProjectId == id);
             if (includeDuplicates != true)
@@ -160,6 +160,11 @@ public static class Endpoints
             if (!string.IsNullOrEmpty(kind))
             {
                 query = query.Where(f => f.Kind == kind);
+            }
+
+            if (!string.IsNullOrEmpty(path))
+            {
+                query = query.Where(f => f.Path == path);
             }
 
             return await query.OrderBy(f => f.Severity == "critical" ? 0 : f.Severity == "high" ? 1 : f.Severity == "medium" ? 2 : f.Severity == "low" ? 3 : 4)

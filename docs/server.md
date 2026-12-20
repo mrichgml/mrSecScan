@@ -111,7 +111,7 @@ All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role 
 | `POST /api/scans` | Upload `{project, branch, commit, sarif, sbom}`; returns counts of new, fixed, reopened and open by severity |
 | `GET /api/projects/{id}/scans` | Latest 100 scans |
 | `GET /api/scans/{id}/sarif`, `/sbom` | Stored originals |
-| `GET /api/projects/{id}/findings?state=&severity=&kind=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. Duplicates from other engines are left out unless `includeDuplicates=true` |
+| `GET /api/projects/{id}/findings?state=&severity=&kind=&path=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. `path` is an exact match on the stored finding path, so a client can ask for one file. Duplicates from other engines are left out unless `includeDuplicates=true` |
 | `GET /api/findings/{id}/duplicates` | Other engines' reports of the same problem |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |
 | `POST /api/findings/{id}/triage` | `{state, reason, expires, justification}`; `justification` is an optional VEX justification for dependency findings, see [vex.md](vex.md) |
