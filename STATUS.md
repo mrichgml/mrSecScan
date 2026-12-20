@@ -2,12 +2,12 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Rust SAST (`cursor/rust-scanning`).
+Last updated: 2026-12-20 by Auto (Composer), F# SAST (`cursor/fsharp-scanning`).
 
 ## Current phase
 
 **All four planned steps are complete** (step 4 finished with PR 18, compliance reports). Work now follows the backlog below and owner requests.
-In progress: **Visual Studio extension** (owner request 2026-12-20, ADR 0018) on branch `step5/visual-studio-extension`.
+Done on main: Visual Studio extension (PR 20, ADR 0018).
 Step 4 (portal and reporting): portal + security.txt (PR 15), reporting clock (PR 16), staff sign-in (PR 17), compliance reports (PR 18). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
@@ -19,7 +19,8 @@ Done on main: server API + PostgreSQL + CLI upload (PR 6).
 Done on main: container images, Docker Compose and Helm (PR 7).
 Done on main: TeamCity integration (PR 8).
 Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete.
-In review: Rust SAST (Clippy adapter, Opengrep Rust rules, `fixtures/rust`) on branch `cursor/rust-scanning`.
+Done on main: Rust SAST (Clippy, Opengrep Rust rules, `fixtures/rust`) (PR 19).
+In review: F# SAST (FSharpLint adapter, `fixtures/fsharp`) on branch `cursor/fsharp-scanning`.
 
 ## Owner requirements (do not drop)
 
@@ -80,7 +81,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Opengrep adapter (`src/MrSecScan.Engines.Opengrep`, JSON output, CWE and severity from rule metadata) + rule pack `rules/opengrep` (Apache-2.0, 16 rules: C# 7, Java 3, C++ 3, generic secrets 3; see its README) with rule tests run by `opengrep test` in CI. Rules ship with the CLI and in the scanner image; `MRSECSCAN_OPENGREP_RULES` overrides. ADR 0010. Fixture detections: C# 7, Java 5, C++ 2. 174 tests passing locally (Opengrep fixture tests run in CI; they passed locally against the Semgrep CE shim).
 - [x] Rust SAST: Clippy adapter (`src/MrSecScan.Engines.Rust`) reads `cargo clippy --message-format=json` and maps security-relevant lints to SARIF. Opengrep rules for Rust (hard-coded credentials, `sh -c`, SQL `format!`, TLS verification disabled) with rule tests. Fixture `fixtures/rust` with planted bugs and `expected.json`. ADR 0018. Clippy 0.1.100 / Rust 1.100.1 pinned in CI and the scanner image.
 - [x] OSV-Scanner 2.8.0 already reads `Cargo.lock`: on `fixtures/rust` it found 6 crates.io packages from the lock file and reported `time` 0.1.44 as RUSTSEC-2020-0071 / GHSA-wcg3-cvx6-7396 (`pkg:cargo/time@0.1.44`, source `Cargo.lock`).
-- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection; F# once its engine lands.
+- [x] F# SAST: FSharpLint 0.27.2 adapter (`src/MrSecScan.Engines.FSharp`) runs `dotnet-fsharplint --format msbuild lint` and maps defect, exception-handling, partial-function and sync-over-async rules to SARIF. Fixture `fixtures/fsharp` with planted bugs and `expected.json`. ADR 0019. MIT licence verified 2026-12-20 and recorded in `policy/approved-components.yaml`.
+- [ ] More Opengrep rules: deserialization (BinaryFormatter, Jackson default typing), weak JWT validation, SSRF, log injection. Opengrep has no F# language support, so F# injection rules wait on the engine.
 - [ ] Pin the Opengrep binary by SHA-256 and verify its cosign signature (CI and scanner image).
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
@@ -101,7 +103,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
 - [ ] OpenAPI description for the API (for the Rider plugin and YouTrack sync clients).
 - [ ] Concurrent uploads for a new project can race on project creation (unique index rejects the second); retry or upsert.
-- [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all six engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
+- [x] Container images: `deploy/docker/server.Dockerfile` (non-root runtime) and `deploy/docker/scanner.Dockerfile` (CLI + all engines, non-root). Optional build-time CA secret and proxy args for corporate proxies. ADR 0008, `docs/deployment.md`.
 - [x] Docker Compose (`deploy/compose`): PostgreSQL on an internal network, server bound to localhost and read-only, scanner as an on-demand profile; `generate-env.sh` creates secrets. Tested end to end locally (scan in container, upload).
 - [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
 - [x] Server `/health/live` liveness endpoint (no DB check); `/health` is readiness. CLI `upload --allow-http` for private networks.
@@ -167,13 +169,15 @@ See `docs/roadmap.md`.
 - Roles are global (no per-project access control yet). Expose only the public portal paths to the internet (docs/portal.md).
 - C++ depth vs Coverity (inter-procedural analysis) — mitigated by Clang SA, CodeChecker CTU later.
 - No open equivalent of Black Duck snippet knowledge base — ScanCode file-level detection only.
-- F# security analysis is thin.
+- F# security analysis is thin: FSharpLint covers defect and exception-handling rules, not taint-style injection. Opengrep has no F# language support.
 - Security Code Scan maintenance status unverified.
 - UK CS&R Bill not yet law; revisit matrix when enacted.
 - OSV-Scanner exits 0 even if its licence (deps.dev) or vulnerability (osv.dev) lookups fail; `dependency-check` now fails the job when "Error running" appears in its output.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — F# SAST on `cursor/fsharp-scanning`. FSharpLint 0.27.2 (MIT) runs as a separate process; MSBuild warnings are mapped to SARIF. Style rules are dropped. `noPartialFunctions` is enabled in the shipped config (derived from FSharpLint's MIT default). Fixture plants empty `failwith`, extra `failwith`/`raise` arguments, `raise ex` instead of `reraise()`, `List.head`, and `Async.RunSynchronously`. F# Analyzers SDK not adopted (framework only). Opengrep has no F# parser.
 
 - **2026-12-20** — Visual Studio extension (ADR 0018), the one allowed proprietary SDK. The VisualStudio.Extensibility SDK restores and compiles on Linux (`-p:EnableWindowsTargeting=true`); only VSIX packaging needs Windows, so CI builds the VSIX on windows-2025 with MSBuild. Gotchas: a project reference from the `vs17_14` project to a plain net8.0 project needs `SetTargetFramework="TargetFramework=net8.0"`; the SDK bans `SemaphoreSlim` (RS0030) and marks the Output window API preview (`VSEXTPREVIEW_OUTPUTWINDOW`); the SDK pulls MessagePack 2.5.198 (12 OSV advisories), so the project pins 2.5.307 (the host supplies MessagePack at run time; it is not in the VSIX). The VSIX includes three Microsoft assemblies under the Add-ons and Extensions terms (see ADR 0018 consequences). Not run inside Visual Studio yet.
 

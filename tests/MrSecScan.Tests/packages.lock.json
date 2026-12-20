@@ -555,6 +555,7 @@
           "MrSecScan.Core": "[0.1.0, )",
           "MrSecScan.Engines.Cpp": "[0.1.0, )",
           "MrSecScan.Engines.DotNet": "[0.1.0, )",
+          "MrSecScan.Engines.FSharp": "[0.1.0, )",
           "MrSecScan.Engines.Java": "[0.1.0, )",
           "MrSecScan.Engines.Opengrep": "[0.1.0, )",
           "MrSecScan.Engines.Rust": "[0.1.0, )",
@@ -574,6 +575,12 @@
         }
       },
       "mrsecscan.engines.dotnet": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[0.1.0, )"
+        }
+      },
+      "mrsecscan.engines.fsharp": {
         "type": "Project",
         "dependencies": {
           "MrSecScan.Core": "[0.1.0, )"

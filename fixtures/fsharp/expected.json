@@ -1,0 +1,11 @@
+{
+  "description": "Findings each engine must report on fixtures/fsharp. Tests fail if any is missing. Extra findings are allowed.",
+  "expected": [
+    {"engine": "fsharplint", "ruleId": "FL0072", "path": "Library.fs", "line": 6, "cwe": "CWE-755"},
+    {"engine": "fsharplint", "ruleId": "FL0016", "path": "Library.fs", "line": 9, "cwe": "CWE-685"},
+    {"engine": "fsharplint", "ruleId": "FL0017", "path": "Library.fs", "line": 12, "cwe": "CWE-685"},
+    {"engine": "fsharplint", "ruleId": "FL0073", "path": "Library.fs", "line": 18, "cwe": "CWE-755"},
+    {"engine": "fsharplint", "ruleId": "FL0066", "path": "Library.fs", "line": 21, "cwe": "CWE-754"},
+    {"engine": "fsharplint", "ruleId": "FL0090", "path": "Library.fs", "line": 24, "cwe": "CWE-833"}
+  ]
+}
