@@ -1,0 +1,8 @@
+{
+  "MrSecScan.Menu.DisplayName": "mrSecScan",
+  "MrSecScan.ShowFindings.DisplayName": "Show findings",
+  "MrSecScan.Refresh.DisplayName": "Refresh from server",
+  "MrSecScan.Scan.DisplayName": "Scan solution locally",
+  "MrSecScan.EditSettings.DisplayName": "Edit settings",
+  "MrSecScan.SetApiKey.DisplayName": "Set API key..."
+}

@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.VisualStudio.Sdk.Build/18.11.1098">
+
+  <!--
+    Visual Studio extension (VisualStudio.Extensibility, out of process). Uses Microsoft's VS extensibility SDK,
+    the one documented exception to the open source rule (ADR 0018, docs/open-source-policy.md). The extension's
+    own code is Apache-2.0. vs17_14 runs on .NET 8 and installs in Visual Studio 2022 17.14 and later, including
+    Visual Studio 2026.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>vs17_14</TargetFrameworks>
+    <ExtensionType>VisualStudio.Extensibility</ExtensionType>
+    <RootNamespace>MrSecScan.VisualStudio</RootNamespace>
+    <NeutralLanguage>en-GB</NeutralLanguage>
+    <!-- The Output window API is marked preview in the SDK; it is only used for the scan log. -->
+    <NoWarn>$(NoWarn);VSEXTPREVIEW_OUTPUTWINDOW</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="FindingsToolWindowControl.xaml" />
+    <Page Remove="FindingsToolWindowControl.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\MrSecScan.VisualStudio.Core\MrSecScan.VisualStudio.Core.csproj" SetTargetFramework="TargetFramework=net8.0" />
+  </ItemGroup>
+
+</Project>

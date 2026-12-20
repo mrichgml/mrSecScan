@@ -6,7 +6,9 @@ Last updated: 2026-12-20 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). Done: CRA/NIS2 reporting clock (PR 16, ADR 0016). Done: staff sign-in with OIDC, roles and staff pages (PR 17, ADR 0017). In review: compliance reports (PR 18). With PR 18 the step 4 feature list is complete. Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**All four planned steps are complete** (step 4 finished with PR 18, compliance reports). Work now follows the backlog below and owner requests.
+In progress: **Visual Studio extension** (owner request 2026-12-20, ADR 0018) on branch `step5/visual-studio-extension`.
+Step 4 (portal and reporting): portal + security.txt (PR 15), reporting clock (PR 16), staff sign-in (PR 17), compliance reports (PR 18). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -140,6 +142,17 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
 - [ ] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions.
 
+## Next up (Visual Studio extension, ADR 0018)
+
+- [x] Licence exception recorded: Microsoft VS extensibility SDK allowed only in `plugins/visualstudio` (owner decision 2026-12-20; `docs/open-source-policy.md`, `policy/approved-components.yaml`).
+- [x] `src/MrSecScan.VisualStudio.Core` (net8.0, Apache-2.0, no packages): SARIF reader, server client, triage rules, merge by fingerprint, fix guidance, scan command, safe path resolution, `.mrsecscan/visualstudio.json` settings, Error List mapping. 43 unit tests in `tests/MrSecScan.VisualStudio.Core.Tests` (part of the main solution and CI).
+- [x] `plugins/visualstudio/MrSecScan.VisualStudio` (VisualStudio.Extensibility, `vs17_14`): Extensions | mrSecScan menu, tool window (Remote UI) with details, links, history and triage, Error List entries via the diagnostics API, local scan via the CLI (no shell), load SARIF, API key in Windows Credential Manager (fallback `MRSECSCAN_API_KEY`). Compiles on Linux with `-p:EnableWindowsTargeting=true`.
+- [x] CI job `visual-studio-extension` (windows-2025, MSBuild) builds and checks the VSIX and uploads it; dependency-check scans the extension's lock file for vulnerabilities.
+- [ ] Owner: install the VSIX in Visual Studio and try it against the server (no Visual Studio in the agent sandbox; the tool window and Error List have not been seen running yet).
+- [ ] Re-place Error List entries after edits; refresh automatically when a solution opens.
+- [ ] VEX justification in the triage form; open the YouTrack issue from a finding.
+- [ ] Sign the VSIX and publish to the Visual Studio Marketplace.
+
 ## Later steps (summary)
 
 - Step 3: triage workflow, VEX, YouTrack two-way sync, Rider plugin.
@@ -158,6 +171,10 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Visual Studio extension (ADR 0018), the one allowed proprietary SDK. The VisualStudio.Extensibility SDK restores and compiles on Linux (`-p:EnableWindowsTargeting=true`); only VSIX packaging needs Windows, so CI builds the VSIX on windows-2025 with MSBuild. Gotchas: a project reference from the `vs17_14` project to a plain net8.0 project needs `SetTargetFramework="TargetFramework=net8.0"`; the SDK bans `SemaphoreSlim` (RS0030) and marks the Output window API preview (`VSEXTPREVIEW_OUTPUTWINDOW`). The VSIX includes three Microsoft assemblies under the Add-ons and Extensions terms (see ADR 0018 consequences). Not run inside Visual Studio yet.
+
+- **2026-12-20** — PR 18 (compliance reports) merged; the four-step plan is complete.
 
 - **2026-12-20** — Compliance reports: metrics, NOTICE, evidence pack. `ScanIngestionService` takes a `TimeProvider` so tests can move time between uploads. 6 new tests (plus staff download checks); 236 pass locally.
 

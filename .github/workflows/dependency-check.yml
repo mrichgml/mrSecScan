@@ -45,6 +45,20 @@ jobs:
             exit 1
           fi
 
+      - name: Visual Studio extension - vulnerabilities only
+        # Uses Microsoft's VS extensibility SDK, the one documented licence exception (ADR 0018), so no allowlist here.
+        run: |
+          set -o pipefail
+          "$(go env GOPATH)/bin/osv-scanner" scan source \
+            --recursive \
+            --allow-no-lockfiles \
+            --config=osv-scanner.toml \
+            plugins/visualstudio 2>&1 | tee osv-vs.txt
+          if grep -q "Error running" osv-vs.txt; then
+            echo "::error::OSV-Scanner could not complete its vulnerability lookups."
+            exit 1
+          fi
+
       - name: Engine tools - vulnerabilities only
         # Engines run as separate processes and may use any OSI licence (e.g. LGPL), so no allowlist here.
         run: |

@@ -1,0 +1,16 @@
+<Project>
+  <!--
+    The Visual Studio extension builds on its own (see docs/visual-studio.md); it does not import the repository's
+    Directory.Build.props because the VS SDK chooses the target framework from the "vs17_14" moniker.
+  -->
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Authors>The mrSecScan contributors</Authors>
+    <Copyright>Copyright 2026 The mrSecScan contributors</Copyright>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

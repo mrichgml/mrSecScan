@@ -37,6 +37,7 @@ Status: **draft for review** (step 1). Stack and licence confirmed in ADRs 0002 
 | Intel sync worker | Mirrors OSV, NVD, GitHub Advisories, CISA KEV, EPSS, SPDX licence list; builds offline bundles | .NET worker service |
 | Web portal | Internal UI (projects, findings, SBOMs, reports) and public vulnerability disclosure form | ASP.NET Core + Blazor |
 | Rider plugin | Shows server findings inline, triage actions, fix guidance, local scan trigger | IntelliJ Platform (Kotlin) front end only (ADR 0012) |
+| Visual Studio extension | Same as the Rider plugin, findings in the Error List and a tool window | VisualStudio.Extensibility (C#), shared logic in `MrSecScan.VisualStudio.Core` (ADR 0018) |
 | TeamCity plugin | Build runner + build feature: run CLI, publish reports tab, quality gate, link to server | TeamCity plugin SDK (Kotlin) |
 | YouTrack integration | Create/update issues from findings, sync state both ways, deduplicate | YouTrack REST API + webhooks, server-side |
 | Reporting | HTML/PDF/CSV reports, SBOM/VEX/CSAF exports, compliance evidence packs | Server module |

@@ -8,8 +8,10 @@
     <Project Path="src/MrSecScan.Engines.Opengrep/MrSecScan.Engines.Opengrep.csproj" />
     <Project Path="src/MrSecScan.Engines.Sca/MrSecScan.Engines.Sca.csproj" />
     <Project Path="src/MrSecScan.Server/MrSecScan.Server.csproj" />
+    <Project Path="src/MrSecScan.VisualStudio.Core/MrSecScan.VisualStudio.Core.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/MrSecScan.Tests/MrSecScan.Tests.csproj" />
+    <Project Path="tests/MrSecScan.VisualStudio.Core.Tests/MrSecScan.VisualStudio.Core.Tests.csproj" />
   </Folder>
 </Solution>

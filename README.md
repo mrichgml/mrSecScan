@@ -15,7 +15,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 | Known vulnerability detection | Matches SBOM components against OSV, NVD, GitHub Advisories, CISA KEV and EPSS |
 | Licence compliance | Detects declared and file-level licences and checks them against a policy |
 | Issue management | Deduplicated findings with triage states, suppressions and two-way YouTrack sync |
-| Fixing | Rider plugin shows findings inline with fix guidance |
+| Fixing | Rider plugin and Visual Studio extension show findings inline with fix guidance |
 | CI gates | TeamCity build runner fails builds on policy violations |
 | Reporting | Dashboards, SBOM/VEX/CSAF exports, compliance and audit reports |
 | Vulnerability intake | Web portal for coordinated vulnerability disclosure |
@@ -35,6 +35,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [TeamCity](docs/teamcity.md) (meta-runner, Kotlin DSL, what shows up in builds)
 - [YouTrack](docs/youtrack.md) (two-way issue sync)
 - [Rider plugin](docs/rider.md)
+- [Visual Studio extension](docs/visual-studio.md)
 - [VEX export](docs/vex.md) (CycloneDX and CSAF)
 - [Public portal](docs/portal.md) (vulnerability reports, security.txt)
 - [Reporting clock](docs/reporting-clock.md) (CRA Article 14 and NIS2 deadlines)

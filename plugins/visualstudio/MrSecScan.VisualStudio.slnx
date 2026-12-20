@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="MrSecScan.VisualStudio/MrSecScan.VisualStudio.csproj" />
+  <Project Path="../../src/MrSecScan.VisualStudio.Core/MrSecScan.VisualStudio.Core.csproj" />
+  <Project Path="../../tests/MrSecScan.VisualStudio.Core.Tests/MrSecScan.VisualStudio.Core.Tests.csproj" />
+</Solution>

@@ -175,3 +175,42 @@ jobs:
         with:
           name: rider-plugin
           path: plugins/rider/build/distributions/*.zip
+
+  visual-studio-extension:
+    # Builds the VSIX with MSBuild from the Visual Studio on the runner (the VS SDK packaging targets need Windows).
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Core library tests
+        run: dotnet test tests/MrSecScan.VisualStudio.Core.Tests -c Release
+
+      - name: Build the VSIX
+        run: msbuild plugins/visualstudio/MrSecScan.VisualStudio/MrSecScan.VisualStudio.csproj /restore /p:Configuration=Release /p:RestoreLockedMode=true /p:DeployExtension=false /v:minimal
+
+      - name: Check the VSIX
+        shell: pwsh
+        run: |
+          $vsix = Get-ChildItem -Recurse -Path plugins/visualstudio/MrSecScan.VisualStudio/bin -Filter *.vsix | Select-Object -First 1
+          if (-not $vsix) { Write-Error "No VSIX was produced"; exit 1 }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($vsix.FullName)
+          $names = $zip.Entries | ForEach-Object { $_.FullName }
+          $zip.Dispose()
+          foreach ($required in @("extension.vsixmanifest", "MrSecScan.VisualStudio.dll", "MrSecScan.VisualStudio.Core.dll", ".vsextension/extension.json")) {
+            if (-not ($names | Where-Object { $_ -like "*$required" })) { Write-Error "VSIX is missing $required"; exit 1 }
+          }
+          Get-FileHash $vsix.FullName -Algorithm SHA256
+          "VSIX=$($vsix.FullName)" >> $env:GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: visual-studio-extension
+          path: ${{ env.VSIX }}
+
