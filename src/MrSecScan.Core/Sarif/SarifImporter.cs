@@ -15,10 +15,12 @@ public sealed record SarifRule(string Id, IReadOnlyList<string> Tags, string? Ca
 /// <param name="Engine">Engine name to stamp on findings.</param>
 /// <param name="Include">Which rules to keep.</param>
 /// <param name="FallbackCwes">CWEs for rules whose SARIF metadata has none.</param>
+/// <param name="FallbackCweList">Optional per-rule CWE list when a rule can map to more than one CWE, or when the rule is missing from the SARIF rule table.</param>
 public sealed record SarifImportOptions(
     string Engine,
     Func<SarifRule, bool> Include,
-    IReadOnlyDictionary<string, string>? FallbackCwes = null);
+    IReadOnlyDictionary<string, string>? FallbackCwes = null,
+    Func<string, IReadOnlyList<string>>? FallbackCweList = null);
 
 public sealed record SarifImportResult(string? ToolVersion, IReadOnlyList<RawFinding> Findings);
 
@@ -40,7 +42,7 @@ public static class SarifImporter
         {
             var driver = run.GetProperty("tool").GetProperty("driver");
             version ??= driver.TryGetProperty("version", out var v) ? v.GetString() : null;
-            var rules = ReadRules(driver, options.FallbackCwes);
+            var rules = ReadRules(driver, options);
             var bases = ReadUriBases(run);
             if (!run.TryGetProperty("results", out var results))
             {
@@ -49,7 +51,7 @@ public static class SarifImporter
 
             foreach (var result in results.EnumerateArray())
             {
-                var rule = ResolveRule(result, rules);
+                var rule = ResolveRule(result, rules, options);
                 if (rule is null || !options.Include(rule))
                 {
                     continue;
@@ -82,7 +84,7 @@ public static class SarifImporter
         _ => Severity.Low,
     };
 
-    private static List<SarifRule> ReadRules(JsonElement driver, IReadOnlyDictionary<string, string>? fallbackCwes)
+    private static List<SarifRule> ReadRules(JsonElement driver, SarifImportOptions options)
     {
         var rules = new List<SarifRule>();
         if (!driver.TryGetProperty("rules", out var array))
@@ -125,9 +127,9 @@ public static class SarifImporter
                 }
             }
 
-            if (cwes.Count == 0 && fallbackCwes is not null && fallbackCwes.TryGetValue(id, out var fallback))
+            if (cwes.Count == 0)
             {
-                cwes.Add(fallback);
+                cwes.AddRange(FallbackCwes(id, options));
             }
 
             rules.Add(new SarifRule(id, tags, category, cwes));
@@ -136,7 +138,7 @@ public static class SarifImporter
         return rules;
     }
 
-    private static SarifRule? ResolveRule(JsonElement result, List<SarifRule> rules)
+    private static SarifRule? ResolveRule(JsonElement result, List<SarifRule> rules, SarifImportOptions options)
     {
         if (result.TryGetProperty("ruleIndex", out var index) && index.TryGetInt32(out var i) && i >= 0 && i < rules.Count)
         {
@@ -144,7 +146,24 @@ public static class SarifImporter
         }
 
         var id = result.TryGetProperty("ruleId", out var r) ? r.GetString() : null;
-        return id is null ? null : rules.Find(x => x.Id == id) ?? new SarifRule(id, [], null, []);
+        if (id is null)
+        {
+            return null;
+        }
+
+        return rules.Find(x => x.Id == id) ?? new SarifRule(id, [], null, FallbackCwes(id, options));
+    }
+
+    private static IReadOnlyList<string> FallbackCwes(string ruleId, SarifImportOptions options)
+    {
+        if (options.FallbackCweList?.Invoke(ruleId) is { Count: > 0 } listed)
+        {
+            return listed;
+        }
+
+        return options.FallbackCwes is not null && options.FallbackCwes.TryGetValue(ruleId, out var fallback)
+            ? [fallback]
+            : [];
     }
 
     private static Dictionary<string, string> ReadUriBases(JsonElement run)

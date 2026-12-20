@@ -78,8 +78,8 @@ jobs:
         run: |
           mkdir -p "$HOME/.local/bin"
           curl -fsSL -o "$HOME/.local/bin/opengrep" "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86"
+          echo "$(tr -d '[:space:]' < tools/ci/opengrep.sha256)  $HOME/.local/bin/opengrep" | sha256sum -c -
           chmod +x "$HOME/.local/bin/opengrep"
-          sha256sum "$HOME/.local/bin/opengrep"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/opengrep" --version
 
