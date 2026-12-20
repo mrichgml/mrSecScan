@@ -78,12 +78,41 @@ public class WindowsPathTests
             var found = new ProcessRunner().FindExecutable(tool);
             Assert.NotNull(found);
             Assert.Equal(Path.GetFullPath(written), Path.GetFullPath(found), ignoreCase: OperatingSystem.IsWindows());
+            Assert.Contains(
+                new ProcessRunner().FindExecutables(tool),
+                path => string.Equals(Path.GetFullPath(path), Path.GetFullPath(written), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
         }
         finally
         {
             Environment.SetEnvironmentVariable("PATH", previousPath);
             Environment.SetEnvironmentVariable("PATHEXT", previousExt);
         }
+    }
+
+    [Fact]
+    public void Lists_every_matching_engine_on_path_in_order()
+    {
+        using var first = new TempDirectory();
+        using var second = new TempDirectory();
+        var tool = "mrsecscan-engine-order";
+        var fileName = OperatingSystem.IsWindows() ? tool + ".cmd" : tool;
+        var firstFile = first.Write(fileName, OperatingSystem.IsWindows() ? "@echo off\r\n" : "#!/bin/sh\n");
+        var secondFile = second.Write(fileName, OperatingSystem.IsWindows() ? "@echo off\r\n" : "#!/bin/sh\n");
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(firstFile, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            File.SetUnixFileMode(secondFile, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        }
+
+        var found = ProcessRunner.FindExecutables(
+            tool,
+            first.Path + Path.PathSeparator + second.Path,
+            OperatingSystem.IsWindows() ? ".EXE;.CMD" : null,
+            OperatingSystem.IsWindows());
+
+        Assert.Equal(2, found.Count);
+        Assert.Equal(Path.GetFullPath(firstFile), Path.GetFullPath(found[0]), ignoreCase: OperatingSystem.IsWindows());
+        Assert.Equal(Path.GetFullPath(secondFile), Path.GetFullPath(found[1]), ignoreCase: OperatingSystem.IsWindows());
     }
 
     private static string Fingerprint(ScanContext context, string reported)

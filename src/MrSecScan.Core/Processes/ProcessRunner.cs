@@ -48,24 +48,44 @@ public sealed class ProcessRunner : IProcessRunner
             Environment.GetEnvironmentVariable("PATHEXT"),
             OperatingSystem.IsWindows());
 
+    public IReadOnlyList<string> FindExecutables(string name) =>
+        FindExecutables(
+            name,
+            Environment.GetEnvironmentVariable("PATH"),
+            Environment.GetEnvironmentVariable("PATHEXT"),
+            OperatingSystem.IsWindows());
+
     /// <summary>
     /// Looks up <paramref name="name"/> on <paramref name="path"/>. On Windows, a name with no extension
     /// is tried with each <c>PATHEXT</c> suffix, which is how engines installed as <c>.exe</c> or <c>.cmd</c> are found.
     /// </summary>
     internal static string? FindExecutable(string name, string? path, string? pathExt, bool windows)
     {
+        var found = FindExecutables(name, path, pathExt, windows);
+        return found.Count == 0 ? null : found[0];
+    }
+
+    /// <summary>
+    /// Every match for <paramref name="name"/> on <paramref name="path"/>, in PATH order.
+    /// A later copy is kept so an engine can skip a broken install that appears first.
+    /// </summary>
+    internal static IReadOnlyList<string> FindExecutables(string name, string? path, string? pathExt, bool windows)
+    {
         if (string.IsNullOrWhiteSpace(name))
         {
-            return null;
+            return [];
         }
 
         var extensions = Extensions(name, pathExt, windows);
         if (name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar) || Path.IsPathRooted(name)
             || (windows && name.Length >= 2 && char.IsAsciiLetter(name[0]) && name[1] == ':'))
         {
-            return FirstExisting(name, extensions);
+            var rooted = FirstExisting(name, extensions);
+            return rooted is null ? [] : [rooted];
         }
 
+        var found = new List<string>();
+        var seen = new HashSet<string>(windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
         foreach (var directory in (path ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var folder = directory.Trim('"');
@@ -74,14 +94,14 @@ public sealed class ProcessRunner : IProcessRunner
                 continue;
             }
 
-            var found = FirstExisting(Path.Combine(folder, name), extensions);
-            if (found is not null)
+            var match = FirstExisting(Path.Combine(folder, name), extensions);
+            if (match is not null && seen.Add(match))
             {
-                return found;
+                found.Add(match);
             }
         }
 
-        return null;
+        return found;
     }
 
     private static string[] Extensions(string name, string? pathExt, bool windows)

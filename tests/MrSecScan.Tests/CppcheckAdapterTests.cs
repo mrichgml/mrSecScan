@@ -1,5 +1,6 @@
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
+using MrSecScan.Core.Processes;
 using MrSecScan.Engines.Cpp;
 
 namespace MrSecScan.Tests;
@@ -65,5 +66,92 @@ public class CppcheckAdapterTests
     {
         var root = OperatingSystem.IsWindows() ? @"C:\repo" : "/repo";
         Assert.Equal("src/buffers.cpp", CppcheckAdapter.RelativeFile(root, Path.Combine(root, "src", "buffers.cpp")));
+    }
+
+    [Fact]
+    public void Skips_a_cppcheck_that_cannot_load_std_cfg()
+    {
+        var runner = new ScriptedCppcheckRunner(
+            broken: "/opt/strawberry/cppcheck",
+            working: "/usr/bin/cppcheck");
+        var adapter = new CppcheckAdapter(runner);
+
+        Assert.True(adapter.IsAvailable());
+        Assert.Equal("/usr/bin/cppcheck", adapter.FindUsableExecutable());
+    }
+
+    [Fact]
+    public void Is_unavailable_when_every_cppcheck_fails_to_load_std_cfg()
+    {
+        var runner = new ScriptedCppcheckRunner(broken: "/opt/strawberry/cppcheck", working: null);
+        var adapter = new CppcheckAdapter(runner);
+
+        Assert.False(adapter.IsAvailable());
+        Assert.Null(adapter.FindUsableExecutable());
+    }
+
+    [Fact]
+    public async Task Scan_uses_the_cppcheck_that_can_load_std_cfg()
+    {
+        var runner = new ScriptedCppcheckRunner(
+            broken: "/opt/strawberry/cppcheck",
+            working: "/usr/bin/cppcheck");
+        using var dir = new TempDirectory();
+        dir.Write("src/memory.cpp", "int main() { return 0; }\n");
+
+        var run = await new CppcheckAdapter(runner).RunAsync(new ScanContext(dir.Path), TestContext.Current.CancellationToken);
+
+        Assert.Equal("2.13.0", run.EngineVersion);
+        Assert.Contains("/usr/bin/cppcheck", runner.ScanStarts);
+        Assert.DoesNotContain("/opt/strawberry/cppcheck", runner.ScanStarts);
+        Assert.Empty(run.Warnings);
+    }
+
+    /// <summary>Stands in for a PATH that lists a cppcheck which cannot load std.cfg before a working one.</summary>
+    private sealed class ScriptedCppcheckRunner(string broken, string? working) : IProcessRunner
+    {
+        public List<string> ScanStarts { get; } = [];
+
+        public string? FindExecutable(string name)
+        {
+            var found = FindExecutables(name);
+            return found.Count == 0 ? null : found[0];
+        }
+
+        public IReadOnlyList<string> FindExecutables(string name) =>
+            working is null ? [broken] : [broken, working];
+
+        public Task<ProcessResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string workingDirectory,
+            CancellationToken cancellationToken)
+        {
+            if (fileName == broken)
+            {
+                return Task.FromResult(new ProcessResult(
+                    1,
+                    "cppcheck: Failed to load library configuration file 'std.cfg'. File not found",
+                    string.Empty));
+            }
+
+            if (arguments.Contains("--version"))
+            {
+                return Task.FromResult(new ProcessResult(0, "Cppcheck 2.13.0\n", string.Empty));
+            }
+
+            ScanStarts.Add(fileName);
+            return Task.FromResult(new ProcessResult(
+                0,
+                string.Empty,
+                """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <results version="2">
+                    <cppcheck version="2.13.0"/>
+                    <errors>
+                    </errors>
+                </results>
+                """));
+        }
     }
 }

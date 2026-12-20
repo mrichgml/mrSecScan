@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
+using MrSecScan.Engines.Cpp;
 
 namespace MrSecScan.Tests;
 
@@ -39,12 +40,17 @@ internal sealed class RequiresToolFactAttribute : FactAttribute
         }
 
         var runner = new ProcessRunner();
-        var missing = tools.Where(t => runner.FindExecutable(t) is null).ToList();
+        var missing = tools.Where(t => !ToolInstalled(runner, t)).ToList();
         if (missing.Count > 0)
         {
             Skip = $"Not installed: {string.Join(", ", missing)}.";
         }
     }
+
+    internal static bool ToolInstalled(ProcessRunner runner, string tool) =>
+        tool == "cppcheck"
+            ? new CppcheckAdapter(runner).IsAvailable()
+            : runner.FindExecutable(tool) is not null;
 }
 
 /// <summary>The theory form of <see cref="RequiresToolFactAttribute"/>.</summary>
@@ -63,7 +69,7 @@ internal sealed class RequiresToolTheoryAttribute : TheoryAttribute
         }
 
         var runner = new ProcessRunner();
-        var missing = tools.Where(t => runner.FindExecutable(t) is null).ToList();
+        var missing = tools.Where(t => !RequiresToolFactAttribute.ToolInstalled(runner, t)).ToList();
         if (missing.Count > 0)
         {
             Skip = $"Not installed: {string.Join(", ", missing)}.";

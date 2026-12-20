@@ -13,4 +13,7 @@ public interface IProcessRunner
 
     /// <summary>Returns the full path of an executable on PATH, or null.</summary>
     string? FindExecutable(string name);
+
+    /// <summary>Returns every matching executable on PATH, in PATH order.</summary>
+    IReadOnlyList<string> FindExecutables(string name);
 }

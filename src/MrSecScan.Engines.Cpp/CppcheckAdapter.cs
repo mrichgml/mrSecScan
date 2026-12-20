@@ -14,17 +14,28 @@ namespace MrSecScan.Engines.Cpp;
 public sealed class CppcheckAdapter(IProcessRunner runner) : IEngineAdapter
 {
     private const int BatchSize = 200;
+    private readonly Dictionary<string, bool> _libraryLoads = new(StringComparer.Ordinal);
 
     public string Name => "cppcheck";
 
     public IReadOnlyCollection<string> Languages { get; } = ["cpp", "c"];
 
-    public bool IsAvailable() => runner.FindExecutable("cppcheck") is not null;
+    public bool IsAvailable() => FindUsableExecutable() is not null;
 
     public async Task<EngineRun> RunAsync(ScanContext context, CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
-        var executable = runner.FindExecutable("cppcheck") ?? "cppcheck";
+        var executable = FindUsableExecutable();
+        if (executable is null)
+        {
+            return new EngineRun(
+                Name,
+                null,
+                [],
+                ["cppcheck is not installed, or the copy on PATH cannot load std.cfg."],
+                stopwatch.Elapsed);
+        }
+
         var versionOutput = (await runner.RunAsync(executable, ["--version"], context.Root, cancellationToken).ConfigureAwait(false)).StandardOutput;
         var version = versionOutput.Replace("Cppcheck", string.Empty, StringComparison.Ordinal).Trim();
         var findings = new List<RawFinding>();
@@ -132,6 +143,74 @@ public sealed class CppcheckAdapter(IProcessRunner runner) : IEngineAdapter
     {
         var relative = Path.GetRelativePath(root, file);
         return relative.Replace('\\', '/');
+    }
+
+    /// <summary>
+    /// First cppcheck on PATH that can load <c>std.cfg</c>. Strawberry Perl ships a Windows
+    /// build whose library path is a directory from the machine that compiled it, so
+    /// <c>--version</c> succeeds and a scan then exits with "Failed to load library configuration file".
+    /// </summary>
+    internal string? FindUsableExecutable()
+    {
+        foreach (var candidate in runner.FindExecutables("cppcheck"))
+        {
+            if (CanLoadLibrary(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return null;
+    }
+
+    private bool CanLoadLibrary(string executable)
+    {
+        if (_libraryLoads.TryGetValue(executable, out var cached))
+        {
+            return cached;
+        }
+
+        var usable = ProbeLibrary(executable);
+        _libraryLoads[executable] = usable;
+        return usable;
+    }
+
+    private bool ProbeLibrary(string executable)
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "mrsecscan-cppcheck-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(directory);
+            var source = Path.Combine(directory, "probe.c");
+            File.WriteAllText(source, "int main(void) { return 0; }\n");
+            var result = runner.RunAsync(
+                executable,
+                ["--quiet", "--xml", "--xml-version=2", source],
+                directory,
+                CancellationToken.None).GetAwaiter().GetResult();
+            var output = result.StandardOutput + '\n' + result.StandardError;
+            return !output.Contains("Failed to load library configuration file", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return false;
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
+            }
+            catch (IOException)
+            {
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
     }
 
     private static string FirstLine(string text)

@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Windows CLI paths and CI (`cursor/windows-cli`).
+Last updated: 2026-12-20 by Auto (Composer), Windows cppcheck PATH selection (`cursor/windows-cli`).
 
 ## Current phase
 
@@ -95,7 +95,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [x] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE. Done in PR 14.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
-- [x] Windows support check (paths, PATHEXT) for TeamCity Windows agents. Finding paths use forward slashes. Drive letters, backslashes and SARIF `file:` URIs are normalised before fingerprinting. Engine lookup uses `PATHEXT`. CI job `windows-cli` on windows-2025 builds the CLI and runs tests that do not need PostgreSQL or a Linux-only engine.
+- [x] Windows support check (paths, PATHEXT) for TeamCity Windows agents. Finding paths use forward slashes. Drive letters, backslashes and SARIF `file:` URIs are normalised before fingerprinting. Engine lookup uses `PATHEXT`. A cppcheck that cannot load `std.cfg` is skipped so the next copy on `PATH` is used. CI job `windows-cli` on windows-2025 builds the CLI, installs official Cppcheck 2.14.0 (MSI SHA-256 pinned), and runs tests that do not need PostgreSQL or a Linux-only engine.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
 - [x] Opengrep rules for the 5 C# known misses (cert validation callback, XmlUrlResolver XXE, command injection and path traversal from console input, open redirect). `fixtures/csharp` knownMisses is now empty.
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
@@ -211,6 +211,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Windows CLI CI on `cursor/windows-cli`: the `windows-cli` job failed because `PATHEXT` selected Strawberry Perl's cppcheck 2.14.0 at `C:\Strawberry\c\bin\cppcheck.exe`. That build answers `--version` and then exits with `Failed to load library configuration file 'std.cfg'`. The adapter now probes each cppcheck on `PATH` and uses the first one that can load `std.cfg`. The windows-2025 job installs the official Cppcheck 2.14.0 MSI and checks it against `tools/ci/cppcheck-2.14.0-windows.sha256` (`df27b2346d941d7c502b3a95b10ffb0dff9e06b6063f5c282452fadd8a78f54b`, downloaded from the GitHub release on 2026-12-20). Local Release run: 329 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check). The cppcheck fixture test passed against cppcheck 2.13.0.
 
 - **2026-12-20** — Merged `main` into `cursor/windows-cli` after PR 41 landed. `STATUS.md` kept the Windows CLI notes and the public-repository security settings. The `windows-cli` job now runs on a pull request only when the `changes` job says core files changed, same as `build-test`.
 
