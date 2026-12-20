@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Core.Sbom;
+using MrSecScan.Server.Sbom;
 using MrSecScan.Server.Vex;
 
 namespace MrSecScan.Server.Api;
@@ -27,6 +28,17 @@ public static class Endpoints
             .AllowAnonymous();
 
         var api = app.MapGroup("/api").RequireAuthorization(Policies.Api);
+
+        api.MapGet("/components", async (string? purl, ComponentInventoryService inventory, CancellationToken ct) =>
+        {
+            if (!PurlQuery.TryParse(purl, out var query, out var error))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["purl"] = [error!] });
+            }
+
+            var matches = await inventory.SearchAsync(query!, ct).ConfigureAwait(false);
+            return Results.Ok(matches.Select(m => new ComponentUseDto(m.ProjectId, m.Project, m.Name, m.Version, m.Purl, m.Licence, m.Scope, m.ScanId, m.Commit)));
+        });
 
         api.MapGet("/projects", async (AppDbContext db, CancellationToken ct) =>
             await db.Projects.OrderBy(p => p.Name).Select(p => ToDto(p)).ToListAsync(ct).ConfigureAwait(false));

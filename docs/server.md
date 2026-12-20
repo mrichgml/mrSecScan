@@ -26,7 +26,7 @@ export MrSecScan__ApiKeys__0__Role=triager         # viewer, triager or admin (d
 dotnet run --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080
 ```
 
-The database schema is created and upgraded at start-up (EF Core migrations). Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
+The database schema is created and upgraded at start-up (EF Core migrations), and component rows are filled from existing default-branch SBOMs when the inventory table is empty for a project. Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
 
 Put the server behind a TLS-terminating reverse proxy in production. The CLI refuses to send an API key over plain http except to localhost.
 
@@ -52,6 +52,8 @@ Each result in the SARIF carries the `mrSecScan/v1` fingerprint (see [data-model
 | the default branch | A finding in state `fixed` that is reported again becomes `reopened`. An open or triaged finding that is **not** reported, by an engine that **did** run in this scan, becomes `fixed`. Findings from engines that did not run are left alone. |
 
 Branch scans never mark findings fixed, so a feature branch that skips a directory cannot close findings on main.
+
+When a default-branch upload includes an SBOM, the server replaces that project's rows in `SbomComponents` with the components of that SBOM (name, version, package URL, licence and scope). A branch scan, or a default-branch scan with no SBOM, leaves the stored inventory alone. On start-up, after migrations, the server fills the table from the latest default-branch SBOM of any project that has no rows yet. `GET /api/components?purl=` and the staff page `/staff/components` search that inventory. A query with no version matches every version of the package. A prefix matches on a package URL boundary, so `pkg:maven/g` matches `pkg:maven/g/a` and not `pkg:maven/group`. Version ranges use dotted numeric comparison; a pre-release sorts before its release.
 
 Every state change, by a scan or a person, is written to an append-only history (`triage_events`) with actor, time and reason. This is the audit trail for CRA vulnerability handling evidence.
 
@@ -116,6 +118,7 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /api/projects/{id}/scans` | Latest 100 scans |
 | `GET /api/scans/{id}/sarif` | Stored SARIF |
 | `GET /api/scans/{id}/sbom?format=cyclonedx\|spdx` | Stored CycloneDX SBOM, or SPDX 2.3 converted from it. Default format is CycloneDX. See [sbom.md](sbom.md) |
+| `GET /api/components?purl=` | Projects whose latest default-branch SBOM contains a matching component. `purl` may be a package URL, a prefix (`pkg:maven/org.apache.logging.log4j/`), an exact version, or a version range (`@>=2.0.0,<2.15.0` or `@[2.0.0,2.15.0)`). At most 500 matches |
 | `GET /api/projects/{id}/findings?state=&severity=&kind=&path=&includeDuplicates=&skip=&take=` | Findings, most severe first. `state=open` means new, confirmed or reopened. `path` is an exact match on the stored finding path, so a client can ask for one file. Duplicates from other engines are left out unless `includeDuplicates=true` |
 | `GET /api/findings/{id}/duplicates` | Other engines' reports of the same problem |
 | `GET /api/findings/{id}`, `/history` | One finding and its audit trail |

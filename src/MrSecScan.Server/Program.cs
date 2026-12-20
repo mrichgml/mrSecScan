@@ -11,6 +11,7 @@ using MrSecScan.Server.Portal;
 using MrSecScan.Server.Regulatory;
 using MrSecScan.Server.Reports;
 using MrSecScan.Server.RiskExpiry;
+using MrSecScan.Server.Sbom;
 using MrSecScan.Server.Vex;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,7 @@ builder.Services.Configure<ServerOptions>(builder.Configuration.GetSection(Serve
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Default")
         ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.")));
+builder.Services.AddScoped<ComponentInventoryService>();
 builder.Services.AddScoped<ScanIngestionService>();
 builder.Services.Configure<YouTrackOptions>(builder.Configuration.GetSection(YouTrackOptions.Section));
 builder.Services.AddHttpClient<YouTrackClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
@@ -55,6 +57,7 @@ if (app.Configuration.GetSection(ServerOptions.Section).Get<ServerOptions>()?.Mi
 {
     using var scope = app.Services.CreateScope();
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync().ConfigureAwait(false);
+    await scope.ServiceProvider.GetRequiredService<ComponentInventoryService>().BackfillAsync(CancellationToken.None).ConfigureAwait(false);
 }
 
 var trustedProxies = app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.TrustedProxies ?? [];

@@ -1,0 +1,77 @@
+@page "/staff/components"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@using MrSecScan.Server.Sbom
+@inject ComponentInventoryService Inventory
+
+<PageTitle>Components</PageTitle>
+
+<h1>Components</h1>
+<p>Search the components stored from each project's latest default-branch SBOM. A package URL prefix matches every
+    package under it. Add a version, or a range such as <code>&gt;=2.0.0,&lt;2.15.0</code> or <code>[2.0.0,2.15.0)</code>.</p>
+
+<form method="get" action="staff/components">
+    <p>
+        <label for="purl">Package URL</label>
+        <input id="purl" name="purl" value="@Purl" size="60" placeholder="pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1" />
+        <button type="submit">Search</button>
+    </p>
+</form>
+
+@if (_error is not null)
+{
+    <p class="error">@_error</p>
+}
+else if (Purl is not null)
+{
+    @if (_matches.Count == 0)
+    {
+        <p>No project uses a matching component.</p>
+    }
+    else
+    {
+        <table id="component-matches">
+            <thead><tr><th>Project</th><th>Component</th><th>Version</th><th>Package URL</th><th>Licence</th><th>Scope</th></tr></thead>
+            <tbody>
+                @foreach (var match in _matches)
+                {
+                    <tr>
+                        <td><a href="staff/projects/@match.ProjectId">@match.Project</a></td>
+                        <td>@match.Name</td>
+                        <td>@match.Version</td>
+                        <td><code>@match.Purl</code></td>
+                        <td>@match.Licence</td>
+                        <td>@(match.Scope ?? "required")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+        @if (_matches.Count == ComponentInventoryService.MaxResults)
+        {
+            <p class="muted">Showing the first @ComponentInventoryService.MaxResults matches. Narrow the package URL.</p>
+        }
+    }
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Purl { get; set; }
+
+    private string? _error;
+    private IReadOnlyList<ComponentUse> _matches = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(Purl))
+        {
+            return;
+        }
+
+        if (!PurlQuery.TryParse(Purl, out var query, out _error))
+        {
+            return;
+        }
+
+        _matches = await Inventory.SearchAsync(query!, default);
+    }
+}

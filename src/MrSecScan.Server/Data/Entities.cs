@@ -75,6 +75,29 @@ public sealed class Scan
     public string? Sbom { get; set; }
 }
 
+/// <summary>
+/// One component from a project's latest default-branch SBOM. Replaced when a later default-branch scan includes an SBOM.
+/// </summary>
+public sealed class SbomComponent
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public Guid ProjectId { get; set; }
+
+    public Guid ScanId { get; set; }
+
+    public required string Name { get; set; }
+
+    public string? Version { get; set; }
+
+    public string? Purl { get; set; }
+
+    public string? Licence { get; set; }
+
+    /// <summary>CycloneDX scope, for example <c>excluded</c> for development and test dependencies.</summary>
+    public string? Scope { get; set; }
+}
+
 public sealed class Finding
 {
     public Guid Id { get; set; } = Guid.NewGuid();

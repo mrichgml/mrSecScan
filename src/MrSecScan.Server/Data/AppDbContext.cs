@@ -10,6 +10,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Scan> Scans => Set<Scan>();
 
+    public DbSet<SbomComponent> SbomComponents => Set<SbomComponent>();
+
     public DbSet<Finding> Findings => Set<Finding>();
 
     public DbSet<FindingOccurrence> Occurrences => Set<FindingOccurrence>();
@@ -118,6 +120,19 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(s => s.Branch).HasMaxLength(200);
             e.Property(s => s.Sarif).HasColumnType("jsonb");
             e.Property(s => s.Sbom).HasColumnType("jsonb");
+        });
+
+        modelBuilder.Entity<SbomComponent>(e =>
+        {
+            e.HasIndex(c => c.ProjectId);
+            e.HasIndex(c => c.Purl);
+            e.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Scan>().WithMany().HasForeignKey(c => c.ScanId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(c => c.Name).HasMaxLength(500);
+            e.Property(c => c.Version).HasMaxLength(200);
+            e.Property(c => c.Purl).HasMaxLength(1000);
+            e.Property(c => c.Licence).HasMaxLength(500);
+            e.Property(c => c.Scope).HasMaxLength(32);
         });
 
         modelBuilder.Entity<Finding>(e =>
