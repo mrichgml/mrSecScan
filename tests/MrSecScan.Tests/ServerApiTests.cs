@@ -156,6 +156,26 @@ public sealed class ServerApiTests : IAsyncLifetime
     }
 
     [RequiresPostgresFact]
+    public async Task Findings_can_be_filtered_by_path()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var summary = await UploadAsync(client, Sarif(
+            ("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High),
+            ("cppcheck", "arrayIndexOutOfBounds", "src/a.cpp", 20, Severity.Critical),
+            ("cppcheck", "memleak", "src/b.cpp", 5, Severity.Medium)));
+
+        Assert.Equal(3, (await FindingsAsync(client, summary.ProjectId)).Count);
+
+        var forFile = await FindingsAsync(client, summary.ProjectId, "?path=" + Uri.EscapeDataString("src/a.cpp"));
+        Assert.Equal(2, forFile.Count);
+        Assert.All(forFile, f => Assert.Equal("src/a.cpp", f.Path));
+        Assert.Equal(["arrayIndexOutOfBounds", "nullPointer"], forFile.Select(f => f.RuleId).Order(StringComparer.Ordinal));
+
+        Assert.Empty(await FindingsAsync(client, summary.ProjectId, "?path=" + Uri.EscapeDataString("src/missing.cpp")));
+        Assert.Single(await FindingsAsync(client, summary.ProjectId, "?state=open&severity=high&path=" + Uri.EscapeDataString("src/a.cpp")));
+    }
+
+    [RequiresPostgresFact]
     public async Task Branch_scans_do_not_mark_findings_fixed()
     {
         using var client = _server.CreateAuthorisedClient();
