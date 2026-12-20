@@ -8,8 +8,8 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 
 | Language | Priority | Engines | Licence | Notes |
 |---|---|---|---|---|
-| All | — | Opengrep v2.2.0 + mrSecScan rule pack (`rules/opengrep`, Apache-2.0) | LGPL-2.1 | **Adopted** (ADR 0010). Own rules only; do **not** use Semgrep's registry rules (not under an open licence). The pack covers C#, Java, C++, Rust and generic secrets, including deserialization, XXE, path traversal, weak crypto, hard-coded secrets and SSRF. See `rules/opengrep/README.md` |
-| C# | Must | Roslyn .NET analyzers (CA security rules) | MIT | **Adopted** (ADR 0005). `AnalysisModeSecurity=All`, SARIF error log, CA3xxx taint rules |
+| All | — | Opengrep v2.2.0 + mrSecScan rule pack (`rules/opengrep`, Apache-2.0) | LGPL-2.1 | **Adopted** (ADR 0010). Own rules only; do **not** use Semgrep's registry rules (not under an open licence). CI and the scanner image check the `opengrep_linux_x86` binary against the SHA-256 in `tools/ci/opengrep.sha256`. The pack covers C#, Java, C++, Rust and generic secrets, including deserialization, XXE, path traversal, weak crypto, hard-coded secrets and SSRF. See `rules/opengrep/README.md` |
+| C# | Must | Roslyn .NET analyzers (CA security rules) | MIT | **Adopted** (ADR 0005). `AnalysisModeSecurity=All`, SARIF error log read through `SarifImporter`, CA3xxx taint rules |
 | C# | — | Security Code Scan | LGPL-3.0 | **Deferred** (ADR 0005): no release since 2022 |
 | C++ | Must | Clang Static Analyzer (via `clang-tidy`) — **adopted** | Apache-2.0 WITH LLVM-exception | Deepest open source C++ analysis; path-sensitive, needs compile database |
 | C++ | Must | Cppcheck — **adopted** | GPL-3.0 | Run as separate tool only |

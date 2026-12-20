@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), SPDX 2.3 export (`cursor/spdx`).
+Last updated: 2026-12-20 by Auto (Composer), engine hardening (`cursor/engine-hardening`).
 
 ## Current phase
 
@@ -28,7 +28,8 @@ Done on main: Helm chart hardening (PR 25).
 Done on main: EF Core version check and findings `path` filter (PR 26).
 Done on main: OpenAPI document for the `/api` routes (PR 27).
 Done on main: admin API key create, list and revoke (PR 28).
-In review: SPDX 2.3 JSON export on branch `cursor/spdx`.
+Done on main: SPDX 2.3 JSON export (PR 29).
+In review: Roslyn SARIF importer refactor and Opengrep SHA-256 pin on branch `cursor/engine-hardening`.
 
 ## Owner requirements (do not drop)
 
@@ -84,7 +85,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
 - [x] Java adapters: SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0 (`src/MrSecScan.Engines.Java`), installed by `tools/install-java-engines.sh` from Maven Central. Fixture `fixtures/java`: all 14 planted defects found.
 - [x] Shared SARIF importer (`Core/Sarif/SarifImporter.cs`): uriBaseId resolution, CWE from taxonomy relationships, level mapping. Use it for future SARIF-native engines (e.g. Opengrep).
-- [ ] Refactor Roslyn adapter onto `SarifImporter`.
+- [x] Refactor Roslyn adapter onto `SarifImporter`. Security-category rules and known CA rules are kept, with CWE fallbacks from `RoslynCwes`. The C# fixture still reports the same 9 Roslyn findings.
 - [ ] Java: Gradle projects get no aux classpath (SpotBugs may miss some taint sources); add `gradle dependencies` export.
 - [x] Opengrep adapter (`src/MrSecScan.Engines.Opengrep`, JSON output, CWE and severity from rule metadata) + rule pack `rules/opengrep` (Apache-2.0, 16 rules: C# 7, Java 3, C++ 3, generic secrets 3; see its README) with rule tests run by `opengrep test` in CI. Rules ship with the CLI and in the scanner image; `MRSECSCAN_OPENGREP_RULES` overrides. ADR 0010. Fixture detections: C# 7, Java 5, C++ 2. 174 tests passing locally (Opengrep fixture tests run in CI; they passed locally against the Semgrep CE shim).
 - [x] Rust SAST: Clippy adapter (`src/MrSecScan.Engines.Rust`) reads `cargo clippy --message-format=json` and maps security-relevant lints to SARIF. Opengrep rules for Rust (hard-coded credentials, `sh -c`, SQL `format!`, TLS verification disabled) with rule tests. Fixture `fixtures/rust` with planted bugs and `expected.json`. ADR 0018. Clippy 0.1.100 / Rust 1.100.1 pinned in CI and the scanner image.
@@ -92,7 +93,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] F# SAST: FSharpLint 0.27.2 adapter (`src/MrSecScan.Engines.FSharp`) runs `dotnet-fsharplint --format msbuild lint` and maps defect, exception-handling, partial-function and sync-over-async rules to SARIF. Fixture `fixtures/fsharp` with planted bugs and `expected.json`. ADR 0019. MIT licence verified 2026-12-20 and recorded in `policy/approved-components.yaml`.
 - [x] More Opengrep rules for C#, Java and C++: deserialization (BinaryFormatter, ObjectInputStream/XMLDecoder, Jackson default typing), XXE (libxml2), path traversal, weak crypto (MD5/SHA-1/DES), hard-coded secrets, and SSRF. Each rule has CWE metadata and positive/negative tests. Fixture detections added where planted defects already existed. Opengrep has no F# language support, so F# injection rules wait on the engine.
 - [ ] Weak JWT validation and log injection rules.
-- [ ] Pin the Opengrep binary by SHA-256 and verify its cosign signature (CI and scanner image).
+- [x] Pin the Opengrep binary by SHA-256 in CI and the scanner image. Both download `opengrep_linux_x86` v2.2.0 and fail if the hash differs from `tools/ci/opengrep.sha256` (`c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74`, matching the GitHub release asset digest checked 2026-12-20).
+- [ ] Verify the Opengrep cosign signature (CI and scanner image).
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
 - [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
@@ -187,6 +189,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Engine hardening on `cursor/engine-hardening`. The Roslyn adapter now reads compiler SARIF through `SarifImporter`. A scan of `fixtures/csharp` produced the same 9 findings as before the refactor (rule, path, line, column, level and message). CI and the scanner Dockerfile check the Opengrep v2.2.0 Linux x86 binary against a pinned SHA-256 and fail on mismatch. Local run with PostgreSQL: main tests 265 passed and 7 skipped (some engines not installed here); Visual Studio core tests 43 passed. Cosign verification stays on the backlog.
 
 - **2026-12-20** — SPDX 2.3 export on `cursor/spdx`. The CLI `--sbom-format spdx` option writes SPDX 2.3 JSON next to the default CycloneDX SBOM. The server stores CycloneDX, converts `?format=spdx` on download, and converts an SPDX upload to CycloneDX so NOTICE and evidence packs keep working. Tests validate writer output and the converted download against the official SPDX 2.3 JSON schema (CC-BY-3.0, vendored unmodified). Local run with PostgreSQL: main tests 264 passed and 7 skipped (engines not installed here); Visual Studio core tests 43 passed. SPDX 3.0 stays on the backlog.
 

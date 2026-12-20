@@ -82,6 +82,23 @@ public class SarifImporterTests
         Assert.Equal(Severity.Low, finding.Severity);
     }
 
+    [Fact]
+    public void Fallback_cwe_applies_when_the_rule_table_omits_the_rule()
+    {
+        const string log = """
+            { "runs": [{ "tool": { "driver": { "name": "roslyn", "rules": [] } },
+              "results": [{ "ruleId": "CA5351", "level": "warning", "message": { "text": "m" },
+                "locations": [{ "physicalLocation": { "artifactLocation": { "uri": "Crypto.cs" }, "region": { "startLine": 11 } } }] }] }] }
+            """;
+
+        var finding = Assert.Single(SarifImporter.Import(log, Context, new SarifImportOptions(
+            "roslyn",
+            rule => rule.Id == "CA5351",
+            FallbackCweList: id => id == "CA5351" ? ["CWE-327"] : [])).Findings);
+        Assert.Equal(["CWE-327"], finding.Cwes);
+        Assert.Equal(Severity.Medium, finding.Severity);
+    }
+
     [Theory]
     [InlineData("error", Severity.High)]
     [InlineData("warning", Severity.Medium)]

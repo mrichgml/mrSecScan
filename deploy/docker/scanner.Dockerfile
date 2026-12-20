@@ -25,9 +25,12 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 FROM golang:${GO_VERSION} AS opengrep
 ARG OPENGREP_VERSION
 # Opengrep (LGPL-2.1) static Linux binary from the project's GitHub release.
+# The SHA-256 is the release asset digest, recorded in tools/ci/opengrep.sha256.
+COPY tools/ci/opengrep.sha256 /tmp/opengrep.sha256
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
  && curl -fsSL -o /out-opengrep "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86" \
+ && echo "$(tr -d '[:space:]' < /tmp/opengrep.sha256)  /out-opengrep" | sha256sum -c - \
  && chmod +x /out-opengrep && /out-opengrep --version
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build

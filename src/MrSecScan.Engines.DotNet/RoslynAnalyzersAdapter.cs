@@ -1,8 +1,8 @@
 using System.Diagnostics;
-using System.Text.Json;
 using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Processes;
+using MrSecScan.Core.Sarif;
 
 namespace MrSecScan.Engines.DotNet;
 
@@ -101,86 +101,14 @@ public sealed class RoslynAnalyzersAdapter(IProcessRunner runner) : IEngineAdapt
         return SourceFiles.Find(root, [".csproj"]);
     }
 
-    /// <summary>Reads a Roslyn SARIF 2.1 error log, keeping only security-category diagnostics.</summary>
-    public static IReadOnlyList<RawFinding> Parse(string sarif, ScanContext context)
-    {
-        using var document = JsonDocument.Parse(sarif);
-        var findings = new List<RawFinding>();
-        foreach (var run in document.RootElement.GetProperty("runs").EnumerateArray())
-        {
-            var securityRules = SecurityRules(run);
-            if (!run.TryGetProperty("results", out var results))
-            {
-                continue;
-            }
+    /// <summary>Reads a Roslyn SARIF 2.1 error log, keeping security-category diagnostics and known CA security rules.</summary>
+    public static IReadOnlyList<RawFinding> Parse(string sarif, ScanContext context) =>
+        SarifImporter.Import(sarif, context, ImportOptions).Findings;
 
-            foreach (var result in results.EnumerateArray())
-            {
-                var ruleId = result.GetProperty("ruleId").GetString() ?? string.Empty;
-                if (!securityRules.Contains(ruleId) && !RoslynCwes.IsKnown(ruleId))
-                {
-                    continue;
-                }
-
-                if (IsSuppressed(result) || !TryGetLocation(result, context, out var location))
-                {
-                    continue;
-                }
-
-                var cwes = RoslynCwes.For(ruleId);
-                var level = result.TryGetProperty("level", out var l) ? l.GetString() : "warning";
-                var baseSeverity = level == "error" ? Severity.High : Severity.Medium;
-                var message = result.TryGetProperty("message", out var m) && m.TryGetProperty("text", out var t) ? t.GetString() ?? string.Empty : string.Empty;
-                findings.Add(new RawFinding("roslyn", ruleId, message, CweSeverity.ApplyFloor(baseSeverity, cwes), location, cwes));
-            }
-        }
-
-        return findings;
-    }
-
-    private static HashSet<string> SecurityRules(JsonElement run)
-    {
-        var rules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (run.TryGetProperty("tool", out var tool) && tool.TryGetProperty("driver", out var driver) && driver.TryGetProperty("rules", out var ruleArray))
-        {
-            foreach (var rule in ruleArray.EnumerateArray())
-            {
-                if (rule.TryGetProperty("properties", out var props) && props.TryGetProperty("category", out var category)
-                    && string.Equals(category.GetString(), "Security", StringComparison.OrdinalIgnoreCase))
-                {
-                    rules.Add(rule.GetProperty("id").GetString() ?? string.Empty);
-                }
-            }
-        }
-
-        return rules;
-    }
-
-    private static bool IsSuppressed(JsonElement result) =>
-        result.TryGetProperty("suppressions", out var suppressions) && suppressions.GetArrayLength() > 0;
-
-    private static bool TryGetLocation(JsonElement result, ScanContext context, out SourceLocation location)
-    {
-        location = null!;
-        if (!result.TryGetProperty("locations", out var locations) || locations.GetArrayLength() == 0)
-        {
-            return false;
-        }
-
-        var physical = locations[0].GetProperty("physicalLocation");
-        var uri = physical.GetProperty("artifactLocation").GetProperty("uri").GetString();
-        if (uri is null)
-        {
-            return false;
-        }
-
-        var path = Uri.TryCreate(uri, UriKind.Absolute, out var parsed) && parsed.IsFile ? parsed.LocalPath : uri;
-        var region = physical.TryGetProperty("region", out var r) ? r : default;
-        var line = region.ValueKind == JsonValueKind.Object && region.TryGetProperty("startLine", out var sl) ? sl.GetInt32() : 1;
-        int? column = region.ValueKind == JsonValueKind.Object && region.TryGetProperty("startColumn", out var sc) ? sc.GetInt32() : null;
-        location = new SourceLocation(context.Relativise(path), line, column);
-        return true;
-    }
+    internal static SarifImportOptions ImportOptions { get; } = new(
+        "roslyn",
+        rule => rule.HasTag("Security") || RoslynCwes.IsKnown(rule.Id),
+        FallbackCweList: RoslynCwes.For);
 
     /// <summary>Multi-targeted projects report the same diagnostic once per target framework.</summary>
     internal static IReadOnlyList<RawFinding> Deduplicate(IEnumerable<RawFinding> findings) =>
