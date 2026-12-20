@@ -34,6 +34,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<NotificationDigestState> NotificationDigestStates => Set<NotificationDigestState>();
 
+    public DbSet<KevEntry> KevEntries => Set<KevEntry>();
+
+    public DbSet<KevCatalogState> KevCatalogStates => Set<KevCatalogState>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
@@ -192,6 +196,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(f => f.YouTrackLastState).HasMaxLength(100);
             e.Property(f => f.YouTrackPushedState).HasMaxLength(32);
             e.HasIndex(f => f.YouTrackIssueId);
+        });
+
+        modelBuilder.Entity<KevEntry>(e =>
+        {
+            e.HasKey(k => k.CveId);
+            e.Property(k => k.CveId).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<KevCatalogState>(e =>
+        {
+            e.Property(k => k.Source).HasMaxLength(500);
         });
 
         modelBuilder.Entity<FindingOccurrence>(e =>

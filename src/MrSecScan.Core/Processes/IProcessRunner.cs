@@ -11,6 +11,18 @@ public interface IProcessRunner
         string workingDirectory,
         CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Runs a process with extra environment variables. The default implementation ignores
+    /// <paramref name="environment"/> and calls the four-argument overload, so test doubles stay small.
+    /// </summary>
+    Task<ProcessResult> RunAsync(
+        string fileName,
+        IReadOnlyList<string> arguments,
+        string workingDirectory,
+        IReadOnlyDictionary<string, string>? environment,
+        CancellationToken cancellationToken) =>
+        RunAsync(fileName, arguments, workingDirectory, cancellationToken);
+
     /// <summary>Returns the full path of an executable on PATH, or null.</summary>
     string? FindExecutable(string name);
 

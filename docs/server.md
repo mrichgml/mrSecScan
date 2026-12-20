@@ -26,7 +26,7 @@ export MrSecScan__ApiKeys__0__Role=triager         # viewer, triager or admin (d
 dotnet run --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080
 ```
 
-The database schema is created and upgraded at start-up (EF Core migrations), and component rows are filled from existing default-branch SBOMs when the inventory table is empty for a project. Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
+The database schema is created and upgraded at start-up (EF Core migrations), and component rows are filled from existing default-branch SBOMs when the inventory table is empty for a project. The server refreshes the CISA KEV catalogue every 24 hours unless `MrSecScan__Kev__RefreshIntervalHours` is 0; see [deployment.md](deployment.md). Set `MrSecScan__MigrateOnStartup=false` to apply migrations separately (`dotnet tool run dotnet-ef database update --project src/MrSecScan.Server`).
 
 Put the server behind a TLS-terminating reverse proxy in production. The CLI refuses to send an API key over plain http except to localhost.
 
@@ -143,6 +143,8 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `POST /api/notifications/digest` | Send the queued daily digest now. Returns `{sent}` with the number of finding notifications included. |
 | `GET /api/accepted-risks?expiringWithinDays=` | Accepted risks across projects, soonest expiry first |
 | `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
+| `GET /api/kev` | Stored CISA KEV catalogue: entry count, fetch time and source |
+| `POST /api/kev/refresh` | Triager. Refresh KEV from the configured feed or `SourceFile` and flag matching dependency findings |
 | `GET /api/reports?status=`, `GET /api/reports/{id}`, `POST /api/reports/{id}` | Vulnerability reports from the public portal, see [portal.md](portal.md) |
 | `GET/POST /api/regulatory-cases`, `GET/PATCH /api/regulatory-cases/{id}`, `POST .../submissions`, `GET .../draft?stage=`, `POST .../close`, `POST /api/regulatory-cases/check` | CRA Art. 14 / NIS2 Art. 23 reporting clock, see [reporting-clock.md](reporting-clock.md) |
 | `GET /api/projects/{id}/metrics?days=`, `/notice`, `/evidence-pack` | Time-to-fix metrics, third-party notices, evidence pack zip; see [compliance-reports.md](compliance-reports.md) |

@@ -62,6 +62,9 @@ services:
       MrSecScan__Oidc__AdminValues__0: ${OIDC_ADMIN_GROUP:-}
       MrSecScan__Oidc__TriagerValues__0: ${OIDC_TRIAGER_GROUP:-}
       MrSecScan__Oidc__ViewerValues__0: ${OIDC_VIEWER_GROUP:-}
+      # CISA KEV refresh (docs/deployment.md). 0 turns the scheduled download off.
+      MrSecScan__Kev__RefreshIntervalHours: ${KEV_REFRESH_HOURS:-24}
+      MrSecScan__Kev__SourceFile: ${KEV_SOURCE_FILE:-}
     # Bound to localhost: put a TLS reverse proxy in front before exposing it to other machines.
     ports:
       - "${MRSECSCAN_BIND:-127.0.0.1}:${MRSECSCAN_PORT:-8080}:8080"

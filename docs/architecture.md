@@ -62,7 +62,7 @@ Findings must keep the same identity across scans so triage decisions survive. E
 |---|---|
 | Single node (on-prem, small teams) | Docker Compose: server, worker, PostgreSQL, local filesystem storage |
 | Kubernetes (cloud or on-prem) | Helm chart; any S3-compatible store; external PostgreSQL |
-| Air-gapped | Intel worker on a connected machine exports signed bundles; imported offline |
+| Air-gapped | `mrsecscan download-db` on a connected machine writes OSV ecosystem databases and KEV; scans use `--offline-db`. The server refreshes KEV from the feed or from a copied file |
 | CLI only | No server: CLI writes SARIF, SBOM and an HTML report locally |
 
 Authentication via OIDC (for example Keycloak on-prem, or JetBrains Hub, Entra ID, Google in the cloud). Roles: admin, security lead, developer, auditor (read-only), reporter (portal only).

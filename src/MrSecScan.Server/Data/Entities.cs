@@ -262,6 +262,27 @@ public sealed class Finding
 
     /// <summary>The mrSecScan state (fixed/reopened) last pushed to YouTrack.</summary>
     public string? YouTrackPushedState { get; set; }
+
+    /// <summary>True when a CVE alias is on the CISA Known Exploited Vulnerabilities catalogue.</summary>
+    public bool KnownExploited { get; set; }
+}
+
+/// <summary>One CVE from the CISA KEV catalogue currently stored by the server.</summary>
+public sealed class KevEntry
+{
+    public required string CveId { get; set; }
+}
+
+/// <summary>When the KEV catalogue was last refreshed. A single row with <see cref="Id"/> 1.</summary>
+public sealed class KevCatalogState
+{
+    public int Id { get; set; } = 1;
+
+    public DateTimeOffset FetchedAt { get; set; }
+
+    public required string Source { get; set; }
+
+    public int EntryCount { get; set; }
 }
 
 public sealed class FindingOccurrence
