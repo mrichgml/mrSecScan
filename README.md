@@ -39,6 +39,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Public portal](docs/portal.md) (vulnerability reports, security.txt)
 - [Reporting clock](docs/reporting-clock.md) (CRA Article 14 and NIS2 deadlines)
 - [Staff sign-in and roles](docs/staff-sign-in.md) (OIDC, staff pages, API key roles)
+- [Compliance reports](docs/compliance-reports.md) (time to fix, NOTICE, evidence pack)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project

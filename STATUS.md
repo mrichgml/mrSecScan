@@ -6,7 +6,7 @@ Last updated: 2026-12-20 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). Done: CRA/NIS2 reporting clock (PR 16, ADR 0016). In review: staff sign-in with OIDC, roles and staff pages (PR 17, ADR 0017). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). Done: CRA/NIS2 reporting clock (PR 16, ADR 0016). Done: staff sign-in with OIDC, roles and staff pages (PR 17, ADR 0017). In review: compliance reports (PR 18). With PR 18 the step 4 feature list is complete. Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -86,7 +86,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Validate CycloneDX output against the official schema in tests.
 - [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
 - [ ] File-level licence detection for vendored C/C++ code (ScanCode Toolkit).
-- [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only) and NOTICE/attribution file generation (step 4).
+- [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only). NOTICE generation done in step 4 (components and licences; copyright lines still manual).
 - [x] Server API + PostgreSQL schema (`src/MrSecScan.Server`, EF Core 10 + Npgsql, migrations at start-up): projects, scans (SARIF/SBOM stored as jsonb), findings keyed by fingerprint, append-only triage history. Default-branch scans mark fixed/reopened (only for engines that ran); branch scans never fix. Triage API with reason/expiry rules. API-key auth (SHA-256 hashes in config). ADR 0007, `docs/server.md`.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
 - [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
@@ -134,7 +134,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
 - [x] Staff sign-in (ADR 0017, `docs/staff-sign-in.md`): OIDC code flow + PKCE for people (cookie limited to `/staff`), three global roles (viewer, triager, admin) mapped from provider claims, API keys get a role (unset = admin), API policy GET=viewer / other=triager / YouTrack settings=admin. Staff pages: dashboard (cases, reports, open findings per project), report inbox with update form, reporting-clock cases with drafts, submissions and closing. Tests run the full code flow against an in-process fake provider (6 new tests; 231 pass locally).
 - [ ] Per-project roles; open/edit cases and triage findings from the staff pages; findings browser; turn a report into a case with one click.
-- [ ] Reports: compliance evidence pack (SBOM, VEX, policy, triage history), NOTICE/attribution generation, time-to-fix metrics.
+- [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
+- [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
 - [ ] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions.
@@ -157,6 +158,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Compliance reports: metrics, NOTICE, evidence pack. `ScanIngestionService` takes a `TimeProvider` so tests can move time between uploads. 6 new tests (plus staff download checks); 236 pass locally.
 
 - **2026-12-20** — Staff sign-in (ADR 0017). Added Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.16 (MIT); pinned Microsoft.Bcl.Cryptography 10.0.16 because IdentityModel 8.19.2 pulls the vulnerable 10.0.2 (NU1903 breaks the build). Refactored report and case logic into `ReportService`/`RegulatoryCaseService` so API and pages share it. Helm chart changes (apiKeys.roles, oidc) not linted locally: helm download is blocked in the sandbox; CI lints and installs the chart.
 

@@ -121,6 +121,7 @@ All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role 
 | `POST /api/accepted-risks/check` | Run the accepted-risk expiry job now; returns expired, warned and errors |
 | `GET /api/reports?status=`, `GET /api/reports/{id}`, `POST /api/reports/{id}` | Vulnerability reports from the public portal, see [portal.md](portal.md) |
 | `GET/POST /api/regulatory-cases`, `GET/PATCH /api/regulatory-cases/{id}`, `POST .../submissions`, `GET .../draft?stage=`, `POST .../close`, `POST /api/regulatory-cases/check` | CRA Art. 14 / NIS2 Art. 23 reporting clock, see [reporting-clock.md](reporting-clock.md) |
+| `GET /api/projects/{id}/metrics?days=`, `/notice`, `/evidence-pack` | Time-to-fix metrics, third-party notices, evidence pack zip; see [compliance-reports.md](compliance-reports.md) |
 | `GET /.well-known/security.txt` | RFC 9116 file (no key), see [portal.md](portal.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
 

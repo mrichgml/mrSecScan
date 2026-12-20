@@ -7,7 +7,7 @@ namespace MrSecScan.Server.Vex;
 /// <summary>Loads a project's dependency-vulnerability findings and their triage times for the VEX writers.</summary>
 public sealed class VexService(AppDbContext db, TimeProvider clock)
 {
-    private static readonly string Version =
+    internal static readonly string Version =
         typeof(VexService).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
         ?? typeof(VexService).Assembly.GetName().Version?.ToString() ?? "0.0.0";
 

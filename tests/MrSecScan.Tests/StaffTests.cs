@@ -266,9 +266,14 @@ public sealed class StaffTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.OK,
             (await _server.CreateAuthorisedClient().PutAsJsonAsync(new Uri($"/api/projects/{id}/youtrack", UriKind.Relative), settings)).StatusCode);
 
-        // A staff cookie is not an API credential.
+        // A staff cookie is not an API credential, but staff can see project metrics and download the evidence pack.
         var browser = await SignInAsync("dana", "security-team");
         Assert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync(new Uri("/api/projects", UriKind.Relative))).StatusCode);
+        Assert.Contains("Download evidence pack", await browser.GetStringAsync(new Uri($"/staff/projects/{id}", UriKind.Relative)), StringComparison.Ordinal);
+        var pack = await browser.GetAsync(new Uri($"/staff/projects/{id}/evidence-pack", UriKind.Relative));
+        Assert.Equal("application/zip", pack.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(HttpStatusCode.Redirect, (await _server.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false })
+            .GetAsync(new Uri($"/staff/projects/{id}/evidence-pack", UriKind.Relative))).StatusCode);
     }
 
     [RequiresPostgresFact]
