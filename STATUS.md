@@ -211,6 +211,8 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-20** — The `compose` job failed on main and on PR 42: inside the scanner image build, `mvn dependency:copy-dependencies` spent ~47 minutes resolving the `dependency:` plugin prefix from Maven Central metadata and then failed ("No plugin found for prefix 'dependency'"). The same step outside Docker passed at the same time. `tools/install-java-engines.sh` now names the plugin by full coordinates (maven-dependency-plugin 3.11.0), retries each download up to 3 times with a 10-minute limit, and the compose job has a 40-minute timeout.
+
 - **2026-12-20** — Merged current `main` into `ci/trim-actions-usage` (PR 41) so the CI trim can land on PRs 32–40. `STATUS.md` was the only conflict: kept the public-repository security settings and the CI-trim log, and kept the later main log entries. Auto-merge kept the `changes` job, pull-request path filters and cancel-in-progress from this branch, plus cosign/Opengrep verification in `build.yml` and the Helm HPA checks in `deploy.yml` from main. Windows CLI work is not on main yet.
 
 - **2026-12-20** — Repository made public by the owner. CI trimmed: a `changes` job in `build.yml` runs `build-test`, `rider-plugin` and `visual-studio-extension` on a pull request only when their files change (pushes to main still run everything); `deploy.yml` and `dependency-check.yml` use pull-request path filters; new pushes cancel a PR's older runs. Docs-only PRs now run no build.
