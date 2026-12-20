@@ -9,8 +9,8 @@ namespace MrSecScan.Core.Sbom;
 
 /// <summary>
 /// Writes an SPDX 2.3 JSON SBOM from scan results, and converts a stored CycloneDX SBOM to SPDX.
-/// Known vulnerabilities stay in the CycloneDX document. The dependency graph is not available yet,
-/// so packages are listed without DEPENDS_ON relationships. See docs/sbom.md and ADR 0003.
+/// Known vulnerabilities stay in the CycloneDX document. DEPENDS_ON relationships are written when
+/// the scan recorded a dependency graph. See docs/sbom.md and ADR 0003.
 /// </summary>
 public static class SpdxWriter
 {
@@ -33,13 +33,15 @@ public static class SpdxWriter
         }
 
         var hasVulnerabilities = result.Findings.Any(f => f.Raw.Kind == FindingKind.DependencyVulnerability);
+        var edges = EdgesFromGraph(result.Graph, result.Components);
         return WriteDocument(
             productName ?? new DirectoryInfo(result.Root).Name,
             result.FinishedAt,
             toolVersion,
             documentId ?? Guid.NewGuid(),
             packages,
-            hasVulnerabilities);
+            hasVulnerabilities,
+            edges);
     }
 
     /// <summary>Converts a CycloneDX JSON SBOM to SPDX 2.3 JSON. Throws <see cref="FormatException"/> if the input is not CycloneDX.</summary>
@@ -85,18 +87,62 @@ public static class SpdxWriter
         }
 
         var packages = new List<PackageRecord>();
+        var refs = new Dictionary<string, string>(StringComparer.Ordinal);
+        if (root.TryGetProperty("metadata", out var meta) && meta.ValueKind == JsonValueKind.Object
+            && meta.TryGetProperty("component", out var rootComponent))
+        {
+            refs[Text(rootComponent, "bom-ref") ?? "root-component"] = "root";
+        }
+        else
+        {
+            refs["root-component"] = "root";
+        }
+
         if (root.TryGetProperty("components", out var components) && components.ValueKind == JsonValueKind.Array)
         {
             foreach (var component in components.EnumerateArray())
             {
-                packages.Add(FromCycloneComponent(component));
+                var record = FromCycloneComponent(component);
+                packages.Add(record);
+                var bomRef = Text(component, "bom-ref") ?? record.Purl;
+                if (bomRef is not null)
+                {
+                    refs[bomRef] = record.Purl ?? record.Name;
+                }
+            }
+        }
+
+        var edges = new List<(string? From, string To)>();
+        if (root.TryGetProperty("dependencies", out var dependencies) && dependencies.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var dependency in dependencies.EnumerateArray())
+            {
+                var fromRef = Text(dependency, "ref");
+                if (fromRef is null || !refs.TryGetValue(fromRef, out var fromKey))
+                {
+                    continue;
+                }
+
+                if (!dependency.TryGetProperty("dependsOn", out var dependsOn) || dependsOn.ValueKind != JsonValueKind.Array)
+                {
+                    continue;
+                }
+
+                foreach (var child in dependsOn.EnumerateArray())
+                {
+                    var childRef = child.GetString();
+                    if (childRef is not null && refs.TryGetValue(childRef, out var toKey) && toKey != "root")
+                    {
+                        edges.Add((fromKey == "root" ? null : fromKey, toKey));
+                    }
+                }
             }
         }
 
         var hasVulnerabilities = root.TryGetProperty("vulnerabilities", out var vulnerabilities)
             && vulnerabilities.ValueKind == JsonValueKind.Array
             && vulnerabilities.GetArrayLength() > 0;
-        return WriteDocument(name, created, toolVersion, documentId, packages, hasVulnerabilities);
+        return WriteDocument(name, created, toolVersion, documentId, packages, hasVulnerabilities, edges);
     }
 
     private static string WriteDocument(
@@ -105,7 +151,8 @@ public static class SpdxWriter
         string toolVersion,
         Guid documentId,
         IReadOnlyList<PackageRecord> packages,
-        bool hasVulnerabilities)
+        bool hasVulnerabilities,
+        List<(string? From, string To)> edges)
     {
         var rootId = "SPDXRef-RootPackage";
         var used = new HashSet<string>(StringComparer.Ordinal) { DocumentId, rootId };
@@ -127,6 +174,7 @@ public static class SpdxWriter
         {
             Relationship(DocumentId, "DESCRIBES", rootId),
         };
+        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["root"] = rootId };
 
         foreach (var package in packages)
         {
@@ -142,9 +190,29 @@ public static class SpdxWriter
                 package.Comment));
             describes.Add(id);
             relationships.Add(Relationship(DocumentId, "DESCRIBES", id));
+            if (package.Purl is not null)
+            {
+                ids[package.Purl] = id;
+            }
+
+            ids[package.Name] = id;
         }
 
-        var comment = "Dependency relationships are not recorded yet; packages are listed flat.";
+        foreach (var edge in edges)
+        {
+            var fromId = edge.From is null ? rootId : Lookup(ids, edge.From);
+            var toId = Lookup(ids, edge.To);
+            if (fromId is null || toId is null)
+            {
+                continue;
+            }
+
+            relationships.Add(Relationship(fromId, "DEPENDS_ON", toId));
+        }
+
+        var comment = edges.Count > 0
+            ? "Dependency relationships are recorded as DEPENDS_ON."
+            : "Dependency relationships are not recorded yet; packages are listed flat.";
         if (hasVulnerabilities)
         {
             comment += " Known vulnerabilities are recorded in the CycloneDX SBOM, not in this SPDX document.";
@@ -218,6 +286,56 @@ public static class SpdxWriter
         }
 
         return node;
+    }
+
+    private static List<(string? From, string To)> EdgesFromGraph(DependencyGraph graph, IReadOnlyList<Component> components)
+    {
+        var edges = new List<(string? From, string To)>();
+        if (!graph.IsPresent)
+        {
+            return edges;
+        }
+
+        foreach (var edge in graph.Edges)
+        {
+            var to = SbomGraph.Match(edge.ToPurl, components);
+            if (to is null)
+            {
+                continue;
+            }
+
+            if (edge.FromPurl is null)
+            {
+                edges.Add((null, to));
+                continue;
+            }
+
+            var from = SbomGraph.Match(edge.FromPurl, components);
+            if (from is not null)
+            {
+                edges.Add((from, to));
+            }
+        }
+
+        return edges;
+    }
+
+    private static string? Lookup(Dictionary<string, string> ids, string key)
+    {
+        if (ids.TryGetValue(key, out var id))
+        {
+            return id;
+        }
+
+        foreach (var pair in ids)
+        {
+            if (SbomGraph.SamePurl(pair.Key, key))
+            {
+                return pair.Value;
+            }
+        }
+
+        return null;
     }
 
     private static JsonObject Relationship(string from, string type, string to) => new()

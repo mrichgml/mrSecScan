@@ -9,7 +9,24 @@ mrsecscan scan . -o results.sarif --sbom bom.cdx.json
 mrsecscan scan . -o results.sarif --sbom bom.spdx.json --sbom-format spdx
 ```
 
-`--sbom-format` accepts `cyclonedx` or `spdx` and needs `--sbom`. The default is `cyclonedx`. Both writers use the component inventory from the scan. The CLI still prints the NTIA/CISA minimum-elements check, including the dependency-graph gap.
+`--sbom-format` accepts `cyclonedx` or `spdx` and needs `--sbom`. The default is `cyclonedx`. Both writers use the component inventory from the scan and, when a graph source was read, the dependency relationships. The CLI prints the NTIA/CISA minimum-elements check. The dependency-relationship line is `ok` when the graph is present and `gap` when it is not.
+
+## Dependency graph
+
+The scan records relationships from these sources (ADR 0021):
+
+| Ecosystem | Source | How it is read |
+|---|---|---|
+| NuGet | `packages.lock.json` | Parsed directly. `Direct` packages depend on the product; each package's `dependencies` map is a child edge. |
+| Cargo | `Cargo.lock` | Parsed directly. A package with no `source` is the local crate; its dependencies are direct. |
+| Maven | `mvn dependency:tree` output | Runs `org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree`, or the project `mvnw` / `mvnw.cmd`. |
+| Gradle | `gradle dependencies` output | Runs Gradle, or the project `gradlew` / `gradlew.bat`. A `gradle.lockfile` lists versions, not parent and child edges, so it is not used for the graph. |
+
+Maven and Gradle run as separate processes. If the tool is missing, the scan continues and the minimum-elements check keeps the dependency-graph gap for that project, unless another source was read. The scanner image includes Maven. It does not include Gradle, so a Gradle project scanned in that image needs its wrapper.
+
+CycloneDX writes a `dependencies` array. The product reference is `root-component`. Each component reference is its package URL. SPDX writes `DEPENDS_ON` from the root package and between library packages. `GET /api/scans/{id}/sbom?format=spdx` keeps those edges when it converts the stored CycloneDX document. An SPDX upload that contains `DEPENDS_ON` is stored with the matching CycloneDX `dependencies` section.
+
+Only packages that are also in the component inventory become edges.
 
 ## Server
 
@@ -35,8 +52,9 @@ Upload accepts CycloneDX or SPDX 2.3 JSON in the scan `sbom` field. An SPDX uplo
 - declared and concluded licence, or `NOASSERTION` when the licence is unknown
 - `filesAnalyzed: false`, because the scan does not inventory files inside each package
 - `DESCRIBES` relationships from the document to those packages
+- `DEPENDS_ON` relationships when the scan recorded a dependency graph
 
-The document does not invent `DEPENDS_ON` edges. The dependency graph is still a recorded gap. Known vulnerabilities stay in the CycloneDX SBOM and in VEX. Development and test dependencies are marked in the package comment (`CycloneDX scope: excluded`).
+The document does not invent `DEPENDS_ON` edges. When no graph source was read, packages stay flat and the minimum-elements check reports the gap. Known vulnerabilities stay in the CycloneDX SBOM and in VEX. Development and test dependencies are marked in the package comment (`CycloneDX scope: excluded`).
 
 ## Schema tests
 

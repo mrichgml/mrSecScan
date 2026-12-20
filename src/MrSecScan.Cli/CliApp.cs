@@ -340,7 +340,12 @@ public static class CliApp
             var sbomJson = sbomFormat == "spdx" ? SpdxWriter.Write(result, version) : CycloneDxWriter.Write(result, version);
             await File.WriteAllTextAsync(sbomFile, sbomJson, cancellationToken).ConfigureAwait(false);
             await output.WriteLineAsync($"SBOM: {result.Components.Count} component(s) written to {Path.GetFullPath(sbomFile)}").ConfigureAwait(false);
-            foreach (var check in SbomMinimumElements.Check(result.Components))
+            foreach (var warning in result.Graph.Warnings)
+            {
+                await error.WriteLineAsync($"  warning: {warning}").ConfigureAwait(false);
+            }
+
+            foreach (var check in SbomMinimumElements.Check(result.Components, result.Graph.IsPresent))
             {
                 await output.WriteLineAsync($"  [{(check.Passed ? "ok" : "gap")}] {check.Element}: {check.Detail}").ConfigureAwait(false);
             }

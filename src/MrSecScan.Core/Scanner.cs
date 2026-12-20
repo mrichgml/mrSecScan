@@ -3,6 +3,8 @@ using MrSecScan.Core.Engines;
 using MrSecScan.Core.Fingerprinting;
 using MrSecScan.Core.Licensing;
 using MrSecScan.Core.Model;
+using MrSecScan.Core.Processes;
+using MrSecScan.Core.Sbom;
 
 namespace MrSecScan.Core;
 
@@ -10,9 +12,10 @@ namespace MrSecScan.Core;
 /// Runs a set of engines over a directory, applies the licence policy to any components found,
 /// and fingerprints the combined results.
 /// </summary>
-public sealed class Scanner(IEnumerable<IEngineAdapter> engines, LicenceEvaluator? licences = null)
+public sealed class Scanner(IEnumerable<IEngineAdapter> engines, LicenceEvaluator? licences = null, IProcessRunner? processes = null)
 {
     private readonly IReadOnlyList<IEngineAdapter> _engines = engines.ToList();
+    private readonly IProcessRunner _processes = processes ?? new ProcessRunner();
 
     public async Task<ScanResult> ScanAsync(ScanContext context, CancellationToken cancellationToken)
     {
@@ -46,6 +49,7 @@ public sealed class Scanner(IEnumerable<IEngineAdapter> engines, LicenceEvaluato
         // System headers outside the checkout are not findings in this repository, and their paths differ by machine.
         var findings = new Fingerprinter(context.Root).Assign(
             runs.SelectMany(r => r.Findings).Where(f => MrSecScan.Core.Engines.RepoPaths.IsInsideRoot(f.Location.Path)));
-        return new ScanResult(context.Root, started, DateTimeOffset.UtcNow, runs, findings);
+        var graph = await new DependencyGraphCollector(_processes).CollectAsync(context.Root, cancellationToken).ConfigureAwait(false);
+        return new ScanResult(context.Root, started, DateTimeOffset.UtcNow, runs, findings) { Graph = graph };
     }
 }

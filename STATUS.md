@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), per-project role grants (`cursor/project-roles`).
+Last updated: 2026-12-20 by Auto (Composer), SBOM dependency graph (`cursor/sbom-graph-afe5`).
 
 ## Current phase
 
@@ -42,7 +42,8 @@ Done on main: TeamCity personal builds of shelved Perforce changelists, and the 
 Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder (PR 40).
 Done on main: pull-request CI jobs run only when their files change, and superseded PR runs are cancelled (PR 41).
 Done on main: Windows CLI path handling and a windows-2025 CI job (PR 42).
-In review: optional per-project role grants for OIDC users, groups and API keys, on branch `cursor/project-roles`.
+Done on main: optional per-project role grants for OIDC users, groups and API keys (PR 44).
+In review: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees, on branch `cursor/sbom-graph-afe5`.
 
 ## Owner requirements (do not drop)
 
@@ -114,7 +115,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Verify the Opengrep cosign signature (CI and scanner image). `tools/ci/verify-opengrep.sh` checks the binary, signature and certificate hashes and runs cosign v3.1.7 with the certificate identity pinned to the Opengrep rolling-release workflow. Checked locally against the v2.2.0 release on 2026-12-20: the real binary verified, a modified binary failed.
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
-- [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
+- [x] SBOM dependency graph. CycloneDX `dependencies` and SPDX `DEPENDS_ON` come from NuGet `packages.lock.json`, `Cargo.lock`, `mvn dependency:tree` and `gradle dependencies`. The minimum-elements check drops the dependency-graph gap when one of those sources was read. ADR 0021. Fixtures in `fixtures/sbom-graph`.
 - [ ] Supplier names from registry metadata for NuGet/Cargo (Maven uses groupId).
 - [x] SPDX 2.3 export. CLI `--sbom-format spdx` writes SPDX 2.3 JSON. `GET /api/scans/{id}/sbom?format=spdx` converts the stored CycloneDX SBOM. Tests validate the output against the official SPDX 2.3 JSON schema. See `docs/sbom.md`. SPDX 3.0 is still open.
 - [ ] SPDX 3.0 export.
@@ -213,6 +214,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — SBOM dependency graph on `cursor/sbom-graph-afe5`. The scan reads NuGet `packages.lock.json` and `Cargo.lock` directly, and runs Maven `dependency:tree` and Gradle `dependencies` (or the project wrapper) as separate processes. CycloneDX gets a `dependencies` section and SPDX gets `DEPENDS_ON`. Converting between the formats keeps the edges. The minimum-elements check reports the dependency relationship as present when a graph source was read. Maven is Apache-2.0 and Gradle is Apache-2.0, rechecked 2026-12-20. The scanner image includes Maven and not Gradle. Local Release run: 346 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check). Maven and Gradle graph tests ran against Maven 3.8.7 and Gradle 4.4.1.
 
 - **2026-12-20** — Per-project role grants on `cursor/project-roles`. Optional grants give an OIDC user (`sub`), a group claim value, or an API key a viewer, triager or admin role on one project. The effective role is the higher of that grant and the caller's global role, so installs with no grants behave as before. Project-scoped API routes and staff pages check the effective role. Admins manage grants through the API and `/staff/projects/{id}/access`. Migration `ProjectRoleGrants`. ADR 0020. Local Release run with PostgreSQL: 336 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check).
 

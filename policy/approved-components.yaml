@@ -150,7 +150,7 @@ components:
   - name: OpenJDK 21 and Apache Maven (Ubuntu packages)
     kind: tool
     licence: GPL-2.0-only WITH Classpath-exception-2.0 / Apache-2.0
-    usage: separate_process (scanner image; builds Java code for SpotBugs)
+    usage: separate_process (scanner image; builds Java code for SpotBugs; Maven dependency:tree for the SBOM graph)
     source: https://packages.ubuntu.com/noble/openjdk-21-jdk-headless, https://maven.apache.org/
     pinned: Ubuntu 24.04 packages
     verified_by: Claude (agent)
@@ -247,11 +247,11 @@ components:
   - name: Gradle (wrapper)
     kind: tool
     licence: Apache-2.0
-    usage: build_tool
+    usage: build_tool; separate_process (`gradle dependencies` or the scanned project's wrapper, SBOM graph)
     source: https://gradle.org
-    pinned: 9.2.1 with distributionSha256Sum (plugins/rider/gradle/wrapper)
-    verified_by: Claude (agent)
-    verified_on: 2026-12-19
+    pinned: 9.2.1 with distributionSha256Sum (plugins/rider/gradle/wrapper); scans use the installed Gradle or the scanned project's wrapper
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20. Licence rechecked at https://gradle.org/license/ (Apache-2.0). Maven's Apache-2.0 licence rechecked at https://www.apache.org/licenses/.
   - name: JUnit 5
     kind: library
     licence: EPL-2.0
