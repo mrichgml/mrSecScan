@@ -1,0 +1,18 @@
+rules:
+  - id: mrsecscan.csharp.jwt-weak-validation
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A JWT is read without checking its signature, or signature checks are turned off.
+      Anyone can forge the token. Call ValidateToken with RequireSignedTokens and
+      ValidateIssuerSigningKey left on, and reject unsigned tokens.
+    metadata:
+      cwe: CWE-347
+      mrsecscan-severity: high
+      references: [https://cwe.mitre.org/data/definitions/347.html]
+    pattern-either:
+      - pattern: $HANDLER.ReadJwtToken(...)
+      - pattern: $PARAMS.RequireSignedTokens = false
+      - pattern: $PARAMS.ValidateIssuerSigningKey = false
+      - pattern: RequireSignedTokens = false
+      - pattern: ValidateIssuerSigningKey = false

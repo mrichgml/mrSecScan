@@ -13,6 +13,7 @@ ARG DOTNET_VERSION=10.0
 ARG GO_VERSION=1.27
 ARG OSV_SCANNER_VERSION=v2.8.0
 ARG OPENGREP_VERSION=v2.2.0
+ARG COSIGN_VERSION=v3.1.7
 ARG RUST_VERSION=1.100.1
 ARG FSHARPLINT_VERSION=0.27.2
 
@@ -24,13 +25,20 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 
 FROM golang:${GO_VERSION} AS opengrep
 ARG OPENGREP_VERSION
+ARG COSIGN_VERSION
 # Opengrep (LGPL-2.1) static Linux binary from the project's GitHub release.
-# The SHA-256 is the release asset digest, recorded in tools/ci/opengrep.sha256.
-COPY tools/ci/opengrep.sha256 /tmp/opengrep.sha256
+# The SHA-256 pins and the cosign identity live in tools/ci. cosign is used only in this stage.
+COPY tools/ci/opengrep.sha256 tools/ci/opengrep.sig.sha256 tools/ci/opengrep.cert.sha256 tools/ci/opengrep-cosign-identity tools/ci/cosign.sha256 tools/ci/verify-opengrep.sh /tmp/ci/
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
- && curl -fsSL -o /out-opengrep "https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86" \
- && echo "$(tr -d '[:space:]' < /tmp/opengrep.sha256)  /out-opengrep" | sha256sum -c - \
+ && curl -fsSL -o /tmp/cosign "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64" \
+ && echo "$(tr -d '[:space:]' < /tmp/ci/cosign.sha256)  /tmp/cosign" | sha256sum -c - \
+ && chmod +x /tmp/cosign \
+ && base="https://github.com/opengrep/opengrep/releases/download/${OPENGREP_VERSION}/opengrep_linux_x86" \
+ && curl -fsSL -o /out-opengrep "$base" \
+ && curl -fsSL -o /tmp/opengrep.sig "$base.sig" \
+ && curl -fsSL -o /tmp/opengrep.cert "$base.cert" \
+ && PATH="/tmp:$PATH" /tmp/ci/verify-opengrep.sh /out-opengrep /tmp/opengrep.sig /tmp/opengrep.cert \
  && chmod +x /out-opengrep && /out-opengrep --version
 
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION} AS build

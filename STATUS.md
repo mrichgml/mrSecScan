@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), staff findings (`cursor/staff-findings`).
+Last updated: 2026-12-20 by Auto (Composer), JWT and log-injection rules (`cursor/rules-jwt-logging`).
 
 ## Current phase
 
@@ -34,7 +34,8 @@ Done on main: VEX justification in the Rider and Visual Studio triage forms, and
 Done on main: SBOM component tables, `GET /api/components?purl=` and the staff component search (PR 32).
 Done on main: concurrent uploads for a new project, and scan list paging (PR 33).
 Done on main: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest (PR 34).
-In review: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report, on branch `cursor/staff-findings`.
+Done on main: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report (PR 35).
+In review: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release, on branch `cursor/rules-jwt-logging`.
 
 ## Owner requirements (do not drop)
 
@@ -97,9 +98,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] OSV-Scanner 2.8.0 already reads `Cargo.lock`: on `fixtures/rust` it found 6 crates.io packages from the lock file and reported `time` 0.1.44 as RUSTSEC-2020-0071 / GHSA-wcg3-cvx6-7396 (`pkg:cargo/time@0.1.44`, source `Cargo.lock`).
 - [x] F# SAST: FSharpLint 0.27.2 adapter (`src/MrSecScan.Engines.FSharp`) runs `dotnet-fsharplint --format msbuild lint` and maps defect, exception-handling, partial-function and sync-over-async rules to SARIF. Fixture `fixtures/fsharp` with planted bugs and `expected.json`. ADR 0019. MIT licence verified 2026-12-20 and recorded in `policy/approved-components.yaml`.
 - [x] More Opengrep rules for C#, Java and C++: deserialization (BinaryFormatter, ObjectInputStream/XMLDecoder, Jackson default typing), XXE (libxml2), path traversal, weak crypto (MD5/SHA-1/DES), hard-coded secrets, and SSRF. Each rule has CWE metadata and positive/negative tests. Fixture detections added where planted defects already existed. Opengrep has no F# language support, so F# injection rules wait on the engine.
-- [ ] Weak JWT validation and log injection rules.
+- [x] Weak JWT validation and log injection rules for C#, Java and Rust, with CWE metadata and `opengrep test` cases. Written for this pack; Semgrep Registry rules were not copied.
 - [x] Pin the Opengrep binary by SHA-256 in CI and the scanner image. Both download `opengrep_linux_x86` v2.2.0 and fail if the hash differs from `tools/ci/opengrep.sha256` (`c5c4eaa125fb86348107e90faedee4fb8dfcd69b02eede3d035a7dd798e73a74`, matching the GitHub release asset digest checked 2026-12-20).
-- [ ] Verify the Opengrep cosign signature (CI and scanner image).
+- [x] Verify the Opengrep cosign signature (CI and scanner image). `tools/ci/verify-opengrep.sh` checks the binary, signature and certificate hashes and runs cosign v3.1.7 with the certificate identity pinned to the Opengrep rolling-release workflow. Checked locally against the v2.2.0 release on 2026-12-20: the real binary verified, a modified binary failed.
 - [x] SBOM: CycloneDX 1.6 writer (`Core/Sbom/CycloneDxWriter.cs`) with vulnerabilities section; NTIA/CISA minimum-elements check printed by the CLI (`--sbom`). ADR 0006.
 - [x] Vulnerability matching via OSV-Scanner (`src/MrSecScan.Engines.Sca`), GHSA/CVE alias grouping, fixed versions, CWE, CVSS bands, CISA KEV flag (`--kev`), dependency fingerprint ignores version. `--strict` fails CI on incomplete data. Fixture `fixtures/deps` (Log4Shell, Newtonsoft.Json).
 - [ ] SBOM dependency graph (minimum element currently reported as a gap) — Syft or ecosystem plugins.
@@ -198,6 +199,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — JWT and log-injection rules on `cursor/rules-jwt-logging`. Added six Apache-2.0 Opengrep rules: weak JWT validation (CWE-347) and log injection (CWE-117) for C#, Java and Rust. `opengrep test rules/opengrep` passed 40/40. CI and the scanner Dockerfile install cosign v3.1.7 (SHA-256 pinned) and run `tools/ci/verify-opengrep.sh` next to the existing Opengrep SHA-256 pin. Local cosign verification of `opengrep_linux_x86` v2.2.0 succeeded; a modified binary was rejected. Docker was not available here, so the scanner image build runs in CI.
 
 - **2026-12-20** — Staff findings on `cursor/staff-findings`. Viewers browse findings at `/staff/findings` filtered by project, severity, state and engine. A triager triages from the finding page through `TriageService`, the same validation, duplicate copy and audit trail as `POST /api/findings/{id}/triage`. A triager starts a reporting-clock case from a portal report through `RegulatoryCaseService.CreateAsync`, which the API now uses too. The dashboard now shows the open-findings table when projects exist. Local run with PostgreSQL: main tests 293 passed and 7 skipped (engines not installed here).
 

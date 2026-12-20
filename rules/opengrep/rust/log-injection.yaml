@@ -1,0 +1,38 @@
+rules:
+  - id: mrsecscan.rust.log-injection
+    languages: [rust]
+    severity: WARNING
+    mode: taint
+    message: >-
+      Untrusted input is written to a log. A newline in the value can forge extra log
+      lines. Replace CR and LF before logging.
+    metadata:
+      cwe: CWE-117
+      mrsecscan-severity: medium
+      references: [https://cwe.mitre.org/data/definitions/117.html]
+    pattern-sources:
+      - pattern: std::env::var(...)
+      - pattern: env::var(...)
+      - pattern: std::env::args()
+      - pattern: env::args()
+    pattern-sanitizers:
+      - pattern: $S.replace('\n', ...)
+      - pattern: $S.replace('\r', ...)
+      - pattern: $S.replace("\n", ...)
+      - pattern: $S.replace("\r", ...)
+    pattern-sinks:
+      - pattern: log::trace!(...)
+      - pattern: log::debug!(...)
+      - pattern: log::info!(...)
+      - pattern: log::warn!(...)
+      - pattern: log::error!(...)
+      - pattern: tracing::trace!(...)
+      - pattern: tracing::debug!(...)
+      - pattern: tracing::info!(...)
+      - pattern: tracing::warn!(...)
+      - pattern: tracing::error!(...)
+      - pattern: info!(...)
+      - pattern: warn!(...)
+      - pattern: error!(...)
+      - pattern: debug!(...)
+      - pattern: trace!(...)
