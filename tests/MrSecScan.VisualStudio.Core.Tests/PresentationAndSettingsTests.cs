@@ -106,7 +106,7 @@ public sealed class PresentationAndSettingsTests : IDisposable
             }
             """);
 
-        var settings = ExtensionSettings.Load(solutionDir);
+        var settings = ExtensionSettings.Load(solutionDir, p4ConfigFileName: "");
 
         Assert.Equal("https://mrsecscan.example.com", settings.ServerUrl);
         Assert.Equal("p1", settings.ProjectId);
@@ -122,7 +122,7 @@ public sealed class PresentationAndSettingsTests : IDisposable
         Directory.CreateDirectory(Path.Combine(this.root, ".git"));
         var solutionDir = Directory.CreateDirectory(Path.Combine(this.root, "app")).FullName;
 
-        var settings = ExtensionSettings.Load(solutionDir);
+        var settings = ExtensionSettings.Load(solutionDir, p4ConfigFileName: "");
 
         Assert.Equal(Path.GetFullPath(this.root), settings.RepositoryRoot);
         Assert.False(settings.HasServer);
