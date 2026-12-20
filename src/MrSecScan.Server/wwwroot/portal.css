@@ -21,3 +21,13 @@ button, .button { display: inline-block; margin-top: 1.5rem; padding: .6rem 1.2r
 .receipt code { font-size: 1.1rem; user-select: all; }
 .note { white-space: pre-wrap; border-left: 3px solid var(--accent); padding-left: .75rem; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+main.wide, header.wide, footer.wide { max-width: 72rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+th, td { text-align: left; padding: .4rem .5rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.muted { color: var(--muted); }
+tr.overdue td { color: var(--error); font-weight: 600; }
+tr.due_soon td { font-weight: 600; }
+pre { white-space: pre-wrap; border: 1px solid var(--line); padding: .75rem; border-radius: 4px; }
+.history li { margin-bottom: .5rem; }
+form.inline { display: inline-flex; gap: .5rem; align-items: baseline; margin: 0; }
+button.link { margin: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; }

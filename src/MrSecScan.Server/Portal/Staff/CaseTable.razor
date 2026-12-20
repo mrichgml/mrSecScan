@@ -1,0 +1,20 @@
+<table>
+    <thead><tr><th>Case</th><th>Product</th><th>Next deadline</th><th>Due (UTC)</th><th>State</th></tr></thead>
+    <tbody>
+        @foreach (var c in Cases)
+        {
+            <tr class="@(c.Next?.State)">
+                <td><a href="staff/cases/@c.Id">@c.Title</a><br /><span class="muted">@(c.Regime.ToUpperInvariant()) · @CaseKinds.Label(c.Kind)</span></td>
+                <td>@c.ProductName</td>
+                <td>@(c.Next is null ? "—" : ReportStages.Label(c.Next.Stage))</td>
+                <td>@(c.Next?.DueAt?.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) ?? "—")</td>
+                <td>@(c.ClosedAt is not null ? "closed" : c.Next?.State.Replace('_', ' ') ?? "nothing due")</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CaseSummaryDto> Cases { get; set; } = [];
+}

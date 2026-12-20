@@ -1,0 +1,29 @@
+@page "/staff/cases"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@inject RegulatoryCaseService Service
+
+<PageTitle>Reporting clock</PageTitle>
+
+<h1>Reporting clock</h1>
+<p>CRA Article 14 and NIS2 Article 23 cases. Deadlines count from when you became aware.
+   <a href="staff/cases">Open</a> · <a href="staff/cases?all=true">All</a></p>
+
+@if (_cases.Count == 0)
+{
+    <p>No cases. Open one through the API (<code>POST /api/regulatory-cases</code>) as soon as you learn of an
+       actively exploited vulnerability or a severe incident.</p>
+}
+else
+{
+    <CaseTable Cases="_cases" />
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private bool All { get; set; }
+
+    private List<CaseSummaryDto> _cases = [];
+
+    protected override async Task OnInitializedAsync() => _cases = await Service.ListAsync(!All, default);
+}

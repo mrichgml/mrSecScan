@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using MrSecScan.Server.Api;
@@ -34,14 +33,14 @@ builder.Services.AddHostedService<RiskExpiryWorker>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.Configure<ReportingClockOptions>(builder.Configuration.GetSection(ReportingClockOptions.Section));
 builder.Services.AddScoped<ReportingClockService>();
+builder.Services.AddScoped<RegulatoryCaseService>();
 builder.Services.AddHostedService<ReportingClockWorker>();
 builder.Services.Configure<PortalOptions>(builder.Configuration.GetSection(PortalOptions.Section));
 builder.Services.AddScoped<ReportService>();
 builder.Services.AddSingleton<ReportRateLimiter>();
 builder.Services.AddRazorComponents();
-builder.Services.AddAuthentication(ApiKeyAuthenticationHandler.SchemeName)
-    .AddScheme<AuthenticationSchemeOptions, ApiKeyAuthenticationHandler>(ApiKeyAuthenticationHandler.SchemeName, null);
-builder.Services.AddAuthorization();
+builder.Services.AddMrSecScanAuthentication(builder.Configuration);
+builder.Services.AddCascadingAuthenticationState();
 builder.Services.AddProblemDetails();
 builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 200 * 1024 * 1024);
 
@@ -75,6 +74,7 @@ app.UseAntiforgery();
 app.MapMrSecScanApi();
 app.MapDisclosure();
 app.MapRegulatory();
+app.MapStaffAuthentication();
 if (app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.Enabled ?? true)
 {
     // Public portal pages (static server-side rendering, no interactivity).

@@ -72,6 +72,39 @@ spec:
                 secretKeyRef:
                   name: {{ required "apiKeys.existingSecret is required when apiKeys.names is set" $.Values.apiKeys.existingSecret }}
                   key: {{ $name }}
+            {{- with (index $.Values.apiKeys.roles $name) }}
+            - name: MrSecScan__ApiKeys__{{ $i }}__Role
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.oidc }}
+            {{- if .authority }}
+            - name: MrSecScan__Oidc__Authority
+              value: {{ .authority | quote }}
+            - name: MrSecScan__Oidc__ClientId
+              value: {{ required "oidc.clientId is required when oidc.authority is set" .clientId | quote }}
+            {{- if .clientSecret.existingSecret }}
+            - name: MrSecScan__Oidc__ClientSecret
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .clientSecret.existingSecret }}
+                  key: {{ .clientSecret.key | default "client-secret" }}
+            {{- end }}
+            - name: MrSecScan__Oidc__RoleClaimType
+              value: {{ .roleClaimType | default "roles" | quote }}
+            {{- range $i, $v := .adminValues }}
+            - name: MrSecScan__Oidc__AdminValues__{{ $i }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- range $i, $v := .triagerValues }}
+            - name: MrSecScan__Oidc__TriagerValues__{{ $i }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- range $i, $v := .viewerValues }}
+            - name: MrSecScan__Oidc__ViewerValues__{{ $i }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- end }}
             {{- end }}
             {{- with .Values.extraEnv }}
             {{- toYaml . | nindent 12 }}

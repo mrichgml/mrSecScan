@@ -15,6 +15,12 @@ public sealed class ApiKeyEntry
 
     /// <summary>Lower-case hex SHA-256 of the key.</summary>
     public string Sha256 { get; set; } = string.Empty;
+
+    /// <summary>
+    /// viewer, triager or admin. Empty means admin, which keeps keys configured before roles existed working; give
+    /// CI keys <c>triager</c> (upload and triage) and read-only integrations <c>viewer</c>.
+    /// </summary>
+    public string? Role { get; set; }
 }
 
 public sealed class ServerOptions
@@ -28,8 +34,8 @@ public sealed class ServerOptions
 }
 
 /// <summary>
-/// Authenticates requests carrying <c>X-Api-Key</c>. Interim scheme for CI and the CLI;
-/// OIDC for people is planned (see STATUS.md).
+/// Authenticates requests carrying <c>X-Api-Key</c>: the scheme for the API (CI, CLI, Rider plugin, scripts).
+/// People sign in to the staff pages with OIDC instead (<see cref="StaffAuthentication"/>).
 /// </summary>
 public sealed class ApiKeyAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -63,7 +69,14 @@ public sealed class ApiKeyAuthenticationHandler(
 
             if (CryptographicOperations.FixedTimeEquals(presented, expected))
             {
-                var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, entry.Name)], SchemeName);
+                var role = string.IsNullOrWhiteSpace(entry.Role) ? Roles.Admin : entry.Role.Trim().ToLowerInvariant();
+                if (!Roles.All.Contains(role))
+                {
+                    return Task.FromResult(AuthenticateResult.Fail($"API key '{entry.Name}' has an unknown role."));
+                }
+
+                var claims = Roles.Expand(role).Select(r => new Claim(ClaimTypes.Role, r)).Prepend(new Claim(ClaimTypes.Name, entry.Name));
+                var identity = new ClaimsIdentity(claims, SchemeName);
                 return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
             }
         }

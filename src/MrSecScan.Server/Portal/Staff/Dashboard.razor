@@ -1,0 +1,76 @@
+@page "/staff"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@inject ReportService Reports
+@inject RegulatoryCaseService Cases
+@inject MrSecScan.Server.Data.AppDbContext Db
+@using Microsoft.EntityFrameworkCore
+
+<PageTitle>Security dashboard</PageTitle>
+
+<h1>Dashboard</h1>
+
+<section>
+    <h2>Reporting clock</h2>
+    @if (_cases.Count == 0)
+    {
+        <p>No open cases.</p>
+    }
+    else
+    {
+        <CaseTable Cases="_cases" />
+    }
+</section>
+
+<section>
+    <h2>Open vulnerability reports</h2>
+    <p id="open-reports">@_reports.Count open, @_reports.Count(r => r.ReportedActivelyExploited) marked as actively exploited. <a href="staff/reports">See all</a></p>
+</section>
+
+<section>
+    <h2>Open findings by project</h2>
+    @if (_projects.Count == 0)
+    {
+        <p>No open findings.</p>
+    }
+    else
+    {
+        <table>
+            <thead><tr><th>Project</th><th>Critical</th><th>High</th><th>Medium</th><th>Low</th><th>Info</th></tr></thead>
+            <tbody>
+                @foreach (var p in _projects)
+                {
+                    <tr><td>@p.Name</td><td>@p.Count("critical")</td><td>@p.Count("high")</td><td>@p.Count("medium")</td><td>@p.Count("low")</td><td>@p.Count("info")</td></tr>
+                }
+            </tbody>
+        </table>
+    }
+</section>
+
+@code {
+    private List<CaseSummaryDto> _cases = [];
+    private List<ReportSummaryDto> _reports = [];
+    private List<ProjectCounts> _projects = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _cases = await Cases.ListAsync(open: true, default);
+        _reports = await Reports.ListAsync("open", default);
+        var open = MrSecScan.Server.Data.FindingStates.Open.ToList();
+        var counts = await Db.Findings
+            .Where(f => f.DuplicateOfId == null && open.Contains(f.State))
+            .GroupBy(f => new { f.ProjectId, f.Severity })
+            .Select(g => new { g.Key.ProjectId, g.Key.Severity, Count = g.Count() })
+            .ToListAsync();
+        var names = await Db.Projects.ToDictionaryAsync(p => p.Id, p => p.Name);
+        _projects = counts.GroupBy(c => c.ProjectId)
+            .Select(g => new ProjectCounts(names.GetValueOrDefault(g.Key, "?"), g.ToDictionary(x => x.Severity, x => x.Count)))
+            .OrderByDescending(p => p.Count("critical")).ThenByDescending(p => p.Count("high")).ThenBy(p => p.Name)
+            .ToList();
+    }
+
+    private sealed record ProjectCounts(string Name, Dictionary<string, int> BySeverity)
+    {
+        public int Count(string severity) => BySeverity.GetValueOrDefault(severity);
+    }
+}

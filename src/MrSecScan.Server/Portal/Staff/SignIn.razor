@@ -1,0 +1,16 @@
+@page "/staff/signin"
+@layout StaffLayout
+@inject IOptions<OidcOptions> Oidc
+
+<PageTitle>Staff sign-in</PageTitle>
+
+<h1>Staff sign-in</h1>
+@if (Oidc.Value.IsConfigured)
+{
+    <p><a class="button" href="staff">Sign in with your organisation account</a></p>
+}
+else
+{
+    <p>Staff sign-in is not set up on this server. An administrator configures an OpenID Connect provider under
+       <code>MrSecScan:Oidc</code> (see docs/staff-sign-in.md). Until then, use the API with an API key.</p>
+}

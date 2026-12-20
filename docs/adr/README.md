@@ -20,3 +20,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0014](0014-cross-engine-dedup.md) | Group findings that several engines report for the same problem | Accepted 2026-12-19 |
 | [0015](0015-blazor-portal-and-disclosure-intake.md) | Blazor static SSR portal and public disclosure intake | Accepted 2026-12-19 |
 | [0016](0016-reporting-clock.md) | Reporting clock for CRA Article 14 and NIS2 Article 23 | Accepted 2026-12-20 |
+| [0017](0017-staff-sign-in.md) | OIDC sign-in for staff pages, API keys for machines, three global roles | Accepted 2026-12-20 |

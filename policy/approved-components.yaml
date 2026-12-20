@@ -90,6 +90,22 @@ components:
     pinned: 16 in CI (postgres:16 image); any 14+ supported
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: Microsoft.AspNetCore.Authentication.OpenIdConnect (with Microsoft.IdentityModel.*, System.IdentityModel.Tokens.Jwt)
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server staff sign-in)
+    source: https://github.com/dotnet/aspnetcore, https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet (NuGet)
+    pinned: 10.0.16 (IdentityModel 8.19.2) (packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-20
+  - name: Microsoft.Bcl.Cryptography
+    kind: library
+    licence: MIT
+    usage: linked (transitive via IdentityModel; pinned to a patched version)
+    source: https://github.com/dotnet/runtime (NuGet)
+    pinned: 10.0.16 (packages.lock.json)
+    verified_by: Claude (agent)
+    verified_on: 2026-12-20
   - name: Microsoft.AspNetCore.Mvc.Testing
     kind: library
     licence: MIT
