@@ -210,6 +210,35 @@ jobs:
           name: rider-plugin
           path: plugins/rider/build/distributions/*.zip
 
+  windows-cli:
+    # TeamCity agents for this project run Windows. This job builds the CLI and runs the tests
+    # that do not need PostgreSQL or a Linux-only engine. Those tests skip themselves.
+    runs-on: windows-2025
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore (locked)
+        run: dotnet restore MrSecScan.slnx --locked-mode
+
+      - name: Build the CLI
+        run: dotnet build src/MrSecScan.Cli -c Release --no-restore
+
+      - name: Test
+        run: dotnet test tests/MrSecScan.Tests -c Release --no-restore --logger "trx;LogFileName=windows-results.trx"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-cli-results
+          path: tests/**/TestResults/*.trx
+
   visual-studio-extension:
     # Builds the VSIX with MSBuild from the Visual Studio on the runner (the VS SDK packaging targets need Windows).
     runs-on: windows-2025

@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), IDE repository root lookup (`cursor/ide-workspace-root`).
+Last updated: 2026-12-20 by Auto (Composer), Windows CLI paths and CI (`cursor/windows-cli`).
 
 ## Current phase
 
@@ -39,7 +39,8 @@ Done on main: Opengrep rules for weak JWT validation and log injection, and cosi
 Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
 Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
 Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
-In review: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder, on branch `cursor/ide-workspace-root`.
+Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder (PR 40).
+In review: Windows CLI path handling and a windows-2025 CI job, on branch `cursor/windows-cli`.
 
 ## Owner requirements (do not drop)
 
@@ -89,7 +90,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [x] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE. Done in PR 14.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
-- [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
+- [x] Windows support check (paths, PATHEXT) for TeamCity Windows agents. Finding paths use forward slashes. Drive letters, backslashes and SARIF `file:` URIs are normalised before fingerprinting. Engine lookup uses `PATHEXT`. CI job `windows-cli` on windows-2025 builds the CLI and runs tests that do not need PostgreSQL or a Linux-only engine.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
 - [x] Opengrep rules for the 5 C# known misses (cert validation callback, XmlUrlResolver XXE, command injection and path traversal from console input, open redirect). `fixtures/csharp` knownMisses is now empty.
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
@@ -205,6 +206,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Windows CLI on `cursor/windows-cli`. Finding paths are normalised to forward slashes before fingerprinting, including backslashes, drive letters and SARIF `file:` URIs, so a Windows scan and a Linux scan of the same file match. Engine lookup honours `PATHEXT`. CI job `windows-cli` runs on windows-2025: it builds the CLI and runs the tests that skip when PostgreSQL or a Linux-only engine is missing. The Roslyn fixture test still runs there, because `dotnet` is installed. Local Release run without PostgreSQL: 322 passed and 7 skipped. Windows itself was not available here; the windows-2025 job is the check.
 
 - **2026-12-20** — IDE repository root on `cursor/ide-workspace-root`. Rider and Visual Studio walk up from the project or solution folder and take the nearest folder that contains `.mrsecscan`, then a file named by the `P4CONFIG` environment variable, then `.git`, then that project or solution folder. The lookup lives in `plugins/rider/core` and `src/MrSecScan.VisualStudio.Core`, with unit tests. Visual Studio core tests: 58 passed. Rider core tests: 33 passed. The Rider plugin and the Visual Studio extension compiled. The Perforce P4CONFIG page (file name, parents searched, unused when unset) was checked on 2026-12-20.
 

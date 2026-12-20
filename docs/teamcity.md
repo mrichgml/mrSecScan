@@ -41,7 +41,8 @@ mrsecscan scan . -o mrsecscan.sarif --sbom mrsecscan.cdx.json --fail-on high
 
 ## Notes
 
-- Finding paths are relative to the scanned directory. Scan the checkout root (the default), so the Code Inspection tab links to the right files.
+- Finding paths are relative to the scanned directory and use forward slashes, including on Windows. Backslashes, drive letters and `file:` URIs from the engines are normalised before fingerprinting, so a Windows scan and a Linux scan of the same repository produce the same finding ids. Scan the checkout root (the default), so the Code Inspection tab links to the right files.
+- On Windows the CLI finds engines with `PATHEXT`, so `cppcheck.exe` and `mvn.cmd` on `PATH` count as installed.
 - The scanner image runs as uid 1654. If the step cannot write to the checkout directory, add `--user=<agent uid>` under the step's **Additional run arguments**.
 - Branches: the server only marks findings fixed for uploads on the project's default branch (`docs/server.md`). The step sends `mrsecscan.branch`, which defaults to `%teamcity.build.branch%`, so make sure the project's default branch on the server matches that value.
 - Perforce classic depots: `%teamcity.build.branch%` is not the depot path. Set `mrsecscan.branch` to the depot path, for example `//depot/Product/MAIN`, and create the server project with that path as its default branch. The commit sent to the server is `%build.vcs.number%`, the changelist. See [perforce.md](perforce.md).

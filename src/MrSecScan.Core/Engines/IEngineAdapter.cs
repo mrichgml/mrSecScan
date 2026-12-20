@@ -25,10 +25,5 @@ public interface IEngineAdapter
 public sealed record ScanContext(string Root, string? CompileCommandsDirectory = null)
 {
     /// <summary>Converts an engine-reported path to a root-relative path with forward slashes.</summary>
-    public string Relativise(string path)
-    {
-        var full = Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(Root, path));
-        var relative = Path.GetRelativePath(Root, full);
-        return relative.Replace('\\', '/');
-    }
+    public string Relativise(string path) => RepoPaths.Relativise(Root, path);
 }

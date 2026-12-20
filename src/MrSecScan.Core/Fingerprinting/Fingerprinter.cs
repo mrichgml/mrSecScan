@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using MrSecScan.Core.Engines;
 using MrSecScan.Core.Model;
 
 namespace MrSecScan.Core.Fingerprinting;
@@ -22,6 +23,11 @@ public sealed partial class Fingerprinter(string root)
     public IReadOnlyList<Finding> Assign(IEnumerable<RawFinding> rawFindings)
     {
         var ordered = rawFindings
+            .Select(f =>
+            {
+                var path = RepoPaths.Canonical(f.Location.Path);
+                return path == f.Location.Path ? f : f with { Location = f.Location with { Path = path } };
+            })
             .OrderBy(f => f.Location.Path, StringComparer.Ordinal)
             .ThenBy(f => f.Location.StartLine)
             .ThenBy(f => f.Location.StartColumn ?? 0)
@@ -75,7 +81,7 @@ public sealed partial class Fingerprinter(string root)
     {
         if (!_fileCache.TryGetValue(relativePath, out var lines))
         {
-            var full = Path.Combine(root, relativePath);
+            var full = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
             lines = File.Exists(full) ? File.ReadAllLines(full) : [];
             _fileCache[relativePath] = lines;
         }
