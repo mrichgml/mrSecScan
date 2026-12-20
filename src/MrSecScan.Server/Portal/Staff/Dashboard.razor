@@ -34,13 +34,10 @@
 
 <section>
     <h2>Open findings by project</h2>
+    <p><a href="staff/findings">Browse findings</a> and filter by project, severity, state and engine.</p>
     @if (_projects.Count == 0)
     {
         <p>No open findings.</p>
-    }
-    @if (_allProjects.Count > 0)
-    {
-        <p class="muted">Metrics and evidence packs: @foreach (var (id, name) in _allProjects) { <a href="staff/projects/@id">@name</a><text> </text> }</p>
     }
     else
     {
@@ -53,6 +50,10 @@
                 }
             </tbody>
         </table>
+    }
+    @if (_allProjects.Count > 0)
+    {
+        <p class="muted">Metrics and evidence packs: @foreach (var (id, name) in _allProjects) { <a href="staff/projects/@id">@name</a><text> </text> }</p>
     }
 </section>
 

@@ -22,6 +22,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
         ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.")));
 builder.Services.AddScoped<ComponentInventoryService>();
 builder.Services.AddScoped<ScanIngestionService>();
+builder.Services.AddScoped<TriageService>();
 builder.Services.Configure<YouTrackOptions>(builder.Configuration.GetSection(YouTrackOptions.Section));
 builder.Services.AddHttpClient<YouTrackClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<YouTrackSyncService>();

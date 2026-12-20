@@ -1,0 +1,200 @@
+@page "/staff/findings/{Id:guid}"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@using Microsoft.EntityFrameworkCore
+@using MrSecScan.Server.Api
+@inject AppDbContext Db
+@inject TriageService Triage
+
+<PageTitle>@(_finding?.Title ?? "Finding")</PageTitle>
+
+@if (_finding is null)
+{
+    <h1>Finding not found</h1>
+}
+else
+{
+    <h1>@_finding.Title</h1>
+    <p class="muted"><a href="staff/findings">Findings</a> · <a href="staff/projects/@_finding.ProjectId">@_project</a></p>
+
+    <dl class="receipt">
+        <dt>Severity</dt><dd>@_finding.Severity</dd>
+        <dt>State</dt><dd id="finding-state">@_finding.State</dd>
+        <dt>Engine</dt><dd>@_finding.Engine · @_finding.RuleId</dd>
+        <dt>Location</dt><dd><code>@_finding.Path:@_finding.Line</code></dd>
+        @if (_finding.StateReason is not null)
+        {
+            <dt>Reason</dt><dd>@_finding.StateReason</dd>
+        }
+        @if (_finding.AcceptedRiskExpires is { } expires)
+        {
+            <dt>Accepted risk expires</dt><dd>@expires.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)</dd>
+        }
+        @if (_finding.VexJustification is not null)
+        {
+            <dt>VEX justification</dt><dd>@_finding.VexJustification</dd>
+        }
+        @if (_finding.DuplicateOfId is { } primary)
+        {
+            <dt>Duplicate of</dt><dd><a href="staff/findings/@primary">@primary</a></dd>
+        }
+    </dl>
+
+    @if (_duplicates.Count > 0)
+    {
+        <h2>Same problem from other engines</h2>
+        <ul>
+            @foreach (var d in _duplicates)
+            {
+                <li><a href="staff/findings/@d.Id">@d.Engine @d.RuleId</a> · @d.State</li>
+            }
+        </ul>
+    }
+
+    @if (_finding.State == FindingStates.Fixed)
+    {
+        <p>This finding is fixed. A scan reopens it if it comes back; it cannot be triaged by hand.</p>
+    }
+    else if (CanTriage)
+    {
+        <h2>Triage</h2>
+        @if (_errors is not null)
+        {
+            <p class="error" role="alert">@string.Join(" ", _errors.Values.SelectMany(v => v))</p>
+        }
+        <EditForm Model="Form" FormName="triage" OnSubmit="TriageAsync" method="post">
+            <label for="triage-state">State</label>
+            <InputSelect id="triage-state" @bind-Value="Form.State">
+                @foreach (var s in ManualStates)
+                {
+                    <option value="@s">@s</option>
+                }
+            </InputSelect>
+            <label for="triage-reason">Reason (required for false_positive, accepted_risk and wont_fix)</label>
+            <InputTextArea id="triage-reason" @bind-Value="Form.Reason" rows="3" />
+            <label for="triage-expires">Expiry date (accepted_risk only)</label>
+            <InputDate id="triage-expires" @bind-Value="Form.Expires" />
+            <label for="triage-justification">VEX justification (optional; false_positive, wont_fix or accepted_risk)</label>
+            <InputSelect id="triage-justification" @bind-Value="Form.Justification">
+                <option value="">none</option>
+                @foreach (var j in VexJustifications.All)
+                {
+                    <option value="@j">@j</option>
+                }
+            </InputSelect>
+            <button type="submit">Save triage</button>
+        </EditForm>
+    }
+
+    <h2>History</h2>
+    @if (_history.Count == 0)
+    {
+        <p>No triage yet.</p>
+    }
+    else
+    {
+        <ul class="history" id="finding-history">
+            @foreach (var e in _history)
+            {
+                <li>@Time(e.At) · @e.Actor · @(e.FromState is null ? "" : e.FromState + " → ")@e.ToState
+                    @if (e.Reason is not null) { <br /><span>@e.Reason</span> }
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private static readonly string[] ManualStates =
+    [
+        FindingStates.New, FindingStates.Confirmed, FindingStates.FalsePositive, FindingStates.AcceptedRisk, FindingStates.WontFix,
+    ];
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "triage", Name = "Form")]
+    private TriageInput? Input { get; set; }
+
+    private TriageInput Form => Input!;
+    private Finding? _finding;
+    private string _project = "?";
+    private List<Finding> _duplicates = [];
+    private List<TriageEvent> _history = [];
+    private Dictionary<string, string[]>? _errors;
+
+    private bool CanTriage => HttpContext?.User.IsInRole(Roles.Triager) == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        Input ??= new TriageInput { State = _finding?.State is { } state && FindingStates.Manual.Contains(state) ? state : FindingStates.Confirmed };
+    }
+
+    private async Task TriageAsync()
+    {
+        if (!CanTriage)
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status403Forbidden;
+            _errors = new() { ["role"] = ["You need the triager role to triage findings."] };
+            return;
+        }
+
+        var justification = string.IsNullOrWhiteSpace(Form.Justification) ? null : Form.Justification;
+        var result = await Triage.ApplyAsync(Id, new TriageRequest(Form.State ?? string.Empty, Form.Reason, Form.Expires, justification),
+            HttpContext!.User.Identity?.Name ?? "unknown", default);
+        if (result.NotFound)
+        {
+            _finding = null;
+            return;
+        }
+
+        if (result.Errors.Count > 0)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _errors = result.Errors;
+            await LoadAsync();
+            return;
+        }
+
+        if (result.Conflict)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status409Conflict;
+            _errors = new() { ["state"] = ["Finding is fixed; it can only be reopened by a scan."] };
+            await LoadAsync();
+            return;
+        }
+
+        await LoadAsync();
+        Input = new TriageInput { State = _finding?.State };
+    }
+
+    private async Task LoadAsync()
+    {
+        _finding = await Db.Findings.AsNoTracking().FirstOrDefaultAsync(f => f.Id == Id);
+        if (_finding is null)
+        {
+            return;
+        }
+
+        _project = await Db.Projects.AsNoTracking().Where(p => p.Id == _finding.ProjectId).Select(p => p.Name).FirstOrDefaultAsync() ?? "?";
+        _duplicates = await Db.Findings.AsNoTracking().Where(f => f.DuplicateOfId == Id).OrderBy(f => f.Engine).ToListAsync();
+        _history = await Db.TriageEvents.AsNoTracking().Where(t => t.FindingId == Id).OrderBy(t => t.At).ThenBy(t => t.Id).ToListAsync();
+    }
+
+    private static string Time(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed class TriageInput
+    {
+        public string? State { get; set; }
+
+        public string? Reason { get; set; }
+
+        public DateOnly? Expires { get; set; }
+
+        public string? Justification { get; set; }
+    }
+}
