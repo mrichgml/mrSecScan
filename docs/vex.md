@@ -64,3 +64,8 @@ it for a customer to read.
 CI checks the output of the API test and of the fixture smoke test with the CSAF validator library from
 Secvisogram/BSI (schema, mandatory tests including the `csaf_vex` profile tests 6.1.27.x) and with the official
 CycloneDX 1.6 schema (`tools/ci/vex-validator`).
+
+The unit tests also validate CycloneDX VEX and CSAF VEX against the official JSON schemas vendored in
+`tests/schemas`. A CSAF document with no vulnerabilities omits the `vulnerabilities` array, because the schema
+requires at least one item when that array is present. A document with findings is still checked by the CSAF
+profile validator in CI.

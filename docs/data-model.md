@@ -6,8 +6,8 @@ Status: **draft for review** (step 1). The canonical JSON Schema is [schemas/fin
 
 | Data | Exchange format | Why |
 |---|---|---|
-| Code findings (SAST) | SARIF 2.1.0 | OASIS standard; output by most engines; read by IDEs and CI tools |
-| SBOM | CycloneDX 1.6 JSON (primary), SPDX 2.3 / 3.0 export | CycloneDX covers SBOM + VEX + services; SPDX required by some customers and BSI TR-03183 |
+| Code findings (SAST) | SARIF 2.1.0 | OASIS standard; output by most engines; read by IDEs and CI tools. Tests validate the writer and fixture SARIF against the official schema in `tests/schemas` |
+| SBOM | CycloneDX 1.6 JSON (primary), SPDX 2.3 / 3.0 export | CycloneDX covers SBOM + VEX + services; SPDX required by some customers and BSI TR-03183. Tests validate SBOM and VEX JSON against the official CycloneDX 1.6 schema |
 | Exploitability | CycloneDX VEX and OpenVEX | States whether a vulnerable component actually affects the product |
 | Published advisories | CSAF 2.0 | Machine-readable advisories expected by CRA/NIS2 regulators and customers |
 | Licences | SPDX licence expressions | Unambiguous identifiers |

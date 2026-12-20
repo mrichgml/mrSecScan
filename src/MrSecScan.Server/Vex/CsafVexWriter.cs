@@ -121,8 +121,12 @@ public static partial class CsafVexWriter
                 },
             },
             ["product_tree"] = productTree,
-            ["vulnerabilities"] = vulnerabilities,
         };
+        // The CSAF schema requires at least one vulnerability when the array is present.
+        if (vulnerabilities.Count > 0)
+        {
+            document["vulnerabilities"] = vulnerabilities;
+        }
         // The CSAF validator's optional test 6.2.13 expects keys in alphabetical order.
         return SortKeys(document).ToJsonString(Options);
     }

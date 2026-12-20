@@ -14,6 +14,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/architecture.md` | Components, flows, deployment |
 | `docs/engines.md` | Engine candidates per language, licences, gaps |
 | `docs/data-model.md`, `schemas/` | Finding model, fingerprints, triage states |
+| `tests/schemas/` | Official SARIF, CycloneDX and CSAF JSON schemas used by the tests, with licence notes |
 | `docs/compliance/requirements-matrix.md` | Legal requirements → features → roadmap step |
 | `docs/roadmap.md` | The four steps |
 | `docs/adr/` | Decisions; add a new ADR rather than editing an accepted one |

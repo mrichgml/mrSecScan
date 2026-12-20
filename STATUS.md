@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), Opengrep rules (`cursor/more-rules`).
+Last updated: 2026-12-20 by Auto (Composer), schema tests (`cursor/schema-tests`).
 
 ## Current phase
 
@@ -21,7 +21,8 @@ Done on main: TeamCity integration (PR 8).
 Done on main: Opengrep engine and rule pack (PR 9). Step 2 feature list complete.
 Done on main: Rust SAST (Clippy, Opengrep Rust rules, `fixtures/rust`) (PR 19).
 Done on main: F# SAST (FSharpLint adapter, `fixtures/fsharp`) (PR 21).
-In review: more Opengrep rules for C#, Java and C++ on branch `cursor/more-rules`.
+Done on main: more Opengrep rules for C#, Java and C++ (PR 22).
+In review: official schema tests for SARIF, CycloneDX and CSAF on branch `cursor/schema-tests`.
 
 ## Owner requirements (do not drop)
 
@@ -50,7 +51,7 @@ In review: more Opengrep rules for C#, Java and C++ on branch `cursor/more-rules
 
 ## Decisions waiting for the owner
 
-- None. (Portal technology decided 2026-12-19: Blazor, ADR 0015.)
+- OASIS SARIF and CSAF JSON schemas are vendored unmodified under `tests/schemas` for offline tests. Their notice allows copying if the files stay unchanged, but it is not CC0, CC-BY, public domain or an OSI licence, which `docs/open-source-policy.md` asks of data. Confirm that vendoring these schemas for tests is acceptable.
 
 ## Owner actions pending
 
@@ -68,7 +69,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] C++ adapters: clang-tidy (Clang Static Analyzer + CERT + bugprone + format-security), Cppcheck (XML v2). All 8 defects detected.
 - [x] CLI: `mrsecscan scan [path] -o file.sarif --engines --compile-commands --fail-on`, `mrsecscan engines`.
 - [ ] Move tests to xunit.v3 (drops xunit.abstractions and its licence override in `osv-scanner.toml`; adds dynamic skip).
-- [ ] Validate SARIF output against the official JSON schema in tests.
+- [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [ ] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
 - [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
@@ -92,7 +93,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Supplier names from registry metadata for NuGet/Cargo (Maven uses groupId).
 - [ ] SPDX 2.3 export.
 - [ ] Offline OSV database bundles for air-gapped installs; scheduled KEV/EPSS download.
-- [ ] Validate CycloneDX output against the official schema in tests.
+- [x] Validate CycloneDX output against the official schema in tests. The same tests also check CSAF 2.0 VEX against the official CSAF schema. An empty CSAF export now omits the `vulnerabilities` array, because the schema requires at least one item when that array is present.
 - [x] Licence policy engine (`Core/Licensing`): SPDX expression parser (AND/OR/WITH, deprecated ids), YAML policy with allowed/review/forbidden/unlisted/unknown, ignored scopes, expiring per-component overrides; built-in conservative default. Licence data from deps.dev via OSV-Scanner `--licenses`. Findings `licence-forbidden` (high), `licence-review`/`licence-unknown` (medium). CLI `--licence-policy`, `--no-licence-check`. Docs: `docs/licence-policy.md`, example `docs/examples/licence-policy.yaml`. (The repo's own `policy/licence-policy.yaml` stays the policy for mrSecScan's own dependencies.)
 - [ ] File-level licence detection for vendored C/C++ code (ScanCode Toolkit).
 - [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only). NOTICE generation done in step 4 (components and licences; copyright lines still manual).
@@ -178,6 +179,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Schema tests on `cursor/schema-tests`. Vendored the official SARIF 2.1.0 Errata 01, CycloneDX 1.6 and CSAF 2.0 JSON schemas under `tests/schemas`, with licence notes. Tests validate writer output, fixture SARIF, and the dependency SBOM when OSV-Scanner is installed. JsonSchema.Net 8.0.5 (MIT) is the validator; later NuGet packages declare a maintenance-fee agreement. Empty CSAF VEX no longer includes `vulnerabilities: []`, which failed the schema `minItems` rule. Local schema tests: 9 passed, SBOM fixture skipped because OSV-Scanner is not installed here.
 
 - **2026-12-20** — More Opengrep rules on `cursor/more-rules`. Added 14 Apache-2.0 rules (C# 4, Java 5, C++ 5) for deserialization, XXE, path traversal, weak crypto, hard-coded secrets and SSRF. `opengrep test rules/opengrep` passed 34/34. Existing fixtures now expect the new weak-crypto, Java deserialization and Java path-traversal detections. Weak JWT validation and log injection stay on the backlog. Semgrep Registry rules were not copied.
 

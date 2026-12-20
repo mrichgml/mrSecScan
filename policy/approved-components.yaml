@@ -243,6 +243,54 @@ components:
     pinned: 11.14.0
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: JsonSchema.Net
+    kind: library
+    licence: MIT
+    usage: test_only (validates SARIF, CycloneDX and CSAF output against vendored schemas)
+    source: https://github.com/json-everything/json-everything (NuGet JsonSchema.Net)
+    pinned: 8.0.5 (tests/MrSecScan.Tests/packages.lock.json). Later versions declare an Open Source Maintenance Fee agreement on the NuGet package; 8.0.5 is the last release whose nuspec licence expression is MIT. Verified 2026-12-20 against the 8.0.5 nuspec and the repository LICENSE.
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: JsonPointer.Net, Json.More.Net, Humanizer.Core
+    kind: library
+    licence: MIT
+    usage: test_only (dependencies of JsonSchema.Net 8.0.5)
+    source: NuGet JsonPointer.Net 6.0.1, Json.More.Net 2.2.0, Humanizer.Core 3.0.1
+    pinned: as resolved in tests/MrSecScan.Tests/packages.lock.json
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: SARIF 2.1.0 JSON schema (Errata 01)
+    kind: data
+    licence: OASIS copyright notice (copying allowed if unmodified and the notice is kept; not an OSI licence)
+    usage: test_only (tests/schemas/sarif-schema-2.1.0.json)
+    source: https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json
+    pinned: SHA-256 c3b4bb2d6093897483348925aaa73af03b3e3f4bd4ca38cef26dcb4212a2682e
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: CycloneDX 1.6 JSON schemas (bom-1.6, spdx, jsf-0.82)
+    kind: data
+    licence: Apache-2.0
+    usage: test_only (tests/schemas)
+    source: https://github.com/CycloneDX/specification/tree/1.6/schema
+    pinned: SHA-256 values recorded in tests/schemas/README.md
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: CSAF 2.0 JSON schema
+    kind: data
+    licence: OASIS copyright notice (copying allowed if unmodified and the notice is kept; not an OSI licence)
+    usage: test_only (tests/schemas/csaf_json_schema.json)
+    source: https://docs.oasis-open.org/csaf/csaf/v2.0/errata01/os/schemas/csaf_json_schema.json
+    pinned: SHA-256 29c114b35b0a30831f1674f2ab8b3ed9b2890cfeaa63b924ac6ed9d70ef44262
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+  - name: FIRST CVSS JSON schemas (2.0, 3.0, 3.1)
+    kind: data
+    licence: BSD-3-Clause (licence text is inside each schema file)
+    usage: test_only (referenced by the CSAF schema; tests/schemas)
+    source: https://www.first.org/cvss/data-representations
+    pinned: SHA-256 values recorded in tests/schemas/README.md
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Visual Studio extensibility SDK (Microsoft.VisualStudio.Extensibility.Sdk, .Build, Microsoft.VisualStudio.Sdk.Build, Microsoft.VSSDK.BuildTools)
     kind: library
     licence: LicenseRef-Microsoft-VS-Addons-and-Extensions (proprietary, free of charge)
