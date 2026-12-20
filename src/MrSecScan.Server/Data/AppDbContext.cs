@@ -18,9 +18,49 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<Disclosure.VulnerabilityReportEvent> VulnerabilityReportEvents => Set<Disclosure.VulnerabilityReportEvent>();
 
+    public DbSet<Regulatory.RegulatoryCase> RegulatoryCases => Set<Regulatory.RegulatoryCase>();
+
+    public DbSet<Regulatory.RegulatoryCaseEvent> RegulatoryCaseEvents => Set<Regulatory.RegulatoryCaseEvent>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
+        modelBuilder.Entity<Regulatory.RegulatoryCase>(e =>
+        {
+            e.HasIndex(c => new { c.ClosedAt, c.AwareAt });
+            e.HasOne<Project>().WithMany().HasForeignKey(c => c.ProjectId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Disclosure.VulnerabilityReport>().WithMany().HasForeignKey(c => c.VulnerabilityReportId).OnDelete(DeleteBehavior.SetNull);
+            e.Property(c => c.Kind).HasMaxLength(40);
+            e.Property(c => c.Regime).HasMaxLength(10);
+            e.Property(c => c.Title).HasMaxLength(Regulatory.CaseLimits.Title);
+            e.Property(c => c.ProductName).HasMaxLength(Regulatory.CaseLimits.ShortText);
+            e.Property(c => c.ProductVersions).HasMaxLength(Regulatory.CaseLimits.ShortText);
+            e.Property(c => c.CveId).HasMaxLength(40);
+            e.Property(c => c.EuvdId).HasMaxLength(40);
+            e.Property(c => c.MemberStates).HasMaxLength(Regulatory.CaseLimits.ShortText);
+            e.Property(c => c.AuthorityReference).HasMaxLength(Regulatory.CaseLimits.ShortText);
+            e.Property(c => c.Details).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.SeverityAndImpact).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.MaliciousActor).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.NatureOfExploit).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.RootCause).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.Mitigations).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.CorrectiveMeasure).HasMaxLength(Regulatory.CaseLimits.LongText);
+            e.Property(c => c.CloseReason).HasMaxLength(Regulatory.CaseLimits.LongText);
+
+            e.Property(c => c.SentAlerts).HasDefaultValueSql("'{}'::text[]");
+        });
+
+        modelBuilder.Entity<Regulatory.RegulatoryCaseEvent>(e =>
+        {
+            e.HasIndex(x => new { x.CaseId, x.At });
+            e.HasOne<Regulatory.RegulatoryCase>().WithMany().HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Action).HasMaxLength(20);
+            e.Property(x => x.Stage).HasMaxLength(20);
+            e.Property(x => x.Actor).HasMaxLength(200);
+            e.Property(x => x.Note).HasMaxLength(Regulatory.CaseLimits.LongText);
+        });
+
         modelBuilder.Entity<Disclosure.VulnerabilityReport>(e =>
         {
             e.HasIndex(r => r.TrackingId).IsUnique();
