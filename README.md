@@ -37,6 +37,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Rider plugin](docs/rider.md)
 - [VEX export](docs/vex.md) (CycloneDX and CSAF)
 - [Public portal](docs/portal.md) (vulnerability reports, security.txt)
+- [Reporting clock](docs/reporting-clock.md) (CRA Article 14 and NIS2 deadlines)
 - [Architecture decision records](docs/adr/)
 
 ## Working on this project

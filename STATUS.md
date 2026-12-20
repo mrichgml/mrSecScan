@@ -2,11 +2,11 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-19 by Claude (Opus 5.5), project thread "Build SAST, SBOM and licence scanning toolset".
+Last updated: 2026-12-20 by Claude (Opus 5.5), project thread "Build SAST, SBOM and licence scanning toolset".
 
 ## Current phase
 
-**Step 4 of 4: Portal and reporting** — in progress. First part: public vulnerability report portal + security.txt (PR 15, ADR 0015). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). In review: CRA/NIS2 reporting clock (PR 16, ADR 0016). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -130,7 +130,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 ## Next up (Step 4: portal and reporting)
 
 - [x] Public vulnerability report portal (ADR 0015, `docs/portal.md`): Blazor static SSR pages in the server (report form, status check with tracking id + secret code, disclosure policy), `/.well-known/security.txt` (RFC 9116), honeypot, per-address rate limit, anti-forgery, strict CSP; reports API for the security team with audited status changes and notes; webhook on new reports. Migration `DisclosureReports`. Checked in Chromium with Playwright.
-- [ ] CRA Article 14 reporting clock: actively exploited vulnerabilities and severe incidents (24 h early warning, 72 h notification, 14 days / 1 month final report), draft ENISA single reporting platform notifications, NIS2 Art. 23 equivalent.
+- [x] Reporting clock (ADR 0016, `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory`): cases for actively exploited vulnerabilities and severe incidents (CRA Art. 14) and significant incidents (NIS2 Art. 23); deadlines computed from the became-aware time (24 h, 72 h, 14 days after fix / 1 month after notification); plain-text drafts per stage plus a user notice; submissions recorded with SRP reference and lateness; due-soon and overdue webhook alerts once per stage; case can start from a portal report. Migration `RegulatoryCases`.
+- [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
 - [ ] Staff portal: OIDC sign-in, per-project roles, report inbox, findings dashboards (interactive server rendering only behind sign-in).
 - [ ] Reports: compliance evidence pack (SBOM, VEX, policy, triage history), NOTICE/attribution generation, time-to-fix metrics.
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
@@ -155,6 +156,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — CRA/NIS2 reporting clock (ADR 0016). Deadlines checked against the Commission's CRA reporting page and the ENISA SRP FAQ (SRP live since 2026-09-11; web form only, no API; its 72 h counter currently starts 48 h after the early warning, so mrSecScan counts from awareness). 7 new tests.
 
 - **2026-12-19** — Step 4 started (owner chose Blazor). Public report portal and security.txt, ADR 0015. Gotchas: with `[SupplyParameterFromForm]` on a nullable `Input` plus a `Form => Input!` accessor, the field names come from the accessor, so set `Name = "Form"` on the attribute; `[EmailAddress]` rejects the empty string a browser posts for an empty optional field, so use `[RegularExpression]` (which allows empty). 6 new tests post real forms with the anti-forgery token through `WebApplicationFactory`; 218 tests pass locally (1 skipped: OSV only in CI). The server csproj sets `RequiresAspNetWebAssets=false`: the implicit `Microsoft.AspNetCore.App.Internal.Assets` package (blazor.web.js, not used by static SSR) has a version tied to the SDK's runtime patch, so locked restore failed with NU1004 in CI (other SDK patch) and in the Dockerfile (restore before .razor files are copied). Turn it back on only if a page needs interactive rendering, and then pin the SDK with global.json.
 

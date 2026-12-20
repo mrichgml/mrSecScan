@@ -19,3 +19,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0013](0013-vex-export.md) | VEX export in CycloneDX and CSAF from triage state | Accepted 2026-12-19 |
 | [0014](0014-cross-engine-dedup.md) | Group findings that several engines report for the same problem | Accepted 2026-12-19 |
 | [0015](0015-blazor-portal-and-disclosure-intake.md) | Blazor static SSR portal and public disclosure intake | Accepted 2026-12-19 |
+| [0016](0016-reporting-clock.md) | Reporting clock for CRA Article 14 and NIS2 Article 23 | Accepted 2026-12-20 |
