@@ -9,6 +9,8 @@ obj/
 out/
 build/
 .gradle/
+# Rust / Cargo
+target/
 # Scan output
 /scan-results/
 *.sarif.tmp

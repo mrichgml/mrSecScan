@@ -16,8 +16,8 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 | C++ | Should | Flawfinder | GPL-2.0 | Fast pattern-based checks for risky APIs |
 | Java | Must | SpotBugs 4.10.5 + Find Security Bugs 1.14.0 — **adopted** | LGPL-2.1 / LGPL-3.0 | Bytecode analysis with taint tracking; installed from Maven Central by `tools/install-java-engines.sh` |
 | Java | Should | PMD 7.30.0 — **adopted** (security ruleset) | BSD-style | Source analysis; no build needed |
-| Rust | Nice | Clippy | MIT / Apache-2.0 | Lints including unsafe-code patterns |
-| Rust | Nice | cargo-geiger | MIT / Apache-2.0 | Measures `unsafe` usage |
+| Rust | Nice | Clippy 0.1.100 (Rust 1.100.1) — **adopted** | MIT / Apache-2.0 | **Adopted** (ADR 0018). `cargo clippy --message-format=json`; only security-relevant lints are mapped. Needs a Cargo build of the scanned crate |
+| Rust | Nice | cargo-geiger | MIT / Apache-2.0 | Measures `unsafe` usage; not adopted |
 | F# | Nice | FSharpLint, F# Analyzers SDK | MIT | Thin security coverage; custom analyzers needed later |
 
 **Gap to Coverity:** Coverity's strengths are inter-procedural, path-sensitive analysis (especially for C/C++). Clang Static Analyzer is the closest open source equivalent. Longer term options: cross-translation-unit analysis with CodeChecker (Apache-2.0 WITH LLVM-exception), and more custom Opengrep taint rules. Tracked in the roadmap.
@@ -28,7 +28,7 @@ Engine images and binaries are pinned by digest/checksum, never by mutable tag.
 |---|---|---|---|
 | NuGet (C#, F#) | `packages.lock.json`, project assets | CycloneDX .NET, Syft | Apache-2.0 |
 | Maven / Gradle | Resolved dependency tree | CycloneDX Maven/Gradle plugins, Syft | Apache-2.0 |
-| Cargo | `Cargo.lock` | cargo-cyclonedx, Syft | Apache-2.0 |
+| Cargo | `Cargo.lock` | cargo-cyclonedx, Syft; **OSV-Scanner already extracts crates.io packages from `Cargo.lock`** (verified 2026-12-20 on `fixtures/rust`) | Apache-2.0 |
 | vcpkg / Conan | Manifests and lock files | Syft, cdxgen | Apache-2.0 |
 | Vendored C/C++ source | File-level scan | ScanCode Toolkit | Apache-2.0 (data CC-BY-4.0) |
 | Container images | Image layers | Syft | Apache-2.0 |

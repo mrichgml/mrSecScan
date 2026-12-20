@@ -557,6 +557,7 @@
           "MrSecScan.Engines.DotNet": "[0.1.0, )",
           "MrSecScan.Engines.Java": "[0.1.0, )",
           "MrSecScan.Engines.Opengrep": "[0.1.0, )",
+          "MrSecScan.Engines.Rust": "[0.1.0, )",
           "MrSecScan.Engines.Sca": "[0.1.0, )"
         }
       },
@@ -585,6 +586,12 @@
         }
       },
       "mrsecscan.engines.opengrep": {
+        "type": "Project",
+        "dependencies": {
+          "MrSecScan.Core": "[0.1.0, )"
+        }
+      },
+      "mrsecscan.engines.rust": {
         "type": "Project",
         "dependencies": {
           "MrSecScan.Core": "[0.1.0, )"

@@ -13,6 +13,7 @@ ARG DOTNET_VERSION=10.0
 ARG GO_VERSION=1.27
 ARG OSV_SCANNER_VERSION=v2.8.0
 ARG OPENGREP_VERSION=v2.2.0
+ARG RUST_VERSION=1.100.1
 
 FROM golang:${GO_VERSION} AS osv
 ARG OSV_SCANNER_VERSION
@@ -39,20 +40,27 @@ RUN --mount=type=secret,id=extra_ca,required=false \
 
 # The SDK is the runtime base because the C# engine builds the scanned solution with Roslyn analyzers.
 FROM mcr.microsoft.com/dotnet/sdk:${DOTNET_VERSION}
+ARG RUST_VERSION=1.100.1
 LABEL org.opencontainers.image.title="mrsecscan-scanner" \
       org.opencontainers.image.source="https://github.com/mrichgml/mrSecScan" \
       org.opencontainers.image.licenses="Apache-2.0"
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 \
     MRSECSCAN_TOOLS=/opt/mrsecscan/tools \
-    PATH="/opt/mrsecscan/tools/bin:/opt/mrsecscan/cli:${PATH}"
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH="/usr/local/cargo/bin:/opt/mrsecscan/tools/bin:/opt/mrsecscan/cli:${PATH}"
 COPY tools/ /opt/mrsecscan/src-tools/
 RUN --mount=type=secret,id=extra_ca,required=false \
     if [ -s /run/secrets/extra_ca ]; then cp /run/secrets/extra_ca /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates; fi \
  && apt-get update \
- && apt-get install -y --no-install-recommends clang-tidy cppcheck openjdk-21-jdk-headless maven git \
+ && apt-get install -y --no-install-recommends clang-tidy cppcheck openjdk-21-jdk-headless maven git gcc libc6-dev curl ca-certificates \
  && if [ -n "${HTTPS_PROXY:-}" ]; then hp="${HTTPS_PROXY#*://}"; hp="${hp%/}"; export MAVEN_OPTS="-Dhttps.proxyHost=${hp%:*} -Dhttps.proxyPort=${hp##*:}"; fi \
  && /opt/mrsecscan/src-tools/install-java-engines.sh \
- && rm -rf /root/.m2 /var/lib/apt/lists/* /opt/mrsecscan/src-tools \
+ && curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs -o /tmp/rustup.sh \
+ && sh /tmp/rustup.sh -y --default-toolchain "${RUST_VERSION}" --profile minimal --component clippy --no-modify-path \
+ && cargo clippy --version \
+ && chmod -R a+rX /usr/local/rustup /usr/local/cargo \
+ && rm -rf /root/.m2 /var/lib/apt/lists/* /opt/mrsecscan/src-tools /tmp/rustup.sh \
  && rm -f /usr/local/share/ca-certificates/extra-ca.crt && update-ca-certificates --fresh > /dev/null
 COPY --from=osv /out/osv-scanner /usr/local/bin/osv-scanner
 COPY --from=opengrep /out-opengrep /usr/local/bin/opengrep
@@ -60,6 +68,9 @@ COPY --from=build /app /opt/mrsecscan/cli
 RUN ln -s /opt/mrsecscan/cli/mrsecscan /usr/local/bin/mrsecscan \
  && mrsecscan engines
 # Run as the image's built-in non-root user. Mount the code to scan at /src.
+# Cargo's registry cache must be writable; the toolchain itself stays in /usr/local.
+ENV CARGO_HOME=/tmp/cargo
+RUN mkdir -p /tmp/cargo && chmod 1777 /tmp/cargo
 USER $APP_UID
 WORKDIR /src
 ENTRYPOINT ["mrsecscan"]
