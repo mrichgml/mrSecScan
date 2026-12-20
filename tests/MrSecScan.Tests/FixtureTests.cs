@@ -65,6 +65,7 @@ public class FixtureTests
             .Select(e => e.ToString())
             .ToList();
 
-        Assert.True(missing.Count == 0, $"{engine.Name} missed:\n{string.Join('\n', missing)}");
+        var actual = string.Join('\n', run.Findings.Select(f => $"{f.RuleId} {f.Location.Path}:{f.Location.StartLine}"));
+        Assert.True(missing.Count == 0, $"{engine.Name} missed:\n{string.Join('\n', missing)}\nReported:\n{actual}\nWarnings:\n{string.Join('\n', run.Warnings)}");
     }
 }

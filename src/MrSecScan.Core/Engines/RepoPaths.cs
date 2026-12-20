@@ -113,6 +113,20 @@ public static class RepoPaths
         return joined.Length == 0 ? "." : joined;
     }
 
+    /// <summary>Percent-encodes a finding path so it is a SARIF URI reference. Slashes stay as separators.</summary>
+    public static string ToUriReference(string path)
+    {
+        var value = Canonical(path);
+        return Escape(value);
+    }
+
+    /// <summary>True when a relative finding path stays inside the scan root.</summary>
+    public static bool IsInsideRoot(string relativePath)
+    {
+        var path = Canonical(relativePath);
+        return path != ".." && !path.StartsWith("../", StringComparison.Ordinal) && !IsAbsolute(path);
+    }
+
     /// <summary>A <c>file:</c> URI for a scan root, with a trailing slash, using forward slashes.</summary>
     public static string ToFileUri(string root)
     {

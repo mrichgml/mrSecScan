@@ -51,9 +51,15 @@ public sealed partial class ClangTidyAdapter(IProcessRunner runner) : IEngineAda
         var warnings = new List<string>();
 
         var files = CppSources.Find(context);
+        // The Windows runner's MSVC headers need a newer Clang than the LLVM on PATH. MinGW headers from gcc do not.
+        var windowsTarget = await WindowsTargetAsync(context, cancellationToken).ConfigureAwait(false);
         foreach (var batch in CppSources.Batches(files, BatchSize))
         {
             var arguments = new List<string> { "--checks=" + Checks, "--extra-arg=-Wformat-security", "--quiet" };
+            if (windowsTarget is not null)
+            {
+                arguments.Add("--extra-arg=--target=" + windowsTarget);
+            }
             if (context.CompileCommandsDirectory is not null)
             {
                 arguments.Add("-p");
@@ -173,6 +179,23 @@ public sealed partial class ClangTidyAdapter(IProcessRunner runner) : IEngineAda
         return cwes;
     }
 
+    private async Task<string?> WindowsTargetAsync(ScanContext context, CancellationToken cancellationToken)
+    {
+        if (!OperatingSystem.IsWindows() || context.CompileCommandsDirectory is not null)
+        {
+            return null;
+        }
+
+        var gcc = runner.FindExecutable("gcc");
+        if (gcc is null)
+        {
+            return null;
+        }
+
+        var machine = (await runner.RunAsync(gcc, ["-dumpmachine"], context.Root, cancellationToken).ConfigureAwait(false)).StandardOutput.Trim();
+        return machine.Length > 0 && machine.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.') ? machine : null;
+    }
+
     internal static string? ParseVersion(string output)
     {
         var match = VersionLine().Match(output);
@@ -181,7 +204,8 @@ public sealed partial class ClangTidyAdapter(IProcessRunner runner) : IEngineAda
 
     private static string FirstLine(string text) => text.Split('\n', 2)[0].Trim();
 
-    [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+):(?<col>\d+): (?<kind>warning|error): (?<message>.*) \[(?<rule>[A-Za-z0-9_.,\-]+)\]$")]
+    // Greedy file match: a Windows path starts with a drive letter and a colon, so the split is the colon before the line number.
+    [GeneratedRegex(@"^(?<file>.+):(?<line>\d+):(?<col>\d+): (?<kind>warning|error): (?<message>.*) \[(?<rule>[A-Za-z0-9_.,\-]+)\]$")]
     private static partial Regex DiagnosticLine();
 
     [GeneratedRegex(@"CWE-(\d+)")]

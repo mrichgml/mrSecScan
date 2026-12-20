@@ -77,7 +77,7 @@ public class WindowsPathTests
 
             var found = new ProcessRunner().FindExecutable(tool);
             Assert.NotNull(found);
-            Assert.Equal(Path.GetFullPath(written), Path.GetFullPath(found));
+            Assert.Equal(Path.GetFullPath(written), Path.GetFullPath(found), ignoreCase: OperatingSystem.IsWindows());
         }
         finally
         {

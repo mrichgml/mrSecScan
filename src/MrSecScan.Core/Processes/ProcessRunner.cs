@@ -99,7 +99,8 @@ public sealed class ProcessRunner : IProcessRunner
             return [string.Empty];
         }
 
-        return [string.Empty, .. suffixes];
+        // PATHEXT first: a bare name on Windows is often a Unix script that CreateProcess cannot start.
+        return [.. suffixes, string.Empty];
     }
 
     private static string? FirstExisting(string candidate, string[] extensions)

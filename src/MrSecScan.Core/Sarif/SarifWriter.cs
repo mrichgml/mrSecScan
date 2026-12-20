@@ -99,7 +99,7 @@ public static class SarifWriter
         {
             ["physicalLocation"] = new JsonObject
             {
-                ["artifactLocation"] = new JsonObject { ["uri"] = raw.Location.Path, ["uriBaseId"] = "SRCROOT" },
+                ["artifactLocation"] = new JsonObject { ["uri"] = MrSecScan.Core.Engines.RepoPaths.ToUriReference(raw.Location.Path), ["uriBaseId"] = "SRCROOT" },
                 ["region"] = region,
             },
         };

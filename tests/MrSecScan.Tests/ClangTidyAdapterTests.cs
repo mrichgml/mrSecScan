@@ -67,6 +67,15 @@ public class ClangTidyAdapterTests
     }
 
     [Fact]
+    public void Parses_a_windows_drive_path()
+    {
+        const string output = @"D:\a\repo\src\buffers.cpp:7:5: warning: Call to function 'strcpy' is insecure [clang-analyzer-security.insecureAPI.strcpy]";
+        var finding = Assert.Single(ClangTidyAdapter.Parse(output, new ScanContext(@"D:\a\repo")));
+        Assert.Equal("src/buffers.cpp", finding.Location.Path);
+        Assert.Equal(7, finding.Location.StartLine);
+    }
+
+    [Fact]
     public void Parses_version() =>
         Assert.Equal("18.1.3", ClangTidyAdapter.ParseVersion("Ubuntu LLVM version 18.1.3\n  Optimized build."));
 }

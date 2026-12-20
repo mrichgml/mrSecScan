@@ -230,6 +230,13 @@ jobs:
       - name: Build the CLI
         run: dotnet build src/MrSecScan.Cli -c Release --no-restore
 
+      - name: Show C++ engines on this runner
+        shell: pwsh
+        run: |
+          clang-tidy --version
+          gcc -dumpmachine
+          if (Get-Command cppcheck -ErrorAction SilentlyContinue) { cppcheck --version } else { "cppcheck is not installed" }
+
       - name: Test
         run: dotnet test tests/MrSecScan.Tests -c Release --no-restore --logger "trx;LogFileName=windows-results.trx"
 

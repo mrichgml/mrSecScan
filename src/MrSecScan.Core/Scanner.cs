@@ -43,7 +43,9 @@ public sealed class Scanner(IEnumerable<IEngineAdapter> engines, LicenceEvaluato
             runs.Add(licences.Evaluate(components));
         }
 
-        var findings = new Fingerprinter(context.Root).Assign(runs.SelectMany(r => r.Findings));
+        // System headers outside the checkout are not findings in this repository, and their paths differ by machine.
+        var findings = new Fingerprinter(context.Root).Assign(
+            runs.SelectMany(r => r.Findings).Where(f => MrSecScan.Core.Engines.RepoPaths.IsInsideRoot(f.Location.Path)));
         return new ScanResult(context.Root, started, DateTimeOffset.UtcNow, runs, findings);
     }
 }
