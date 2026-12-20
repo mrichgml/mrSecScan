@@ -26,6 +26,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Architecture](docs/architecture.md)
 - [Scanning engines by language](docs/engines.md)
 - [Findings data model](docs/data-model.md)
+- [SBOM formats](docs/sbom.md) (CycloneDX and SPDX)
 - [Compliance requirements matrix](docs/compliance/requirements-matrix.md)
 - [Roadmap](docs/roadmap.md)
 - [Open source policy](docs/open-source-policy.md) (rules for mrSecScan's own dependencies)
@@ -69,6 +70,7 @@ dotnet run --project src/MrSecScan.Cli -- scan fixtures/java -o java.sarif
 dotnet run --project src/MrSecScan.Cli -- scan fixtures/rust -o rust.sarif
 dotnet run --project src/MrSecScan.Cli -- scan fixtures/fsharp -o fsharp.sarif
 dotnet run --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o deps.sarif --sbom bom.cdx.json --strict
+dotnet run --project src/MrSecScan.Cli -- scan fixtures/deps -e osv-scanner -o deps.sarif --sbom bom.spdx.json --sbom-format spdx --strict
 ```
 
 Open `results.sarif` in any SARIF viewer (for example the Qodana or SARIF plugins for JetBrains IDEs, or VS Code's SARIF Viewer).

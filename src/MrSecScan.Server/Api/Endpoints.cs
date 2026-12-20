@@ -7,6 +7,7 @@ using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
 using MrSecScan.Server.RiskExpiry;
+using MrSecScan.Core.Sbom;
 using MrSecScan.Server.Vex;
 
 namespace MrSecScan.Server.Api;
@@ -59,12 +60,14 @@ public static class Endpoints
             }
 
             UploadedScan uploaded;
+            var sbom = request.Sbom;
             try
             {
                 uploaded = SarifReader.Read(request.Sarif);
-                if (request.Sbom is not null)
+                if (sbom is not null)
                 {
-                    using var sbom = JsonDocument.Parse(request.Sbom);
+                    using var parsed = JsonDocument.Parse(sbom);
+                    sbom = SbomFormats.ForStorage(sbom);
                 }
             }
             catch (Exception ex) when (ex is FormatException or JsonException or KeyNotFoundException or InvalidOperationException or IndexOutOfRangeException)
@@ -80,7 +83,7 @@ public static class Endpoints
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
             }
 
-            var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, request.Sbom, Actor(user), ct).ConfigureAwait(false);
+            var summary = await ingestion.IngestAsync(project, request.Branch ?? project.DefaultBranch, request.Commit, uploaded, request.Sarif, sbom, Actor(user), ct).ConfigureAwait(false);
             return Results.Created($"/api/scans/{summary.ScanId}", summary);
         }).DisableAntiforgery();
 
@@ -130,10 +133,34 @@ public static class Endpoints
                 ? Results.Text(sarif, "application/sarif+json")
                 : Results.NotFound());
 
-        api.MapGet("/scans/{id:guid}/sbom", async (Guid id, AppDbContext db, CancellationToken ct) =>
-            await db.Scans.Where(s => s.Id == id).Select(s => s.Sbom).FirstOrDefaultAsync(ct).ConfigureAwait(false) is { } sbom
-                ? Results.Text(sbom, "application/vnd.cyclonedx+json")
-                : Results.NotFound());
+        api.MapGet("/scans/{id:guid}/sbom", async (Guid id, string? format, AppDbContext db, CancellationToken ct) =>
+        {
+            format = string.IsNullOrEmpty(format) ? "cyclonedx" : format.ToLowerInvariant();
+            if (format is not ("cyclonedx" or "spdx"))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["format"] = ["Format must be cyclonedx or spdx."] });
+            }
+
+            var sbom = await db.Scans.Where(s => s.Id == id).Select(s => s.Sbom).FirstOrDefaultAsync(ct).ConfigureAwait(false);
+            if (sbom is null)
+            {
+                return Results.NotFound();
+            }
+
+            if (format == "cyclonedx")
+            {
+                return Results.Text(sbom, SbomFormats.CycloneDxMediaType);
+            }
+
+            try
+            {
+                return Results.Text(SbomFormats.ToSpdx(sbom), SbomFormats.SpdxMediaType);
+            }
+            catch (Exception ex) when (ex is FormatException or JsonException)
+            {
+                return Results.BadRequest(new { error = "The stored SBOM cannot be exported as SPDX: " + ex.Message });
+            }
+        });
 
         api.MapGet("/projects/{id:guid}/findings", async (Guid id, string? state, string? severity, string? kind, string? path, bool? includeDuplicates, int? skip, int? take, AppDbContext db, CancellationToken ct) =>
         {

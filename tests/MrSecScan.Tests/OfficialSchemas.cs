@@ -14,6 +14,8 @@ internal static class OfficialSchemas
 
     public static JsonSchema Csaf => Schemas.Value.Csaf;
 
+    public static JsonSchema Spdx => Schemas.Value.Spdx;
+
     public static void AssertValid(JsonSchema schema, string json)
     {
         using var document = JsonDocument.Parse(json);
@@ -47,6 +49,7 @@ internal static class OfficialSchemas
         Register(directory, "cvss-v3.1.json", "https://www.first.org/cvss/cvss-v3.1.json", "https://www.first.org/cvss/cvss-v3.1.json?20211103");
         Register(directory, "csaf_json_schema.json", "https://docs.oasis-open.org/csaf/csaf/v2.0/csaf_json_schema.json");
         Register(directory, "sarif-schema-2.1.0.json", "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json");
+        Register(directory, "spdx-2.3.schema.json", "http://spdx.org/rdf/terms/2.3");
 
         return new Loaded(
             SchemaRegistry.Global.Get(new Uri("https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json")) as JsonSchema
@@ -54,7 +57,9 @@ internal static class OfficialSchemas
             SchemaRegistry.Global.Get(new Uri("http://cyclonedx.org/schema/bom-1.6.schema.json")) as JsonSchema
                 ?? throw new InvalidOperationException("CycloneDX schema was not registered."),
             SchemaRegistry.Global.Get(new Uri("https://docs.oasis-open.org/csaf/csaf/v2.0/csaf_json_schema.json")) as JsonSchema
-                ?? throw new InvalidOperationException("CSAF schema was not registered."));
+                ?? throw new InvalidOperationException("CSAF schema was not registered."),
+            SchemaRegistry.Global.Get(new Uri("http://spdx.org/rdf/terms/2.3")) as JsonSchema
+                ?? throw new InvalidOperationException("SPDX 2.3 schema was not registered."));
     }
 
     private static void Register(string directory, string file, params string[] uris)
@@ -123,5 +128,5 @@ internal static class OfficialSchemas
         }
     }
 
-    private sealed record Loaded(JsonSchema Sarif, JsonSchema CycloneDx, JsonSchema Csaf);
+    private sealed record Loaded(JsonSchema Sarif, JsonSchema CycloneDx, JsonSchema Csaf, JsonSchema Spdx);
 }

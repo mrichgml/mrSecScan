@@ -11,7 +11,7 @@ public sealed record YouTrackSettingsRequest(string? Project, string? MinSeverit
 
 /// <param name="Project">Project name; created on first upload if it does not exist.</param>
 /// <param name="Sarif">SARIF 2.1.0 produced by the mrSecScan CLI.</param>
-/// <param name="Sbom">Optional CycloneDX SBOM.</param>
+/// <param name="Sbom">Optional CycloneDX or SPDX 2.3 SBOM. SPDX uploads are stored as CycloneDX.</param>
 public sealed record UploadScanRequest(string Project, string? Branch, string? Commit, string Sarif, string? Sbom);
 
 public sealed record ScanDto(Guid Id, Guid ProjectId, string Branch, string? Commit, DateTimeOffset UploadedAt, string UploadedBy,

@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using MrSecScan.Cli;
 using MrSecScan.Core.Model;
 using MrSecScan.Core.Sarif;
+using MrSecScan.Core.Sbom;
 using MrSecScan.Server.Api;
 using MrSecScan.Server.Ingestion;
 using Npgsql;
@@ -293,6 +294,44 @@ public sealed class ServerApiTests : IAsyncLifetime
             [sarifFile, "--server", "http://localhost/", "--project", "cli-demo", "--branch", "main"],
             TextWriter.Null, error, http, "wrong", TestContext.Current.CancellationToken);
         Assert.Equal(CliApp.ExitUploadFailed, wrongKey);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Sbom_download_can_return_spdx()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        var component = new Component("pkg:maven/g/a@1", "Maven", "g", "a", "1", "pom.xml", [], ["MIT"]);
+        var now = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        var cyclone = CycloneDxWriter.Write(
+            new ScanResult("/repo", now, now, [new EngineRun("osv-scanner", "2.8.0", [], [], TimeSpan.Zero, [component])], []),
+            "0.1.0",
+            "demo",
+            Guid.Parse("00000000-0000-0000-0000-000000000001"));
+        var upload = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("sbom-demo", "main", "abc", Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)), cyclone));
+        Assert.Equal(HttpStatusCode.Created, upload.StatusCode);
+        var summary = (await upload.Content.ReadFromJsonAsync<IngestionSummary>())!;
+
+        var stored = await client.GetAsync(new Uri($"/api/scans/{summary.ScanId}/sbom", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, stored.StatusCode);
+        Assert.Equal("application/vnd.cyclonedx+json", stored.Content.Headers.ContentType?.MediaType);
+        OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, await stored.Content.ReadAsStringAsync());
+
+        var spdx = await client.GetAsync(new Uri($"/api/scans/{summary.ScanId}/sbom?format=spdx", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, spdx.StatusCode);
+        Assert.Equal("application/spdx+json", spdx.Content.Headers.ContentType?.MediaType);
+        var spdxJson = await spdx.Content.ReadAsStringAsync();
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, spdxJson);
+        Assert.Contains("pkg:maven/g/a@1", spdxJson, StringComparison.Ordinal);
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(new Uri($"/api/scans/{summary.ScanId}/sbom?format=xml", UriKind.Relative))).StatusCode);
+
+        var spdxUpload = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest("sbom-spdx", "main", "abc", Sarif(("cppcheck", "nullPointer", "src/a.cpp", 10, Severity.High)), spdxJson));
+        Assert.Equal(HttpStatusCode.Created, spdxUpload.StatusCode);
+        var spdxSummary = (await spdxUpload.Content.ReadFromJsonAsync<IngestionSummary>())!;
+        var converted = await client.GetStringAsync(new Uri($"/api/scans/{spdxSummary.ScanId}/sbom", UriKind.Relative));
+        OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, converted);
+        Assert.Contains("\"bomFormat\"", converted, StringComparison.Ordinal);
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, await client.GetStringAsync(new Uri($"/api/scans/{spdxSummary.ScanId}/sbom?format=spdx", UriKind.Relative)));
     }
 
     [RequiresPostgresFact]

@@ -101,6 +101,50 @@ public class CliSbomTests
     }
 
     [Fact]
+    public async Task Writes_an_spdx_sbom_when_asked()
+    {
+        using var dir = new TempDirectory();
+        var sbom = Path.Combine(dir.Path, "bom.spdx.json");
+        var engine = new FakeEngine("inventory")
+        {
+            Components = [new Component("pkg:maven/g/a@1", "Maven", "g", "a", "1", "pom.xml", [], ["MIT"])],
+        };
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(
+            ["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--sbom", sbom, "--sbom-format", "spdx"],
+            output,
+            error,
+            [engine],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliApp.ExitOk, code);
+        var json = await File.ReadAllTextAsync(sbom, TestContext.Current.CancellationToken);
+        Assert.Contains("\"spdxVersion\": \"SPDX-2.3\"", json, StringComparison.Ordinal);
+        Assert.Contains("pkg:maven/g/a@1", json, StringComparison.Ordinal);
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, json);
+    }
+
+    [Fact]
+    public async Task Sbom_format_without_sbom_is_a_usage_error()
+    {
+        using var dir = new TempDirectory();
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        var code = await CliApp.RunAsync(
+            ["scan", dir.Path, "-o", Path.Combine(dir.Path, "o.sarif"), "--sbom-format", "spdx"],
+            output,
+            error,
+            [new FakeEngine("x")],
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(CliApp.ExitUsage, code);
+        Assert.Contains("--sbom-format needs --sbom", error.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Strict_fails_on_engine_warnings()
     {
         using var dir = new TempDirectory();

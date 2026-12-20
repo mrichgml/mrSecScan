@@ -92,6 +92,54 @@ public class SchemaValidationTests
     }
 
     [Fact]
+    public void Spdx_sbom_matches_the_official_schema()
+    {
+        var component = new Component(
+            "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1",
+            "Maven",
+            "org.apache.logging.log4j",
+            "log4j-core",
+            "2.14.1",
+            "pom.xml",
+            [],
+            ["Apache-2.0"]);
+        var dual = new Component(
+            "pkg:npm/dual@1.0.0",
+            "npm",
+            null,
+            "dual",
+            "1.0.0",
+            "package-lock.json",
+            ["dev"],
+            ["Apache-2.0 OR MIT"]);
+        var raw = new RawFinding(
+            "osv-scanner",
+            "GHSA-jfh8-c2jp-5v3q",
+            "Remote code injection in Log4j",
+            Severity.Critical,
+            new SourceLocation("pom.xml", 1),
+            ["CWE-502"],
+            FindingKind.DependencyVulnerability,
+            new DependencyDetails(component.Purl, ["CVE-2021-44228"], 10.0, ["2.15.0"], true));
+        var now = new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero);
+        var result = new ScanResult(
+            "/repo",
+            now,
+            now,
+            [new EngineRun("osv-scanner", "2.8.0", [raw], [], TimeSpan.Zero, [component, dual])],
+            [new CoreFinding(raw, new string('a', 64), new string('b', 64))]);
+
+        var spdx = SpdxWriter.Write(result, "0.1.0", "svc", Guid.Empty);
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, spdx);
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, SpdxWriter.FromCycloneDx(CycloneDxWriter.Write(result, "0.1.0", "svc", Guid.Empty)));
+        OfficialSchemas.AssertInvalid(OfficialSchemas.Spdx, """{"spdxVersion":"SPDX-2.3"}""");
+
+        var stored = SbomFormats.ForStorage(spdx);
+        OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, stored);
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, SbomFormats.ToSpdx(stored));
+    }
+
+    [Fact]
     public void CycloneDx_and_csaf_vex_match_the_official_schemas()
     {
         var input = SampleVex();
@@ -152,6 +200,15 @@ public class SchemaValidationTests
         Assert.True(code is CliApp.ExitOk or CliApp.ExitPolicyFailed, error.ToString());
         OfficialSchemas.AssertValid(OfficialSchemas.Sarif, await File.ReadAllTextAsync(sarif, TestContext.Current.CancellationToken));
         OfficialSchemas.AssertValid(OfficialSchemas.CycloneDx, await File.ReadAllTextAsync(sbom, TestContext.Current.CancellationToken));
+
+        var spdx = Path.Combine(dir.Path, "deps.spdx.json");
+        code = await CliApp.RunAsync(
+            ["scan", Path.Combine(Repo.Root, "fixtures", "deps"), "-e", "osv-scanner", "-o", sarif, "--sbom", spdx, "--sbom-format", "spdx", "--strict"],
+            output,
+            error,
+            TestContext.Current.CancellationToken);
+        Assert.True(code is CliApp.ExitOk or CliApp.ExitPolicyFailed, error.ToString());
+        OfficialSchemas.AssertValid(OfficialSchemas.Spdx, await File.ReadAllTextAsync(spdx, TestContext.Current.CancellationToken));
     }
 
     private static VexOptions Publisher() => new()
