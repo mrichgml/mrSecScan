@@ -3,7 +3,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MrSecScan.Server.Data;
 
 namespace MrSecScan.Server.Auth;
 
@@ -36,22 +38,24 @@ public sealed class ServerOptions
 /// <summary>
 /// Authenticates requests carrying <c>X-Api-Key</c>: the scheme for the API (CI, CLI, Rider plugin, scripts).
 /// People sign in to the staff pages with OIDC instead (<see cref="StaffAuthentication"/>).
+/// Keys may come from configuration or from the database. Configuration keys stay valid.
 /// </summary>
 public sealed class ApiKeyAuthenticationHandler(
     IOptionsMonitor<AuthenticationSchemeOptions> options,
     ILoggerFactory logger,
     UrlEncoder encoder,
-    IOptionsMonitor<ServerOptions> serverOptions)
+    IOptionsMonitor<ServerOptions> serverOptions,
+    AppDbContext db)
     : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
 {
     public const string SchemeName = "ApiKey";
     public const string HeaderName = "X-Api-Key";
 
-    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    protected override async Task<AuthenticateResult> HandleAuthenticateAsync()
     {
         if (!Request.Headers.TryGetValue(HeaderName, out var values) || string.IsNullOrEmpty(values.ToString()))
         {
-            return Task.FromResult(AuthenticateResult.NoResult());
+            return AuthenticateResult.NoResult();
         }
 
         var presented = SHA256.HashData(Encoding.UTF8.GetBytes(values.ToString()));
@@ -67,20 +71,34 @@ public sealed class ApiKeyAuthenticationHandler(
                 continue;
             }
 
-            if (CryptographicOperations.FixedTimeEquals(presented, expected))
+            if (expected.Length == presented.Length && CryptographicOperations.FixedTimeEquals(presented, expected))
             {
-                var role = string.IsNullOrWhiteSpace(entry.Role) ? Roles.Admin : entry.Role.Trim().ToLowerInvariant();
-                if (!Roles.All.Contains(role))
-                {
-                    return Task.FromResult(AuthenticateResult.Fail($"API key '{entry.Name}' has an unknown role."));
-                }
-
-                var claims = Roles.Expand(role).Select(r => new Claim(ClaimTypes.Role, r)).Prepend(new Claim(ClaimTypes.Name, entry.Name));
-                var identity = new ClaimsIdentity(claims, SchemeName);
-                return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName)));
+                return Ticket(entry.Name, entry.Role);
             }
         }
 
-        return Task.FromResult(AuthenticateResult.Fail("Invalid API key."));
+        var hash = Convert.ToHexStringLower(presented);
+        var stored = await db.ApiKeys.AsNoTracking()
+            .SingleOrDefaultAsync(k => k.Sha256 == hash && k.RevokedAt == null, Context.RequestAborted)
+            .ConfigureAwait(false);
+        if (stored is null)
+        {
+            return AuthenticateResult.Fail("Invalid API key.");
+        }
+
+        return Ticket(stored.Name, stored.Role);
+    }
+
+    private static AuthenticateResult Ticket(string name, string? role)
+    {
+        var resolved = string.IsNullOrWhiteSpace(role) ? Roles.Admin : role.Trim().ToLowerInvariant();
+        if (!Roles.All.Contains(resolved))
+        {
+            return AuthenticateResult.Fail($"API key '{name}' has an unknown role.");
+        }
+
+        var claims = Roles.Expand(resolved).Select(r => new Claim(ClaimTypes.Role, r)).Prepend(new Claim(ClaimTypes.Name, name));
+        var identity = new ClaimsIdentity(claims, SchemeName);
+        return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), SchemeName));
     }
 }

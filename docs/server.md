@@ -21,6 +21,7 @@ export ConnectionStrings__Default="Host=localhost;Database=mrsecscan;Username=mr
 export MrSecScan__ApiKeys__0__Name=teamcity          # recorded as the actor in the audit trail
 export MrSecScan__ApiKeys__0__Sha256=$HASH
 export MrSecScan__ApiKeys__0__Role=triager         # viewer, triager or admin (default admin)
+# Configured keys keep working. An admin can also create keys with POST /api/api-keys; those are stored as hashes.
 
 dotnet run --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080
 ```
@@ -126,6 +127,7 @@ The OpenAPI document for those routes is at `GET /openapi/v1.json`. It needs no 
 | `GET /api/projects/{id}/metrics?days=`, `/notice`, `/evidence-pack` | Time-to-fix metrics, third-party notices, evidence pack zip; see [compliance-reports.md](compliance-reports.md) |
 | `GET /.well-known/security.txt` | RFC 9116 file (no key), see [portal.md](portal.md) |
 | `POST /api/projects/{id}/youtrack/sync` | Run the YouTrack sync now; returns created, linked, pulled, pushed and errors |
+| `GET /api/api-keys`, `POST /api/api-keys`, `POST /api/api-keys/{id}/revoke` | Admin only. Create stores a SHA-256 hash and returns the plaintext key once. List never returns the key or the hash. Revoke stops that database key. Keys in configuration are unchanged |
 
 ## Tests
 

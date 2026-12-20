@@ -11,10 +11,10 @@ CLI, the Rider plugin, scripts) keep using API keys on `/api`. The two never mix
 |---|---|
 | `viewer` | Read findings, reports and reporting-clock cases |
 | `triager` | Viewer, plus triage findings, upload scans, update reports, record submissions and close cases |
-| `admin` | Triager, plus integration settings (YouTrack per project) |
+| `admin` | Triager, plus integration settings (YouTrack per project) and API key management |
 
-Each role includes the ones above it in the table. On the API, GET and HEAD need `viewer`; everything else needs
-`triager`, and `PUT /api/projects/{id}/youtrack` needs `admin`.
+Each role includes the ones below it in the table. On the API, GET and HEAD need `viewer`; everything else needs
+`triager`. `PUT /api/projects/{id}/youtrack` and the API key routes (`GET`/`POST /api/api-keys`, `POST /api/api-keys/{id}/revoke`) need `admin`.
 
 ## Staff pages
 
@@ -64,9 +64,14 @@ Someone who signs in without any mapped value sees "No access". In Docker Compos
 
 ## API key roles
 
-Give each API key the least role it needs with `MrSecScan__ApiKeys__N__Role` (Helm: `apiKeys.roles`):
+Give each configured API key the least role it needs with `MrSecScan__ApiKeys__N__Role` (Helm: `apiKeys.roles`):
 `triager` for CI that uploads scans, `viewer` for read-only dashboards. A key with no role is `admin`, so keys
-configured before roles existed keep working.
+configured before roles existed keep working. Those configuration keys stay valid after database keys exist.
+
+An admin API key can create more keys with `POST /api/api-keys` (`{name, role}`). The response includes the
+plaintext key once. The database stores only the SHA-256 hash. `GET /api/api-keys` lists name, role and whether
+the key is revoked, and never returns the key or the hash. `POST /api/api-keys/{id}/revoke` stops a database key.
+If `role` is omitted, the new key is a `viewer`.
 
 ## Notes
 
