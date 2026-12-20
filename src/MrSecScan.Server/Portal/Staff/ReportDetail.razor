@@ -1,0 +1,120 @@
+@page "/staff/reports/{Id:guid}"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@inject ReportService Service
+
+<PageTitle>Report @_report?.TrackingId</PageTitle>
+
+@if (_report is null)
+{
+    <h1>Report not found</h1>
+}
+else
+{
+    <h1><code>@_report.TrackingId</code> @_report.Title</h1>
+    @if (_report.ReportedActivelyExploited)
+    {
+        <p class="error" role="alert">The reporter says this is being actively exploited. If you confirm it, open a
+            reporting-clock case: the CRA 24-hour early warning counts from when you became aware.</p>
+    }
+
+    <dl class="receipt">
+        <dt>Status</dt><dd id="report-status">@ReportStatuses.Label(_report.Status)</dd>
+        <dt>Product</dt><dd>@_report.AffectedProduct @_report.AffectedVersions</dd>
+        <dt>Reporter's severity</dt><dd>@_report.ReporterSeverity</dd>
+        <dt>Received</dt><dd>@Time(_report.ReceivedAt)</dd>
+        <dt>Reporter</dt><dd>@(_report.ReporterName ?? "anonymous") @_report.ReporterEmail @(_report.CreditAs is null ? null : $"(credit as {_report.CreditAs})")</dd>
+    </dl>
+    <h2>Description</h2>
+    <p class="note">@_report.Description</p>
+
+    @if (CanEdit)
+    {
+        <h2>Update</h2>
+        @if (_errors is not null)
+        {
+            <p class="error" role="alert">@string.Join(" ", _errors.Values.SelectMany(v => v))</p>
+        }
+        <EditForm Model="Form" FormName="update" OnSubmit="UpdateAsync" method="post">
+            <label for="status">Status</label>
+            <InputSelect id="status" @bind-Value="Form.Status">
+                @foreach (var s in ReportStatuses.All)
+                {
+                    <option value="@s">@ReportStatuses.Label(s)</option>
+                }
+            </InputSelect>
+            <label for="note">Message to the reporter (shown on their status page)</label>
+            <InputTextArea id="note" @bind-Value="Form.NoteToReporter" rows="4" maxlength="@ReportLimits.Note" />
+            <label for="internal">Internal note (never shown to the reporter)</label>
+            <InputTextArea id="internal" @bind-Value="Form.InternalNote" rows="3" maxlength="@ReportLimits.Note" />
+            <button type="submit">Save</button>
+        </EditForm>
+    }
+
+    <h2>History</h2>
+    <ul class="history">
+        @foreach (var e in _report.History)
+        {
+            <li>@Time(e.At) · @e.Actor · @(e.FromStatus is null ? "" : ReportStatuses.Label(e.FromStatus) + " → ")@ReportStatuses.Label(e.ToStatus)
+                @if (e.NoteToReporter is not null) { <br /><span>To reporter: @e.NoteToReporter</span> }
+                @if (e.InternalNote is not null) { <br /><span class="muted">Internal: @e.InternalNote</span> }
+            </li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "update", Name = "Form")]
+    private UpdateInput? Input { get; set; }
+
+    private UpdateInput Form => Input!;
+    private ReportDto? _report;
+    private Dictionary<string, string[]>? _errors;
+
+    private bool CanEdit => HttpContext?.User.IsInRole(Roles.Triager) == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _report = await Service.GetAsync(Id, default);
+        Input ??= new UpdateInput { Status = _report?.Status };
+    }
+
+    private async Task UpdateAsync()
+    {
+        if (!CanEdit || _report is null)
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status403Forbidden;
+            _errors = new() { ["role"] = ["You need the triager role to change reports."] };
+            return;
+        }
+
+        var result = await Service.UpdateAsync(Id, new ReportUpdateRequest(Form.Status, Form.NoteToReporter, Form.InternalNote, null),
+            HttpContext!.User.Identity?.Name ?? "unknown", default);
+        if (result.Errors.Count > 0)
+        {
+            HttpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _errors = result.Errors;
+            return;
+        }
+
+        _report = result.Report;
+        Input = new UpdateInput { Status = _report?.Status };
+    }
+
+    private static string Time(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm 'UTC'", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed class UpdateInput
+    {
+        public string? Status { get; set; }
+
+        public string? NoteToReporter { get; set; }
+
+        public string? InternalNote { get; set; }
+    }
+}

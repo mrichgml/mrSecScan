@@ -56,8 +56,8 @@ If `MrSecScan:Notifications:WebhookUrl` is set, each new report posts a `vulnera
 
 ## Exposing the portal safely
 
-Until staff sign-in (OIDC) lands, the `/api` paths use API keys only. Publish **only** the public paths to the
-internet and keep `/api` on the internal network. For example with nginx:
+The `/api` paths use API keys only. Publish **only** the public paths to the internet and keep `/api` (and, if you
+prefer, `/staff`) on the internal network. For example with nginx:
 
 ```nginx
 location = /.well-known/security.txt { proxy_pass http://mrsecscan:8080; }
@@ -82,7 +82,6 @@ the status label and `noteToReporter`; `internalNote` is never shown to them.
 
 ## Not done yet
 
-- Staff pages in the portal (sign-in with OIDC, report inbox, dashboards).
 - Email to reporters on status change (reporters check the status page for now).
 - Attachments (deliberately left out: they need malware scanning and storage outside PostgreSQL).
 - CRA Article 14 reporting clock for actively exploited vulnerabilities (next part of step 4).

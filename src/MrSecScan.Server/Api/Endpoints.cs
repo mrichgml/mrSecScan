@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
@@ -24,7 +25,7 @@ public static class Endpoints
             await db.Database.CanConnectAsync(ct).ConfigureAwait(false) ? Results.Ok(new { status = "ok" }) : Results.StatusCode(503))
             .AllowAnonymous();
 
-        var api = app.MapGroup("/api").RequireAuthorization();
+        var api = app.MapGroup("/api").RequireAuthorization(Policies.Api);
 
         api.MapGet("/projects", async (AppDbContext db, CancellationToken ct) =>
             await db.Projects.OrderBy(p => p.Name).Select(p => ToDto(p)).ToListAsync(ct).ConfigureAwait(false));
@@ -106,7 +107,7 @@ public static class Endpoints
             project.YouTrackMinSeverity = minSeverity;
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(project));
-        });
+        }).RequireAuthorization(Policies.ApiAdmin);
 
         api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, CancellationToken ct) =>
         {

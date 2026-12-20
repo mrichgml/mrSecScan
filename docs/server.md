@@ -2,7 +2,7 @@
 
 The server stores scan results and manages findings over time: which findings are new, which have been fixed, which came back, and what people decided about each one. It is an ASP.NET Core (.NET 10) API backed by PostgreSQL. The portal (step 4), Rider plugin and YouTrack sync (step 3) and the TeamCity runner all talk to this API.
 
-Status: first slice (API keys, upload, findings, triage). See [STATUS.md](../STATUS.md) for what is next and [ADR 0007](adr/0007-server-api-and-storage.md) for the design decisions.
+Status: API keys with roles for machines, OIDC sign-in for people ([staff-sign-in.md](staff-sign-in.md)), upload, findings, triage, portal, reporting clock. See [STATUS.md](../STATUS.md) for what is next and [ADR 0007](adr/0007-server-api-and-storage.md) for the design decisions.
 
 ## Running it
 
@@ -20,6 +20,7 @@ HASH=$(printf '%s' "$KEY" | sha256sum | cut -d' ' -f1)
 export ConnectionStrings__Default="Host=localhost;Database=mrsecscan;Username=mrsecscan;Password=..."
 export MrSecScan__ApiKeys__0__Name=teamcity          # recorded as the actor in the audit trail
 export MrSecScan__ApiKeys__0__Sha256=$HASH
+export MrSecScan__ApiKeys__0__Role=triager         # viewer, triager or admin (default admin)
 
 dotnet run --project src/MrSecScan.Server -- --urls http://127.0.0.1:5080
 ```
@@ -99,7 +100,7 @@ review meeting. `POST /api/accepted-risks/check` runs the job now.
 
 ## API
 
-All `/api` routes need the `X-Api-Key` header.
+All `/api` routes need the `X-Api-Key` header. GET and HEAD need the key's role to be at least `viewer`, other methods `triager`, and the YouTrack settings `admin` (see [staff-sign-in.md](staff-sign-in.md)).
 
 | Method and path | Purpose |
 |---|---|

@@ -1,0 +1,42 @@
+@page "/staff/reports"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@inject ReportService Service
+
+<PageTitle>Vulnerability reports</PageTitle>
+
+<h1>Vulnerability reports</h1>
+<p><a href="staff/reports">Open</a> · <a href="staff/reports?status=all">All</a></p>
+
+@if (_reports.Count == 0)
+{
+    <p>No reports.</p>
+}
+else
+{
+    <table>
+        <thead><tr><th>Report</th><th>Product</th><th>Reporter's severity</th><th>Status</th><th>Received (UTC)</th></tr></thead>
+        <tbody>
+            @foreach (var r in _reports)
+            {
+                <tr>
+                    <td><a href="staff/reports/@r.Id">@r.TrackingId</a> @r.Title @if (r.ReportedActivelyExploited) { <strong class="error">exploited</strong> }</td>
+                    <td>@r.AffectedProduct</td>
+                    <td>@r.ReporterSeverity</td>
+                    <td>@ReportStatuses.Label(r.Status)</td>
+                    <td>@r.ReceivedAt.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    [SupplyParameterFromQuery]
+    private string? Status { get; set; }
+
+    private List<ReportSummaryDto> _reports = [];
+
+    protected override async Task OnInitializedAsync()
+        => _reports = await Service.ListAsync(Status == "all" ? null : "open", default);
+}

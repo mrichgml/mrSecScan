@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using MrSecScan.Server.Auth;
 using MrSecScan.Server.Data;
 using MrSecScan.Server.Notifications;
 
@@ -56,28 +57,13 @@ public static partial class RegulatoryEndpoints
 {
     public static void MapRegulatory(this IEndpointRouteBuilder app)
     {
-        var api = app.MapGroup("/api/regulatory-cases").RequireAuthorization();
+        var api = app.MapGroup("/api/regulatory-cases").RequireAuthorization(Policies.Api);
 
-        api.MapGet("/", async (bool? open, AppDbContext db, TimeProvider clock, IOptionsMonitor<ReportingClockOptions> options, CancellationToken ct) =>
-        {
-            var query = db.RegulatoryCases.AsNoTracking();
-            if (open ?? true)
-            {
-                query = query.Where(c => c.ClosedAt == null);
-            }
-
-            var now = clock.GetUtcNow();
-            var warn = options.CurrentValue.WarnBefore;
-            var cases = await query.OrderByDescending(c => c.AwareAt).Take(500).ToListAsync(ct).ConfigureAwait(false);
-            return cases
-                .Select(c => new CaseSummaryDto(c.Id, c.Kind, c.Regime, c.Title, c.ProductName, c.AwareAt, ReportingClock.Next(c, now, warn), c.ClosedAt))
-                .OrderBy(s => s.ClosedAt is not null)
-                .ThenBy(s => s.Next?.DueAt ?? DateTimeOffset.MaxValue)
-                .ToList();
-        });
+        api.MapGet("/", async (bool? open, RegulatoryCaseService cases, CancellationToken ct) =>
+            await cases.ListAsync(open ?? true, ct).ConfigureAwait(false));
 
         api.MapPost("/", async (CreateCaseRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, WebhookNotifier notifier,
-            IOptionsMonitor<ReportingClockOptions> options, ILoggerFactory loggers, CancellationToken ct) =>
+            RegulatoryCaseService cases, ILoggerFactory loggers, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow();
             var errors = new Dictionary<string, string[]>();
@@ -159,14 +145,14 @@ public static partial class RegulatoryEndpoints
                 LogWebhookFailed(loggers.CreateLogger("MrSecScan.Regulatory"), ex, c.Id);
             }
 
-            return Results.Created($"/api/regulatory-cases/{c.Id}", await LoadAsync(db, c.Id, now, options.CurrentValue.WarnBefore, ct).ConfigureAwait(false));
+            return Results.Created($"/api/regulatory-cases/{c.Id}", await cases.GetAsync(c.Id, ct).ConfigureAwait(false));
         });
 
-        api.MapGet("/{id:guid}", async (Guid id, AppDbContext db, TimeProvider clock, IOptionsMonitor<ReportingClockOptions> options, CancellationToken ct) =>
-            await LoadAsync(db, id, clock.GetUtcNow(), options.CurrentValue.WarnBefore, ct).ConfigureAwait(false) is { } dto ? Results.Ok(dto) : Results.NotFound());
+        api.MapGet("/{id:guid}", async (Guid id, RegulatoryCaseService cases, CancellationToken ct) =>
+            await cases.GetAsync(id, ct).ConfigureAwait(false) is { } dto ? Results.Ok(dto) : Results.NotFound());
 
         api.MapPatch("/{id:guid}", async (Guid id, CaseFields request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock,
-            IOptionsMonitor<ReportingClockOptions> options, CancellationToken ct) =>
+            RegulatoryCaseService cases, CancellationToken ct) =>
         {
             var c = await db.RegulatoryCases.FindAsync([id], ct).ConfigureAwait(false);
             if (c is null)
@@ -202,61 +188,11 @@ public static partial class RegulatoryEndpoints
                 await db.SaveChangesAsync(ct).ConfigureAwait(false);
             }
 
-            return Results.Ok(await LoadAsync(db, id, now, options.CurrentValue.WarnBefore, ct).ConfigureAwait(false));
+            return Results.Ok(await cases.GetAsync(id, ct).ConfigureAwait(false));
         });
 
-        api.MapPost("/{id:guid}/submissions", async (Guid id, SubmissionRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock,
-            IOptionsMonitor<ReportingClockOptions> options, CancellationToken ct) =>
-        {
-            var c = await db.RegulatoryCases.FindAsync([id], ct).ConfigureAwait(false);
-            if (c is null)
-            {
-                return Results.NotFound();
-            }
-
-            var now = clock.GetUtcNow();
-            var at = request.At ?? now;
-            var errors = new Dictionary<string, string[]>();
-            if (request.Stage is null || !ReportStages.All.Contains(request.Stage))
-            {
-                errors["stage"] = [$"Stage must be one of: {string.Join(", ", ReportStages.All)}."];
-            }
-            else if (ReportingClock.SubmittedAt(c, request.Stage) is not null)
-            {
-                errors["stage"] = ["This stage is already recorded."];
-            }
-
-            if (at > now + TimeSpan.FromMinutes(5) || at < c.AwareAt)
-            {
-                errors["at"] = ["The time must be between becoming aware and now."];
-            }
-
-            if (request.Reference?.Length > CaseLimits.ShortText || request.Note?.Length > CaseLimits.LongText)
-            {
-                errors["reference"] = ["Reference or note too long."];
-            }
-
-            if (errors.Count > 0)
-            {
-                return Results.ValidationProblem(errors);
-            }
-
-            switch (request.Stage)
-            {
-                case ReportStages.EarlyWarning: c.EarlyWarningSubmittedAt = at; break;
-                case ReportStages.Notification: c.NotificationSubmittedAt = at; break;
-                case ReportStages.FinalReport: c.FinalReportSubmittedAt = at; break;
-                default: c.UsersInformedAt = at; break;
-            }
-
-            c.AuthorityReference ??= Clean(request.Reference);
-            c.UpdatedAt = now;
-            var due = ReportingClock.DueAt(c, request.Stage!);
-            var note = due is { } d && at > d ? $"Late by {(at - d).TotalHours:0.#} hours. {request.Note}".Trim() : Clean(request.Note);
-            db.RegulatoryCaseEvents.Add(new RegulatoryCaseEvent { CaseId = c.Id, Action = "submitted", Stage = request.Stage, Actor = Actor(user), Note = note, At = now });
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Results.Ok(await LoadAsync(db, id, now, options.CurrentValue.WarnBefore, ct).ConfigureAwait(false));
-        });
+        api.MapPost("/{id:guid}/submissions", async (Guid id, SubmissionRequest request, RegulatoryCaseService cases, ClaimsPrincipal user, CancellationToken ct) =>
+            ToResult(await cases.SubmitAsync(id, request, Actor(user), ct).ConfigureAwait(false)));
 
         api.MapGet("/{id:guid}/draft", async (Guid id, string? stage, AppDbContext db, CancellationToken ct) =>
         {
@@ -271,45 +207,14 @@ public static partial class RegulatoryEndpoints
                 : Results.ValidationProblem(new Dictionary<string, string[]> { ["stage"] = [$"Stage must be one of: {string.Join(", ", ReportStages.All)}."] });
         });
 
-        api.MapPost("/{id:guid}/close", async (Guid id, CloseCaseRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock,
-            IOptionsMonitor<ReportingClockOptions> options, CancellationToken ct) =>
-        {
-            var c = await db.RegulatoryCases.FindAsync([id], ct).ConfigureAwait(false);
-            if (c is null)
-            {
-                return Results.NotFound();
-            }
-
-            if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Length > CaseLimits.LongText || c.ClosedAt is not null)
-            {
-                return Results.ValidationProblem(new Dictionary<string, string[]> { ["reason"] = ["A reason is required, and the case must be open."] });
-            }
-
-            var now = clock.GetUtcNow();
-            c.ClosedAt = now;
-            c.CloseReason = request.Reason.Trim();
-            c.UpdatedAt = now;
-            db.RegulatoryCaseEvents.Add(new RegulatoryCaseEvent { CaseId = c.Id, Action = "closed", Actor = Actor(user), Note = c.CloseReason, At = now });
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Results.Ok(await LoadAsync(db, id, now, options.CurrentValue.WarnBefore, ct).ConfigureAwait(false));
-        });
+        api.MapPost("/{id:guid}/close", async (Guid id, CloseCaseRequest request, RegulatoryCaseService cases, ClaimsPrincipal user, CancellationToken ct) =>
+            ToResult(await cases.CloseAsync(id, request.Reason, Actor(user), ct).ConfigureAwait(false)));
 
         api.MapPost("/check", async (ReportingClockService service, CancellationToken ct) => await service.RunAsync(ct).ConfigureAwait(false));
     }
 
-    private static async Task<CaseDto?> LoadAsync(AppDbContext db, Guid id, DateTimeOffset now, TimeSpan warnBefore, CancellationToken ct)
-    {
-        var c = await db.RegulatoryCases.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct).ConfigureAwait(false);
-        if (c is null)
-        {
-            return null;
-        }
-
-        var history = await db.RegulatoryCaseEvents.Where(e => e.CaseId == id).OrderBy(e => e.At).ThenBy(e => e.Id)
-            .Select(e => new CaseEventDto(e.Action, e.Stage, e.Actor, e.Note, e.At)).ToListAsync(ct).ConfigureAwait(false);
-        var stages = ReportingClock.EvaluateAll(c, now, warnBefore);
-        return new CaseDto(c, stages, c.ClosedAt is null ? ReportingClock.Next(c, now, warnBefore) : null, history);
-    }
+    private static IResult ToResult(CaseChangeResult result)
+        => result.NotFound ? Results.NotFound() : result.Errors.Count > 0 ? Results.ValidationProblem(result.Errors) : Results.Ok(result.Case);
 
     /// <summary>Copies non-null fields onto the case, validating them. Returns the names of changed fields.</summary>
     private static async Task<List<string>> ApplyAsync(RegulatoryCase c, CaseFields f, AppDbContext db, DateTimeOffset now, Dictionary<string, string[]> errors, CancellationToken ct)

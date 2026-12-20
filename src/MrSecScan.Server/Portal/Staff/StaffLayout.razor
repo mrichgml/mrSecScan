@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+@inject IOptions<PortalOptions> Options
+
+<header class="wide">
+    <a class="brand" href="staff">@Options.Value.OrganisationName security team</a>
+    <nav>
+        <a href="staff">Dashboard</a>
+        <a href="staff/reports">Reports</a>
+        <a href="staff/cases">Reporting clock</a>
+        @if (HttpContext?.User.Identity?.IsAuthenticated == true)
+        {
+            <form method="post" action="staff/signout" class="inline">
+                <AntiforgeryToken />
+                <span class="muted">@HttpContext.User.Identity.Name</span>
+                <button type="submit" class="link">Sign out</button>
+            </form>
+        }
+    </nav>
+</header>
+<main class="wide">
+    @Body
+</main>
+<footer class="wide">
+    <p>mrSecScan staff area. Changes are recorded with your name.</p>
+</footer>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+}

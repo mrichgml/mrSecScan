@@ -33,6 +33,21 @@ apiKeys:
   existingSecret: ""
   # Owner names to read from the Secret (one entry per key).
   names: []
+  # Optional role per key name: viewer, triager or admin (default admin). For example: { teamcity: triager }
+  roles: {}
+
+# Staff sign-in to the portal through your OpenID Connect provider (docs/staff-sign-in.md). Leave authority empty to
+# turn the staff pages off. Map the provider's group or role claim values to mrSecScan roles.
+oidc:
+  authority: ""          # e.g. https://keycloak.example.com/realms/acme
+  clientId: ""
+  clientSecret:
+    existingSecret: ""   # Secret holding the client secret (confidential clients only)
+    key: client-secret
+  roleClaimType: roles
+  adminValues: []
+  triagerValues: []
+  viewerValues: []
 
 # Development only: a single-replica PostgreSQL inside the release (no backups, no HA).
 devPostgres:

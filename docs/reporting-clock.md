@@ -67,7 +67,7 @@ check at once.
 
 ## Not done yet
 
-- Staff portal pages for cases (needs OIDC sign-in).
+- Opening and editing cases from the staff pages (they show cases, drafts, submissions and closing; opening and editing is API-only for now).
 - Suggest a case automatically when a dependency finding is in the CISA KEV list or a portal report is marked as
   exploited and accepted.
 - Submit through the SRP API once ENISA offers one; intermediate reports on request (Art. 14(4)).

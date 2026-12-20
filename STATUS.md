@@ -6,7 +6,7 @@ Last updated: 2026-12-20 by Claude (Opus 5.5), project thread "Build SAST, SBOM 
 
 ## Current phase
 
-**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). In review: CRA/NIS2 reporting clock (PR 16, ADR 0016). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
+**Step 4 of 4: Portal and reporting** — in progress. Done: public vulnerability report portal + security.txt (PR 15, ADR 0015). Done: CRA/NIS2 reporting clock (PR 16, ADR 0016). In review: staff sign-in with OIDC, roles and staff pages (PR 17, ADR 0017). Step 3 (triage, YouTrack, Rider) is feature-complete with PR 14. Step 2 (core scanning service) is feature-complete; its open backlog items stay listed below.
 Step 1 (foundation and compliance map) is complete.
 Done on main: .NET solution, core model, fingerprinting, SARIF writer, C++ engines, CLI, tests, build CI (PR 1).
 Done on main: C# scanning (PR 2).
@@ -89,7 +89,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Licence compatibility analysis (e.g. Apache-2.0 into GPL-2.0-only) and NOTICE/attribution file generation (step 4).
 - [x] Server API + PostgreSQL schema (`src/MrSecScan.Server`, EF Core 10 + Npgsql, migrations at start-up): projects, scans (SARIF/SBOM stored as jsonb), findings keyed by fingerprint, append-only triage history. Default-branch scans mark fixed/reopened (only for engines that ran); branch scans never fix. Triage API with reason/expiry rules. API-key auth (SHA-256 hashes in config). ADR 0007, `docs/server.md`.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
-- [ ] OIDC sign-in for people + per-project roles (API keys are interim; any key can read/triage every project).
+- [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
 - [ ] API key management (create/revoke via API with hashed storage in DB) instead of config only.
 - [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
@@ -132,7 +132,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Public vulnerability report portal (ADR 0015, `docs/portal.md`): Blazor static SSR pages in the server (report form, status check with tracking id + secret code, disclosure policy), `/.well-known/security.txt` (RFC 9116), honeypot, per-address rate limit, anti-forgery, strict CSP; reports API for the security team with audited status changes and notes; webhook on new reports. Migration `DisclosureReports`. Checked in Chromium with Playwright.
 - [x] Reporting clock (ADR 0016, `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory`): cases for actively exploited vulnerabilities and severe incidents (CRA Art. 14) and significant incidents (NIS2 Art. 23); deadlines computed from the became-aware time (24 h, 72 h, 14 days after fix / 1 month after notification); plain-text drafts per stage plus a user notice; submissions recorded with SRP reference and lateness; due-soon and overdue webhook alerts once per stage; case can start from a portal report. Migration `RegulatoryCases`.
 - [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
-- [ ] Staff portal: OIDC sign-in, per-project roles, report inbox, findings dashboards (interactive server rendering only behind sign-in).
+- [x] Staff sign-in (ADR 0017, `docs/staff-sign-in.md`): OIDC code flow + PKCE for people (cookie limited to `/staff`), three global roles (viewer, triager, admin) mapped from provider claims, API keys get a role (unset = admin), API policy GET=viewer / other=triager / YouTrack settings=admin. Staff pages: dashboard (cases, reports, open findings per project), report inbox with update form, reporting-clock cases with drafts, submissions and closing. Tests run the full code flow against an in-process fake provider (6 new tests; 231 pass locally).
+- [ ] Per-project roles; open/edit cases and triage findings from the staff pages; findings browser; turn a report into a case with one click.
 - [ ] Reports: compliance evidence pack (SBOM, VEX, policy, triage history), NOTICE/attribution generation, time-to-fix metrics.
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
@@ -146,7 +147,7 @@ See `docs/roadmap.md`.
 
 ## Known risks and gaps
 
-- Server auth is API keys only (ADR 0007) — do not expose the server to untrusted networks until OIDC and roles land.
+- Roles are global (no per-project access control yet). Expose only the public portal paths to the internet (docs/portal.md).
 - C++ depth vs Coverity (inter-procedural analysis) — mitigated by Clang SA, CodeChecker CTU later.
 - No open equivalent of Black Duck snippet knowledge base — ScanCode file-level detection only.
 - F# security analysis is thin.
@@ -156,6 +157,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Staff sign-in (ADR 0017). Added Microsoft.AspNetCore.Authentication.OpenIdConnect 10.0.16 (MIT); pinned Microsoft.Bcl.Cryptography 10.0.16 because IdentityModel 8.19.2 pulls the vulnerable 10.0.2 (NU1903 breaks the build). Refactored report and case logic into `ReportService`/`RegulatoryCaseService` so API and pages share it. Helm chart changes (apiKeys.roles, oidc) not linted locally: helm download is blocked in the sandbox; CI lints and installs the chart.
 
 - **2026-12-20** — CRA/NIS2 reporting clock (ADR 0016). Deadlines checked against the Commission's CRA reporting page and the ENISA SRP FAQ (SRP live since 2026-09-11; web form only, no API; its 72 h counter currently starts 48 h after the early warning, so mrSecScan counts from awareness). 7 new tests.
 

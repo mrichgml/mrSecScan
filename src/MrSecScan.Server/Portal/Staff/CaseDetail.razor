@@ -1,0 +1,191 @@
+@page "/staff/cases/{Id:guid}"
+@attribute [Authorize(Policy = Policies.StaffViewer)]
+@layout StaffLayout
+@inject RegulatoryCaseService Service
+
+<PageTitle>@(_case?.Case.Title ?? "Case")</PageTitle>
+
+@if (_case is null)
+{
+    <h1>Case not found</h1>
+}
+else
+{
+    var c = _case.Case;
+    <h1>@c.Title</h1>
+    <p class="muted">@(c.Regime.ToUpperInvariant()) · @CaseKinds.Label(c.Kind) · @c.ProductName @c.ProductVersions @(c.CveId) · became aware @Time(c.AwareAt)
+        @if (c.ClosedAt is not null) { <strong> · closed @Time(c.ClosedAt.Value): @c.CloseReason</strong> }</p>
+
+    @if (_errors is not null)
+    {
+        <p class="error" role="alert">@string.Join(" ", _errors.Values.SelectMany(v => v))</p>
+    }
+
+    <table id="stages">
+        <thead><tr><th>Stage</th><th>Due (UTC)</th><th>Submitted (UTC)</th><th>State</th><th>Draft</th></tr></thead>
+        <tbody>
+            @foreach (var s in _case.Stages)
+            {
+                <tr class="@s.State">
+                    <td>@ReportStages.Label(s.Stage)</td>
+                    <td>@(s.DueAt is { } d ? Time(d) : "not started")</td>
+                    <td>@(s.SubmittedAt is { } t ? Time(t) : "—")</td>
+                    <td>@s.State.Replace('_', ' ')</td>
+                    <td><a href="staff/cases/@c.Id?draft=@s.Stage">show</a></td>
+                </tr>
+            }
+            <tr>
+                <td>Users informed</td><td>without undue delay</td><td>@(c.UsersInformedAt is { } u ? Time(u) : "—")</td><td></td>
+                <td><a href="staff/cases/@c.Id?draft=@ReportStages.UsersInformed">show</a></td>
+            </tr>
+        </tbody>
+    </table>
+    @if (c.AuthorityReference is not null)
+    {
+        <p>Authority reference: <code>@c.AuthorityReference</code></p>
+    }
+
+    @if (Draft is not null && ReportStages.All.Contains(Draft))
+    {
+        <h2>Draft: @ReportStages.Label(Draft)</h2>
+        <p class="muted">Copy this into the ENISA Single Reporting Platform (or your NIS2 authority's form). Fill in anything marked [to be completed] in the case first.</p>
+        <pre id="draft">@RegulatoryDrafts.Build(c, Draft)</pre>
+    }
+
+    @if (CanEdit && c.ClosedAt is null)
+    {
+        <h2>Record a submission</h2>
+        <EditForm Model="Submission" FormName="submit" OnSubmit="SubmitAsync" method="post">
+            <label for="stage">Stage</label>
+            <InputSelect id="stage" @bind-Value="Submission.Stage">
+                @foreach (var s in ReportStages.All.Where(s => ReportingClock.SubmittedAt(c, s) is null))
+                {
+                    <option value="@s">@ReportStages.Label(s)</option>
+                }
+            </InputSelect>
+            <label for="reference">Reference from the platform (optional)</label>
+            <InputText id="reference" @bind-Value="Submission.Reference" maxlength="@CaseLimits.ShortText" />
+            <label for="submission-note">Note (optional)</label>
+            <InputTextArea id="submission-note" @bind-Value="Submission.Note" rows="2" maxlength="@CaseLimits.LongText" />
+            <button type="submit">Record as submitted now</button>
+        </EditForm>
+
+        <h2>Close the case</h2>
+        <EditForm Model="Closing" FormName="close" OnSubmit="CloseAsync" method="post">
+            <label for="reason">Reason</label>
+            <InputText id="reason" @bind-Value="Closing.Reason" maxlength="@CaseLimits.ShortText" required />
+            <button type="submit">Close</button>
+        </EditForm>
+    }
+
+    <h2>Details</h2>
+    <dl class="receipt">
+        <dt>What happened</dt><dd class="note">@(c.Details ?? "—")</dd>
+        <dt>Severity and impact</dt><dd class="note">@(c.SeverityAndImpact ?? "—")</dd>
+        <dt>Mitigations for users</dt><dd class="note">@(c.Mitigations ?? "—")</dd>
+        <dt>Corrective measure</dt><dd class="note">@(c.CorrectiveMeasure ?? "—") @(c.CorrectiveMeasureAvailableAt is { } f ? $"(available {Time(f)})" : null)</dd>
+    </dl>
+    <p class="muted">Edit these through the API (<code>PATCH /api/regulatory-cases/@c.Id</code>).</p>
+
+    <h2>History</h2>
+    <ul class="history">
+        @foreach (var e in _case.History)
+        {
+            <li>@Time(e.At) · @e.Actor · @e.Action @(e.Stage is null ? null : ReportStages.Label(e.Stage).ToLowerInvariant()) @if (e.Note is not null) { <br /><span class="muted">@e.Note</span> }</li>
+        }
+    </ul>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery]
+    private string? Draft { get; set; }
+
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+
+    [SupplyParameterFromForm(FormName = "submit", Name = "Submission")]
+    private SubmissionInput? SubmissionForm { get; set; }
+
+    [SupplyParameterFromForm(FormName = "close", Name = "Closing")]
+    private CloseInput? CloseForm { get; set; }
+
+    private SubmissionInput Submission => SubmissionForm!;
+    private CloseInput Closing => CloseForm!;
+    private CaseDto? _case;
+    private Dictionary<string, string[]>? _errors;
+
+    private bool CanEdit => HttpContext?.User.IsInRole(Roles.Triager) == true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _case = await Service.GetAsync(Id, default);
+        SubmissionForm ??= new SubmissionInput();
+        CloseForm ??= new CloseInput();
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (Denied())
+        {
+            return;
+        }
+
+        Apply(await Service.SubmitAsync(Id, new SubmissionRequest(Submission.Stage, null, Submission.Reference, Submission.Note), Actor, default));
+        SubmissionForm = new SubmissionInput();
+    }
+
+    private async Task CloseAsync()
+    {
+        if (Denied())
+        {
+            return;
+        }
+
+        Apply(await Service.CloseAsync(Id, Closing.Reason, Actor, default));
+    }
+
+    private string Actor => HttpContext?.User.Identity?.Name ?? "unknown";
+
+    private bool Denied()
+    {
+        if (CanEdit)
+        {
+            return false;
+        }
+
+        HttpContext!.Response.StatusCode = StatusCodes.Status403Forbidden;
+        _errors = new() { ["role"] = ["You need the triager role to change cases."] };
+        return true;
+    }
+
+    private void Apply(CaseChangeResult result)
+    {
+        if (result.Errors.Count > 0)
+        {
+            HttpContext!.Response.StatusCode = StatusCodes.Status400BadRequest;
+            _errors = result.Errors;
+            return;
+        }
+
+        _case = result.Case;
+    }
+
+    private static string Time(DateTimeOffset t) => t.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed class SubmissionInput
+    {
+        public string? Stage { get; set; }
+
+        public string? Reference { get; set; }
+
+        public string? Note { get; set; }
+    }
+
+    private sealed class CloseInput
+    {
+        public string? Reason { get; set; }
+    }
+}
