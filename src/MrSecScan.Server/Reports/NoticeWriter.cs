@@ -58,7 +58,7 @@ public static class NoticeWriter
         foreach (var group in components.GroupBy(c => c.Licence)
             .OrderBy(g => g.Key == UnknownLicence ? 1 : 0).ThenBy(g => g.Key, StringComparer.Ordinal))
         {
-            sb.Append('\n').Append(new string('=', 72)).Append('\n').Append(group.Key).Append('\n').Append(new string('=', 72)).Append('\n');
+            sb.Append('\n').Append('=', 72).Append('\n').Append(group.Key).Append('\n').Append('=', 72).Append('\n');
             if (group.Key == UnknownLicence)
             {
                 sb.Append("Check these before distributing: their licence could not be determined.\n");
