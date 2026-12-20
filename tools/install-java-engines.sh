@@ -8,11 +8,30 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 tools="${MRSECSCAN_TOOLS:-$HOME/.mrsecscan/tools}"
 mkdir -p "$tools/bin"
 
+# Full plugin coordinates, so Maven does not have to resolve the "dependency:" prefix from repository metadata
+# (that lookup hung for ~45 minutes and then failed in CI image builds on 2026-12-20).
+dependency_plugin="org.apache.maven.plugins:maven-dependency-plugin:3.11.0"
+# Retry flaky downloads and drop idle pooled connections instead of waiting on them.
+maven_net_opts=(-Dmaven.wagon.http.retryHandler.count=3 -Dmaven.wagon.httpconnectionManager.ttlSeconds=25)
+# Give up on a hung attempt after 10 minutes where coreutils timeout exists (Linux, CI, the scanner image).
+limit=()
+command -v timeout > /dev/null && limit=(timeout 600)
+
 for tool in spotbugs pmd; do
-  rm -rf "$tools/java/$tool"
-  mkdir -p "$tools/java/$tool"
-  mvn -B -q -f "$here/java/$tool/pom.xml" dependency:copy-dependencies \
-    -DoutputDirectory="$tools/java/$tool" -DincludeScope=runtime
+  for attempt in 1 2 3; do
+    rm -rf "$tools/java/$tool"
+    mkdir -p "$tools/java/$tool"
+    if "${limit[@]}" mvn -B -q "${maven_net_opts[@]}" -f "$here/java/$tool/pom.xml" "$dependency_plugin:copy-dependencies" \
+      -DoutputDirectory="$tools/java/$tool" -DincludeScope=runtime; then
+      break
+    fi
+    if [ "$attempt" = 3 ]; then
+      echo "Could not download $tool from Maven Central after 3 attempts." >&2
+      exit 1
+    fi
+    echo "Maven download of $tool failed (attempt $attempt); retrying in 20 s." >&2
+    sleep 20
+  done
 done
 
 fsb="$(ls "$tools"/java/spotbugs/findsecbugs-plugin-*.jar)"
