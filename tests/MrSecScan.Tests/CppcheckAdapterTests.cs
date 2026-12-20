@@ -59,4 +59,11 @@ public class CppcheckAdapterTests
     [Fact]
     public void Returns_empty_when_no_xml() =>
         Assert.Empty(CppcheckAdapter.Parse("cppcheck: error: no files", Context));
+
+    [Fact]
+    public void Passes_scan_files_relative_to_the_root()
+    {
+        var root = OperatingSystem.IsWindows() ? @"C:\repo" : "/repo";
+        Assert.Equal("src/buffers.cpp", CppcheckAdapter.RelativeFile(root, Path.Combine(root, "src", "buffers.cpp")));
+    }
 }

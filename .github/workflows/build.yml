@@ -235,7 +235,10 @@ jobs:
         run: |
           clang-tidy --version
           gcc -dumpmachine
-          if (Get-Command cppcheck -ErrorAction SilentlyContinue) { cppcheck --version } else { "cppcheck is not installed" }
+          if (Get-Command cppcheck -ErrorAction SilentlyContinue) {
+            Get-Command cppcheck | Format-List Name, Source
+            cppcheck --version
+          } else { "cppcheck is not installed" }
 
       - name: Test
         run: dotnet test tests/MrSecScan.Tests -c Release --no-restore --logger "trx;LogFileName=windows-results.trx"

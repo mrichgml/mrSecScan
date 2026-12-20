@@ -53,19 +53,32 @@ public sealed class CppcheckAdapter(IProcessRunner runner) : IEngineAdapter
                 warnings.Add("No C/C++ source files found.");
             }
 
-            invocations = CppSources.Batches(files, BatchSize).Select(batch => (IReadOnlyList<string>)[.. baseArguments, .. batch]);
+            // Relative paths: the working directory is the scan root. Cppcheck on Windows
+            // reports "could not find or open" for some absolute paths and exits 1, with the
+            // message on stdout and an empty XML stream.
+            invocations = CppSources.Batches(files, BatchSize).Select(batch =>
+                (IReadOnlyList<string>)[.. baseArguments, .. batch.Select(file => RelativeFile(context.Root, file))]);
         }
 
         foreach (var arguments in invocations)
         {
             var result = await runner.RunAsync(executable, arguments, context.Root, cancellationToken).ConfigureAwait(false);
+            // Cppcheck writes the XML report to stderr. Command-line errors go to stdout.
+            var xml = result.StandardError.Contains("<?xml", StringComparison.Ordinal) ? result.StandardError : result.StandardOutput;
+            var parsed = Parse(xml, context);
+            findings.AddRange(parsed);
             if (result.ExitCode != 0)
             {
-                warnings.Add($"cppcheck exited with code {result.ExitCode}.");
-            }
+                var detail = FirstLine(result.StandardOutput);
+                if (detail.Length == 0)
+                {
+                    detail = FirstLine(result.StandardError);
+                }
 
-            // Cppcheck writes the XML report to stderr.
-            findings.AddRange(Parse(result.StandardError, context));
+                warnings.Add(detail.Length == 0
+                    ? $"cppcheck exited with code {result.ExitCode}."
+                    : $"cppcheck exited with code {result.ExitCode}: {detail}");
+            }
         }
 
         return new EngineRun(Name, version, findings, warnings, stopwatch.Elapsed);
@@ -113,6 +126,18 @@ public sealed class CppcheckAdapter(IProcessRunner runner) : IEngineAdapter
         }
 
         return findings;
+    }
+
+    internal static string RelativeFile(string root, string file)
+    {
+        var relative = Path.GetRelativePath(root, file);
+        return relative.Replace('\\', '/');
+    }
+
+    private static string FirstLine(string text)
+    {
+        var line = text.Split('\n', 2)[0].Trim();
+        return line.StartsWith("<?xml", StringComparison.Ordinal) ? string.Empty : line;
     }
 
     internal static Severity MapSeverity(string severity) => severity switch
