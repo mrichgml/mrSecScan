@@ -9,8 +9,46 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # A new push to a pull request cancels the run for the previous push.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Decides which jobs a pull request needs, from the files it changes. Pushes to main and manual runs build everything.
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      rider: ${{ steps.filter.outputs.rider }}
+      vs: ${{ steps.filter.outputs.vs }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "core=true" >> "$GITHUB_OUTPUT"; echo "rider=true" >> "$GITHUB_OUTPUT"; echo "vs=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files="$(git diff --name-only "$BASE...$HEAD")"
+          printf '%s\n' "$files"
+          has() { printf '%s\n' "$files" | grep -qE "$1" && echo true || echo false; }
+          # Core: anything except docs, Markdown, the IDE plugins and deployment files.
+          core=$(printf '%s\n' "$files" | grep -vqE '^(docs/|plugins/|deploy/)|\.md$' && echo true || echo false)
+          # The VS core library and its tests are in src/ and tests/, so they also count as core.
+          echo "core=$core" >> "$GITHUB_OUTPUT"
+          echo "rider=$(has '^plugins/rider/|^\.github/workflows/build\.yml$')" >> "$GITHUB_OUTPUT"
+          echo "vs=$(has '^plugins/visualstudio/|^src/MrSecScan\.VisualStudio\.Core/|^tests/MrSecScan\.VisualStudio\.Core\.Tests/|^\.github/workflows/build\.yml$')" >> "$GITHUB_OUTPUT"
+
   build-test:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-24.04
     services:
       postgres:
@@ -164,6 +202,8 @@ jobs:
             tests/**/TestResults/*.trx
 
   rider-plugin:
+    needs: changes
+    if: needs.changes.outputs.rider == 'true'
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -197,6 +237,8 @@ jobs:
           path: plugins/rider/build/distributions/*.zip
 
   visual-studio-extension:
+    needs: changes
+    if: needs.changes.outputs.vs == 'true'
     # Builds the VSIX with MSBuild from the Visual Studio on the runner (the VS SDK packaging targets need Windows).
     runs-on: windows-2025
     steps:

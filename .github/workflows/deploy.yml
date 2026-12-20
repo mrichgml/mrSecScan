@@ -5,10 +5,25 @@ on:
   push:
     branches: [main]
   pull_request:
+    # Images are built from src, rules and tools; skip PRs that change none of these or the deployment files.
+    paths:
+      - "deploy/**"
+      - "src/**"
+      - "rules/**"
+      - "tools/**"
+      - "Directory.Build.props"
+      - "*.slnx"
+      - "dotnet-tools.json"
+      - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  # A new push to a pull request cancels the run for the previous push.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   compose:

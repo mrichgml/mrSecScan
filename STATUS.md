@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), IDE triage justification and filters (`cursor/ide-triage`).
+Last updated: 2026-12-20 by Claude (Opus 5.5), CI usage trim after the repository went public (`ci/trim-actions-usage`).
 
 ## Current phase
 
@@ -63,7 +63,11 @@ In review: VEX justification in the Rider and Visual Studio triage forms, and se
 
 ## Owner actions pending
 
-- Private vulnerability reporting: owner approved turning it on (2026-12-19), but agents cannot change this setting via the API proxy, and GitHub only offers it on **public** repos. Enable it in Settings → Security when the repo is made public. Until then SECURITY.md's reporting route does not work.
+- The repository is **public** since 2026-12-20 (history checked first: no secrets or personal data, only fake test values and noreply emails). Agents cannot change repository settings through the API proxy, so the owner should turn these on in Settings → Security (Advanced Security / Code security):
+  - Private vulnerability reporting (owner approved 2026-12-19; SECURITY.md's reporting route needs it).
+  - Secret scanning and push protection.
+  - Dependabot alerts.
+  - Optionally a ruleset for `main` that requires the `build-test` check and pull requests.
 
 ## Next up (Step 2: Core scanning service)
 
@@ -191,6 +195,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Repository made public by the owner. CI trimmed: a `changes` job in `build.yml` runs `build-test`, `rider-plugin` and `visual-studio-extension` on a pull request only when their files change (pushes to main still run everything); `deploy.yml` and `dependency-check.yml` use pull-request path filters; new pushes cancel a PR's older runs. Docs-only PRs now run no build.
 
 - **2026-12-20** — IDE triage on `cursor/ide-triage`. The Rider plugin and the Visual Studio extension can attach an optional VEX justification when triaging a dependency finding as false positive, won't fix or accepted risk, and post it to `POST /api/findings/{id}/triage`. Both findings lists filter by severity and by engine. No new proprietary dependency; the Visual Studio SDK stays only in `plugins/visualstudio` (ADR 0018). Local: Rider core tests 28 passed and `buildPlugin` succeeded with JDK 25; Visual Studio core tests 52 passed; the extension compiled on Linux with `-p:EnableWindowsTargeting=true`.
 
