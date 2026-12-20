@@ -21,9 +21,16 @@ Each role includes the ones below it in the table. On the API, GET and HEAD need
 | Path | What |
 |---|---|
 | `/staff` | Dashboard: open reporting-clock cases with their next deadline, open vulnerability reports, open findings per project by severity |
-| `/staff/reports`, `/staff/reports/{id}` | Report inbox; triagers change status and write to the reporter (or an internal note) |
+| `/staff/findings` | Findings browser. Query filters: `project` (project id), `severity`, `state` (`open` by default, or `all` or one state), `engine`. Duplicates are hidden; the first 100 matches are shown |
+| `/staff/findings/{id}` | One finding and its triage history. A triager sets a manual state with the same rules as `POST /api/findings/{id}/triage` (reason, future expiry for accepted risk, optional VEX justification). The change, including copies onto open duplicates, is recorded with the person's name |
+| `/staff/reports`, `/staff/reports/{id}` | Report inbox; triagers change status, write to the reporter (or an internal note), and start a reporting-clock case from the report |
 | `/staff/projects/{id}` | Project metrics, NOTICE and evidence pack download ([compliance-reports.md](compliance-reports.md)) |
 | `/staff/cases`, `/staff/cases/{id}` | Reporting clock: deadlines per stage, the draft text for each stage, record a submission, close the case |
+
+Starting a case from a report uses the same rules as `POST /api/regulatory-cases` with `vulnerabilityReportId`:
+the title, product, versions and description are copied, the became-aware time is now, and the opened event is
+recorded with the triager's name. The page then opens the new case. A viewer can read the finding and report
+pages and cannot post those forms.
 
 Everything a person changes is recorded with their name (`preferred_username`, else `name`, else `email`). The
 pages use no JavaScript, are never cached (`Cache-Control: no-store`) and run under the same strict CSP as the

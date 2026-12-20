@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), notifications (`cursor/notifications`).
+Last updated: 2026-12-20 by Auto (Composer), staff findings (`cursor/staff-findings`).
 
 ## Current phase
 
@@ -33,7 +33,8 @@ Done on main: Roslyn SARIF importer refactor and Opengrep SHA-256 pin (PR 30).
 Done on main: VEX justification in the Rider and Visual Studio triage forms, and severity and engine filters on both findings lists (PR 31).
 Done on main: SBOM component tables, `GET /api/components?purl=` and the staff component search (PR 32).
 Done on main: concurrent uploads for a new project, and scan list paging (PR 33).
-In review: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest, on branch `cursor/notifications`.
+Done on main: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest (PR 34).
+In review: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report, on branch `cursor/staff-findings`.
 
 ## Owner requirements (do not drop)
 
@@ -159,7 +160,8 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Reporting clock (ADR 0016, `docs/reporting-clock.md`, `src/MrSecScan.Server/Regulatory`): cases for actively exploited vulnerabilities and severe incidents (CRA Art. 14) and significant incidents (NIS2 Art. 23); deadlines computed from the became-aware time (24 h, 72 h, 14 days after fix / 1 month after notification); plain-text drafts per stage plus a user notice; submissions recorded with SRP reference and lateness; due-soon and overdue webhook alerts once per stage; case can start from a portal report. Migration `RegulatoryCases`.
 - [ ] Reporting clock: suggest cases from KEV dependency findings and accepted "exploited" portal reports; staff UI; SRP API when ENISA offers one; intermediate reports on request (Art. 14(4)).
 - [x] Staff sign-in (ADR 0017, `docs/staff-sign-in.md`): OIDC code flow + PKCE for people (cookie limited to `/staff`), three global roles (viewer, triager, admin) mapped from provider claims, API keys get a role (unset = admin), API policy GET=viewer / other=triager / YouTrack settings=admin. Staff pages: dashboard (cases, reports, open findings per project), report inbox with update form, reporting-clock cases with drafts, submissions and closing. Tests run the full code flow against an in-process fake provider (6 new tests; 231 pass locally).
-- [ ] Per-project roles; open/edit cases and triage findings from the staff pages; findings browser; turn a report into a case with one click.
+- [x] Findings browser (`/staff/findings`, filters for project, severity, state and engine), triage on `/staff/findings/{id}` with the same rules and audit trail as the API, and a "Start reporting-clock case" button on a portal report. Tests sign in through the fake OIDC provider.
+- [ ] Per-project roles; open and edit reporting-clock cases from the staff pages.
 - [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
 - [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
 - [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
@@ -196,6 +198,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Staff findings on `cursor/staff-findings`. Viewers browse findings at `/staff/findings` filtered by project, severity, state and engine. A triager triages from the finding page through `TriageService`, the same validation, duplicate copy and audit trail as `POST /api/findings/{id}/triage`. A triager starts a reporting-clock case from a portal report through `RegulatoryCaseService.CreateAsync`, which the API now uses too. The dashboard now shows the open-findings table when projects exist. Local run with PostgreSQL: main tests 293 passed and 7 skipped (engines not installed here).
 
 - **2026-12-20** — Notifications on `cursor/notifications`. SMTP email uses MailKit 5.1.1 (MIT, checked on nuget.org). The global webhook can post Slack JSON or a Teams MessageCard. A project can set its own webhook for finding notifications. With the digest on, accepted-risk warnings and expiries are queued and sent once a day; reporting-clock and portal alerts stay immediate. Channels stay off until configured. Helm chart 0.2.1 and Compose pass the new settings. Local run with PostgreSQL: main tests 291 passed and 7 skipped (engines not installed here).
 

@@ -291,85 +291,29 @@ public static class Endpoints
             await db.TriageEvents.Where(t => t.FindingId == id).OrderBy(t => t.At).ThenBy(t => t.Id)
                 .Select(t => new TriageEventDto(t.FromState, t.ToState, t.Actor, t.Reason, t.At)).ToListAsync(ct).ConfigureAwait(false));
 
-        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, CancellationToken ct) =>
+        api.MapPost("/findings/{id:guid}/triage", async (Guid id, TriageRequest request, TriageService triage, ClaimsPrincipal user, CancellationToken ct) =>
         {
-            var finding = await db.Findings.FindAsync([id], ct).ConfigureAwait(false);
-            if (finding is null)
+            var result = await triage.ApplyAsync(id, request, Actor(user), ct).ConfigureAwait(false);
+            if (result.NotFound)
             {
                 return Results.NotFound();
             }
 
-            var errors = ValidateTriage(request, DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime));
-            if (errors.Count > 0)
+            if (result.Errors.Count > 0)
             {
-                return Results.ValidationProblem(errors);
+                return Results.ValidationProblem(result.Errors);
             }
 
-            if (finding.State == FindingStates.Fixed)
+            if (result.Conflict)
             {
                 return Results.Conflict(new { error = "Finding is fixed; it can only be reopened by a scan." });
             }
 
-            db.TriageEvents.Add(new TriageEvent { FindingId = finding.Id, FromState = finding.State, ToState = request.State, Actor = Actor(user), Reason = request.Reason, At = clock.GetUtcNow() });
-            finding.State = request.State;
-            finding.StateReason = request.Reason;
-            finding.AcceptedRiskExpires = request.State == FindingStates.AcceptedRisk ? request.Expires : null;
-            finding.VexJustification = request.Justification;
-
-            // A decision on the primary finding of a duplicate group applies to the other engines' reports too.
-            var duplicates = await db.Findings.Where(f => f.DuplicateOfId == finding.Id && f.State != FindingStates.Fixed).ToListAsync(ct).ConfigureAwait(false);
-            foreach (var duplicate in duplicates.Where(d => d.State != request.State || d.StateReason != request.Reason))
-            {
-                db.TriageEvents.Add(new TriageEvent
-                {
-                    FindingId = duplicate.Id, FromState = duplicate.State, ToState = request.State, Actor = Actor(user),
-                    Reason = $"Same problem as finding {finding.Id} ({finding.Engine} {finding.RuleId}): {request.Reason}".TrimEnd(' ', ':'),
-                    At = clock.GetUtcNow(),
-                });
-                duplicate.State = request.State;
-                duplicate.StateReason = request.Reason;
-                duplicate.AcceptedRiskExpires = finding.AcceptedRiskExpires;
-                duplicate.VexJustification = request.Justification;
-            }
-
-            await db.SaveChangesAsync(ct).ConfigureAwait(false);
-            return Results.Ok(ToDto(finding));
+            return Results.Ok(ToDto(result.Finding!));
         });
     }
 
-    internal static Dictionary<string, string[]> ValidateTriage(TriageRequest request, DateOnly today)
-    {
-        var errors = new Dictionary<string, string[]>();
-        if (!FindingStates.Manual.Contains(request.State))
-        {
-            errors["state"] = [$"State must be one of: {string.Join(", ", FindingStates.Manual)}. 'fixed' and 'reopened' are set by scans."];
-            return errors;
-        }
-
-        if (FindingStates.NeedReason.Contains(request.State) && string.IsNullOrWhiteSpace(request.Reason))
-        {
-            errors["reason"] = [$"A reason is required for '{request.State}'."];
-        }
-
-        if (request.State == FindingStates.AcceptedRisk && (request.Expires is null || request.Expires <= today))
-        {
-            errors["expires"] = ["Accepted risk needs a future expiry date."];
-        }
-
-        if (request.Justification is not null)
-        {
-            if (!VexJustifications.All.Contains(request.Justification))
-            {
-                errors["justification"] = [$"Justification must be one of: {string.Join(", ", VexJustifications.All)}."];
-            }
-            else if (request.State is not (FindingStates.FalsePositive or FindingStates.AcceptedRisk or FindingStates.WontFix))
-            {
-                errors["justification"] = ["A VEX justification says why the product is not affected; use it with false_positive, wont_fix or accepted_risk."];
-            }
-        }
-
-        return errors;
-    }
+    internal static Dictionary<string, string[]> ValidateTriage(TriageRequest request, DateOnly today) => TriageService.Validate(request, today);
 
     /// <summary>
     /// Returns the named project, creating it on first upload. Two uploads for a new name can both miss the
