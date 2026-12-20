@@ -23,3 +23,8 @@ app.kubernetes.io/component: server
 {{- define "mrsecscan.devPostgresName" -}}
 {{- printf "%s-postgres" (include "mrsecscan.fullname" .) | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
+
+{{- define "mrsecscan.devPostgresSelectorLabels" -}}
+app.kubernetes.io/instance: {{ .Release.Name }}
+app.kubernetes.io/component: dev-postgres
+{{- end -}}
