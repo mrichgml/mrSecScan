@@ -4,6 +4,8 @@ namespace MrSecScan.Server.Data;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
 {
+    public DbSet<StoredApiKey> ApiKeys => Set<StoredApiKey>();
+
     public DbSet<Project> Projects => Set<Project>();
 
     public DbSet<Scan> Scans => Set<Scan>();
@@ -89,6 +91,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
             e.Property(x => x.Actor).HasMaxLength(200);
             e.Property(x => x.NoteToReporter).HasMaxLength(Disclosure.ReportLimits.Note);
             e.Property(x => x.InternalNote).HasMaxLength(Disclosure.ReportLimits.Note);
+        });
+
+        modelBuilder.Entity<StoredApiKey>(e =>
+        {
+            e.HasIndex(k => k.Sha256).IsUnique();
+            e.Property(k => k.Name).HasMaxLength(200);
+            e.Property(k => k.Sha256).HasMaxLength(64);
+            e.Property(k => k.Role).HasMaxLength(16);
+            e.Property(k => k.CreatedBy).HasMaxLength(200);
         });
 
         modelBuilder.Entity<Project>(e =>

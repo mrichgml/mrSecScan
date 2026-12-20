@@ -1,5 +1,26 @@
 namespace MrSecScan.Server.Data;
 
+/// <summary>An API key created through the admin API. Only the SHA-256 hash is stored.</summary>
+public sealed class StoredApiKey
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    /// <summary>Who or what uses the key; recorded as the actor in the audit trail.</summary>
+    public required string Name { get; set; }
+
+    /// <summary>Lower-case hex SHA-256 of the key.</summary>
+    public required string Sha256 { get; set; }
+
+    /// <summary>viewer, triager or admin.</summary>
+    public required string Role { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+
+    public required string CreatedBy { get; set; }
+
+    public DateTimeOffset? RevokedAt { get; set; }
+}
+
 public sealed class Project
 {
     public Guid Id { get; set; } = Guid.NewGuid();

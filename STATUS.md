@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), OpenAPI (`cursor/openapi`).
+Last updated: 2026-12-20 by Auto (Composer), API keys (`cursor/api-keys`).
 
 ## Current phase
 
@@ -26,7 +26,8 @@ Done on main: official schema tests for SARIF, CycloneDX and CSAF (PR 23).
 Done on main: xUnit v3 migration (PR 24).
 Done on main: Helm chart hardening (PR 25).
 Done on main: EF Core version check and findings `path` filter (PR 26).
-In review: OpenAPI document for the `/api` routes on branch `cursor/openapi`.
+Done on main: OpenAPI document for the `/api` routes (PR 27).
+In review: admin API key create, list and revoke on branch `cursor/api-keys`.
 
 ## Owner requirements (do not drop)
 
@@ -104,7 +105,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Server API + PostgreSQL schema (`src/MrSecScan.Server`, EF Core 10 + Npgsql, migrations at start-up): projects, scans (SARIF/SBOM stored as jsonb), findings keyed by fingerprint, append-only triage history. Default-branch scans mark fixed/reopened (only for engines that ran); branch scans never fix. Triage API with reason/expiry rules. API-key auth (SHA-256 hashes in config). ADR 0007, `docs/server.md`.
 - [x] CLI `mrsecscan upload` (key from `MRSECSCAN_API_KEY`, https required except localhost). CI runs a server smoke test (start server, upload fixture results).
 - [x] OIDC sign-in for people and API key roles (step 4, ADR 0017). Per-project roles still open.
-- [ ] API key management (create/revoke via API with hashed storage in DB) instead of config only.
+- [x] API key management (create/revoke via API with hashed storage in DB). Admin routes `GET`/`POST /api/api-keys` and `POST /api/api-keys/{id}/revoke`. The database stores only the SHA-256 hash. The plaintext key is returned once, on creation. Configuration keys keep working. Migration `ApiKeys`.
 - [ ] Move stored SARIF/SBOM to object storage with retention; scan list paging.
 - [x] Accepted-risk expiry job: done in step 3 (see below).
 - [ ] Store SBOM components in tables (query "which projects use log4j-core 2.14?") and dependency/licence findings views.
@@ -184,6 +185,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — API keys on `cursor/api-keys`. Admins can create, list and revoke database API keys. Only the SHA-256 hash is stored, and the plaintext is returned once. Configuration keys still authenticate. Local tests for roles, revocation, hash-only storage, staff roles and the existing server API: 18 passed.
 
 - **2026-12-20** — OpenAPI on `cursor/openapi`. The server serves `GET /openapi/v1.json` from the built-in .NET 10 OpenAPI support. The document includes only `/api` routes and declares `X-Api-Key` as an API-key header scheme. Microsoft.AspNetCore.OpenApi 10.0.16 and Microsoft.OpenApi 2.13.1 are MIT (NuGet licence expression checked 2026-12-20) and registered in `policy/approved-components.yaml`. Local `ServerApiTests`: 10 passed, including the new document test.
 
