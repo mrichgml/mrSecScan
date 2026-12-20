@@ -157,6 +157,56 @@ public sealed class ServerApiTests : IAsyncLifetime
     }
 
     [RequiresPostgresFact]
+    public async Task Concurrent_uploads_create_one_new_project()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        // Distinct paths so the uploads race on project creation, not on the finding fingerprint index.
+        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(i =>
+            client.PostAsJsonAsync("/api/scans", new UploadScanRequest(
+                "parallel-new",
+                "feature",
+                $"c{i}",
+                Sarif(("cppcheck", "nullPointer", $"src/a{i}.cpp", 10, Severity.High)),
+                null))));
+
+        var summaries = new List<IngestionSummary>();
+        foreach (var response in responses)
+        {
+            Assert.True(response.StatusCode == HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            summaries.Add((await response.Content.ReadFromJsonAsync<IngestionSummary>())!);
+        }
+
+        var projectId = Assert.Single(summaries.Select(s => s.ProjectId).Distinct());
+        var projects = (await client.GetFromJsonAsync<List<ProjectDto>>("/api/projects"))!;
+        Assert.Equal("parallel-new", Assert.Single(projects).Name);
+        var scans = (await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{projectId}/scans"))!;
+        Assert.Equal(8, scans.Count);
+    }
+
+    [RequiresPostgresFact]
+    public async Task Scan_list_pages_with_skip_and_take()
+    {
+        using var client = _server.CreateAuthorisedClient();
+        IngestionSummary? last = null;
+        for (var i = 0; i < 3; i++)
+        {
+            var response = await client.PostAsJsonAsync("/api/scans", new UploadScanRequest(
+                "paged", "feature", $"c{i}", Sarif(("cppcheck", "nullPointer", $"src/p{i}.cpp", 10, Severity.High)), null));
+            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+            last = await response.Content.ReadFromJsonAsync<IngestionSummary>();
+        }
+
+        var all = (await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{last!.ProjectId}/scans"))!;
+        Assert.Equal(["c2", "c1", "c0"], all.Select(s => s.Commit));
+
+        var page = (await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{last.ProjectId}/scans?skip=1&take=1"))!;
+        Assert.Equal("c1", Assert.Single(page).Commit);
+
+        var rest = (await client.GetFromJsonAsync<List<ScanDto>>($"/api/projects/{last.ProjectId}/scans?skip=2&take=10"))!;
+        Assert.Equal("c0", Assert.Single(rest).Commit);
+    }
+
+    [RequiresPostgresFact]
     public async Task OpenApi_document_is_served_and_lists_the_main_routes()
     {
         using var client = _server.CreateClient();
