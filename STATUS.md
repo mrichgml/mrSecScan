@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), JWT and log-injection rules (`cursor/rules-jwt-logging`).
+Last updated: 2026-12-20 by Auto (Composer), Helm autoscaler and values schema (`cursor/helm-schema`).
 
 ## Current phase
 
@@ -35,7 +35,8 @@ Done on main: SBOM component tables, `GET /api/components?purl=` and the staff c
 Done on main: concurrent uploads for a new project, and scan list paging (PR 33).
 Done on main: SMTP email, Teams webhook format, per-project webhooks and an optional daily digest (PR 34).
 Done on main: staff findings browser, triage on the finding page, and starting a reporting-clock case from a portal report (PR 35).
-In review: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release, on branch `cursor/rules-jwt-logging`.
+Done on main: Opengrep rules for weak JWT validation and log injection, and cosign verification of the Opengrep release (PR 36).
+In review: optional Helm HorizontalPodAutoscaler and `values.schema.json`, on branch `cursor/helm-schema`.
 
 ## Owner requirements (do not drop)
 
@@ -131,7 +132,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines.
 - [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
-- [ ] Helm: HorizontalPodAutoscaler and values JSON schema. NetworkPolicy and PodDisruptionBudget are done.
+- [x] Helm: optional HorizontalPodAutoscaler (off by default) and `values.schema.json` covering every value in `values.yaml`. Chart version 0.3.0. NetworkPolicy and PodDisruptionBudget were already done.
 - [x] TeamCity integration (ADR 0009, `docs/teamcity.md`): CLI prints service messages (`--teamcity`, automatic when `TEAMCITY_VERSION` is set) for Code Inspection results, build statistics, build problems (gate, strict, upload) and artifacts; upload adds new/fixed/reopened to the build status. Meta-runner `deploy/teamcity/mrSecScan_Scan.xml` (runs in the scanner image, uploads to the server) and Kotlin DSL example. CI runs the meta-runner script in the scanner image (`tools/ci/run-teamcity-meta-runner.py`).
 - [ ] Owner: try the meta-runner on a real TeamCity server (not possible from the agent sandbox).
 - [ ] Native TeamCity plugin (Kotlin): confirm the TeamCity Open API licence first (ADR 0009), then runner settings page, report tab, server-side quality gate.
@@ -199,6 +200,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — Helm autoscaler and values schema on `cursor/helm-schema`. The chart can render a HorizontalPodAutoscaler; it stays off unless `autoscaling.enabled` is set. When it is on, the Deployment leaves the replica count to the autoscaler. `values.schema.json` covers every value in `values.yaml` and rejects unknown keys and wrong types. Local `helm lint` and `helm template` passed with Helm 3.19.0, including the autoscaler on, `replicaCount=many` rejected, and an unknown value rejected. The kind install stays in CI.
 
 - **2026-12-20** — JWT and log-injection rules on `cursor/rules-jwt-logging`. Added six Apache-2.0 Opengrep rules: weak JWT validation (CWE-347) and log injection (CWE-117) for C#, Java and Rust. `opengrep test rules/opengrep` passed 40/40. CI and the scanner Dockerfile install cosign v3.1.7 (SHA-256 pinned) and run `tools/ci/verify-opengrep.sh` next to the existing Opengrep SHA-256 pin. Local cosign verification of `opengrep_linux_x86` v2.2.0 succeeded; a modified binary was rejected. Docker was not available here, so the scanner image build runs in CI.
 

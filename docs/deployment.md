@@ -48,7 +48,7 @@ The scanner image runs as a non-root user (uid 1654): the scanned directory must
 
 ## Kubernetes: Helm
 
-The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+).
+The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.3.0 adds the optional autoscaler and the values schema.
 
 ```
 kubectl create secret generic mrsecscan-db --from-literal=password='...'
@@ -78,6 +78,9 @@ Key values (see `values.yaml`):
 | `networkPolicy` | Restricts pod traffic when the cluster CNI enforces NetworkPolicy |
 | `notifications.*` | Webhook URL or Secret, Slack or Teams format, optional daily digest, and SMTP. All off until a URL or SMTP host is set |
 | `serviceMonitor` | Optional Prometheus Operator `ServiceMonitor`; off until the server exposes a scrape path |
+| `autoscaling` | Optional `HorizontalPodAutoscaler`; off by default. When enabled, the Deployment omits `replicas` and the autoscaler uses `minReplicas`, `maxReplicas` and CPU utilisation (memory utilisation is optional). CPU scaling needs the metrics server |
+
+`values.schema.json` describes every value in `values.yaml`. Helm checks installs and upgrades against it, so a misspelled key or a value of the wrong type fails before anything is applied.
 
 Pods run as the image user 1654, non-root, with a read-only root file system, no service account token, all capabilities dropped and the `RuntimeDefault` seccomp profile. `/tmp` is an `emptyDir`. The optional development PostgreSQL pod uses the same non-root, read-only and capability-drop settings.
 

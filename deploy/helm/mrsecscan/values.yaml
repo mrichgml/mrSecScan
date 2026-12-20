@@ -9,6 +9,15 @@ imagePullSecrets: []
 
 replicaCount: 1
 
+# Optional HorizontalPodAutoscaler. Off by default. When it is on, the Deployment leaves the
+# replica count to the autoscaler. CPU scaling needs the metrics server and a CPU request.
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+  # targetMemoryUtilizationPercentage: 80
+
 # PostgreSQL connection. Use an external, managed or operator-run PostgreSQL (14+) in production.
 database:
   # Name of an existing Secret holding the full Npgsql connection string, e.g.
