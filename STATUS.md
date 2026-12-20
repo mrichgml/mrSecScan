@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), merged main into CI usage trim (`ci/trim-actions-usage`).
+Last updated: 2026-12-20 by Auto (Composer), Windows cppcheck PATH selection (`cursor/windows-cli`).
 
 ## Current phase
 
@@ -39,8 +39,9 @@ Done on main: Opengrep rules for weak JWT validation and log injection, and cosi
 Done on main: optional Helm HorizontalPodAutoscaler and `values.schema.json` (PR 37).
 Done on main: Perforce classic depot paths as the TeamCity branch, and `upload --fail-on-new` (PR 38).
 Done on main: TeamCity personal builds of shelved Perforce changelists, and the changelist that introduced and fixed each finding (PR 39).
-In review: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder, on branch `cursor/ide-workspace-root`.
-In review: pull-request CI jobs run only when their files change, superseded PR runs are cancelled, and STATUS.md lists security settings for the public repository, on branch `ci/trim-actions-usage` (PR 41).
+Done on main: Rider and Visual Studio find the repository root from `.mrsecscan`, then the `P4CONFIG` file, then `.git`, then the solution or project folder (PR 40).
+Done on main: pull-request CI jobs run only when their files change, and superseded PR runs are cancelled (PR 41).
+In review: Windows CLI path handling and a windows-2025 CI job, on branch `cursor/windows-cli`.
 
 ## Owner requirements (do not drop)
 
@@ -94,7 +95,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Validate SARIF output against the official JSON schema in tests. Schemas and licence notes are in `tests/schemas`.
 - [x] Cross-engine deduplication (same defect reported by clang-tidy and Cppcheck) — server-side correlation by path+line+CWE. Done in PR 14.
 - [ ] Test C++ adapters with a real CMake project using `compile_commands.json`.
-- [ ] Windows support check (paths, PATHEXT) for TeamCity Windows agents.
+- [x] Windows support check (paths, PATHEXT) for TeamCity Windows agents. Finding paths use forward slashes. Drive letters, backslashes and SARIF `file:` URIs are normalised before fingerprinting. Engine lookup uses `PATHEXT`. A cppcheck that cannot load `std.cfg` is skipped so the next copy on `PATH` is used. CI job `windows-cli` on windows-2025 builds the CLI, installs official Cppcheck 2.14.0 (MSI SHA-256 pinned), and runs tests that do not need PostgreSQL or a Linux-only engine.
 - [x] C# adapter: Roslyn .NET security analyzers incl. CA3xxx taint rules (`src/MrSecScan.Engines.DotNet`). Security Code Scan deferred (ADR 0005). Fixture `fixtures/csharp`: 9 of 14 planted defects found; 5 recorded as `knownMisses`.
 - [x] Opengrep rules for the 5 C# known misses (cert validation callback, XmlUrlResolver XXE, command injection and path traversal from console input, open redirect). `fixtures/csharp` knownMisses is now empty.
 - [ ] Roslyn adapter runs a real build: provide a container/sandbox mode before scanning untrusted repos.
@@ -211,6 +212,11 @@ See `docs/roadmap.md`.
 
 ## Log
 
+- **2026-12-20** — Windows CLI CI on `cursor/windows-cli`: the `windows-cli` job failed because `PATHEXT` selected Strawberry Perl's cppcheck 2.14.0 at `C:\Strawberry\c\bin\cppcheck.exe`. That build answers `--version` and then exits with `Failed to load library configuration file 'std.cfg'`. The adapter now probes each cppcheck on `PATH` and uses the first one that can load `std.cfg`. The windows-2025 job installs the official Cppcheck 2.14.0 MSI and checks it against `tools/ci/cppcheck-2.14.0-windows.sha256` (`df27b2346d941d7c502b3a95b10ffb0dff9e06b6063f5c282452fadd8a78f54b`, downloaded from the GitHub release on 2026-12-20). Local Release run: 329 passed and 6 skipped (clang-tidy, SpotBugs, PMD, OSV-Scanner and the online schema check). The cppcheck fixture test passed against cppcheck 2.13.0.
+
+- **2026-12-20** — Merged `main` into `cursor/windows-cli` after PR 41 landed. `STATUS.md` kept the Windows CLI notes and the public-repository security settings. The `windows-cli` job now runs on a pull request only when the `changes` job says core files changed, same as `build-test`.
+
+- **2026-12-20** — Windows CLI on `cursor/windows-cli`. Finding paths are normalised to forward slashes before fingerprinting, including backslashes, drive letters and SARIF `file:` URIs, so a Windows scan and a Linux scan of the same file match. Engine lookup honours `PATHEXT`. CI job `windows-cli` runs on windows-2025: it builds the CLI and runs the tests that skip when PostgreSQL or a Linux-only engine is missing. The Roslyn fixture test still runs there, because `dotnet` is installed. The first windows-2025 run failed: clang-tidy treated the drive-letter colon as the diagnostic separator, SARIF URIs for paths outside the checkout were not valid URI references, engine lookup preferred a bare name over `PATHEXT`, and two tests compared Windows paths without normalising separators or case. clang-tidy on that runner also could not parse the MSVC headers (Clang 20 against an STL that wants Clang 22), so a scan with no compile database uses gcc's MinGW target when gcc is installed. Findings outside the scan root are dropped. The next windows-2025 run passed those checks. The cppcheck fixture then failed: cppcheck 2.14 on that runner exited 1 and reported nothing. Cppcheck writes command-line errors to stdout, and the adapter only read stderr. The adapter now passes paths relative to the scan root, reads the report from stderr or stdout, and puts the cppcheck error in the warning. Local Release run with cppcheck 2.13 installed: the cppcheck fixture test passed.
 - **2026-12-20** — The `compose` job failed on main and on PR 42: inside the scanner image build, `mvn dependency:copy-dependencies` spent ~47 minutes resolving the `dependency:` plugin prefix from Maven Central metadata and then failed ("No plugin found for prefix 'dependency'"). The same step outside Docker passed at the same time. `tools/install-java-engines.sh` now names the plugin by full coordinates (maven-dependency-plugin 3.11.0), retries each download up to 3 times with a 10-minute limit, and the compose job has a 40-minute timeout.
 
 - **2026-12-20** — Merged current `main` into `ci/trim-actions-usage` (PR 41) so the CI trim can land on PRs 32–40. `STATUS.md` was the only conflict: kept the public-repository security settings and the CI-trim log, and kept the later main log entries. Auto-merge kept the `changes` job, pull-request path filters and cancel-in-progress from this branch, plus cosign/Opengrep verification in `build.yml` and the Helm HPA checks in `deploy.yml` from main. Windows CLI work is not on main yet.

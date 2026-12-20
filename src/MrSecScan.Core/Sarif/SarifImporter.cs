@@ -175,7 +175,7 @@ public static class SarifImporter
             {
                 if (entry.Value.TryGetProperty("uri", out var uri) && uri.GetString() is { } value)
                 {
-                    bases[entry.Name] = ToLocalPath(value);
+                    bases[entry.Name] = RepoPaths.FromSarifUri(value);
                 }
             }
         }
@@ -200,11 +200,11 @@ public static class SarifImporter
             return false;
         }
 
-        var path = ToLocalPath(uri);
-        if (!Path.IsPathRooted(path) && artifact.TryGetProperty("uriBaseId", out var baseId)
+        var path = RepoPaths.FromSarifUri(uri);
+        if (!IsAbsolutePath(path) && artifact.TryGetProperty("uriBaseId", out var baseId)
             && baseId.GetString() is { } key && bases.TryGetValue(key, out var basePath))
         {
-            path = Path.Combine(basePath, path);
+            path = basePath.TrimEnd('/', '\\') + "/" + path;
         }
 
         var line = 1;
@@ -233,20 +233,7 @@ public static class SarifImporter
         return true;
     }
 
-    /// <summary>Accepts file URIs (including the single-slash "file:/x" form) and plain relative paths.</summary>
-    private static string ToLocalPath(string uri)
-    {
-        if (uri.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
-        {
-            var normalised = uri.StartsWith("file:///", StringComparison.OrdinalIgnoreCase) || uri.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
-                ? uri
-                : "file://" + uri["file:".Length..];
-            if (Uri.TryCreate(normalised, UriKind.Absolute, out var parsed))
-            {
-                return parsed.LocalPath;
-            }
-        }
-
-        return Uri.UnescapeDataString(uri).Replace('/', Path.DirectorySeparatorChar);
-    }
+    private static bool IsAbsolutePath(string path) =>
+        path.StartsWith('/') || path.StartsWith('\\')
+        || (path.Length >= 2 && char.IsAsciiLetter(path[0]) && path[1] == ':');
 }

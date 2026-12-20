@@ -41,21 +41,96 @@ public sealed class ProcessRunner : IProcessRunner
         return new ProcessResult(process.ExitCode, await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
     }
 
-    public string? FindExecutable(string name)
+    public string? FindExecutable(string name) =>
+        FindExecutable(
+            name,
+            Environment.GetEnvironmentVariable("PATH"),
+            Environment.GetEnvironmentVariable("PATHEXT"),
+            OperatingSystem.IsWindows());
+
+    public IReadOnlyList<string> FindExecutables(string name) =>
+        FindExecutables(
+            name,
+            Environment.GetEnvironmentVariable("PATH"),
+            Environment.GetEnvironmentVariable("PATHEXT"),
+            OperatingSystem.IsWindows());
+
+    /// <summary>
+    /// Looks up <paramref name="name"/> on <paramref name="path"/>. On Windows, a name with no extension
+    /// is tried with each <c>PATHEXT</c> suffix, which is how engines installed as <c>.exe</c> or <c>.cmd</c> are found.
+    /// </summary>
+    internal static string? FindExecutable(string name, string? path, string? pathExt, bool windows)
     {
-        var path = Environment.GetEnvironmentVariable("PATH") ?? string.Empty;
-        var extensions = OperatingSystem.IsWindows()
-            ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT").Split(';')
-            : [string.Empty];
-        foreach (var directory in path.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+        var found = FindExecutables(name, path, pathExt, windows);
+        return found.Count == 0 ? null : found[0];
+    }
+
+    /// <summary>
+    /// Every match for <paramref name="name"/> on <paramref name="path"/>, in PATH order.
+    /// A later copy is kept so an engine can skip a broken install that appears first.
+    /// </summary>
+    internal static IReadOnlyList<string> FindExecutables(string name, string? path, string? pathExt, bool windows)
+    {
+        if (string.IsNullOrWhiteSpace(name))
         {
-            foreach (var extension in extensions)
+            return [];
+        }
+
+        var extensions = Extensions(name, pathExt, windows);
+        if (name.Contains(Path.DirectorySeparatorChar) || name.Contains(Path.AltDirectorySeparatorChar) || Path.IsPathRooted(name)
+            || (windows && name.Length >= 2 && char.IsAsciiLetter(name[0]) && name[1] == ':'))
+        {
+            var rooted = FirstExisting(name, extensions);
+            return rooted is null ? [] : [rooted];
+        }
+
+        var found = new List<string>();
+        var seen = new HashSet<string>(windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        foreach (var directory in (path ?? string.Empty).Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var folder = directory.Trim('"');
+            if (folder.Length == 0)
             {
-                var candidate = Path.Combine(directory, name + extension);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
+                continue;
+            }
+
+            var match = FirstExisting(Path.Combine(folder, name), extensions);
+            if (match is not null && seen.Add(match))
+            {
+                found.Add(match);
+            }
+        }
+
+        return found;
+    }
+
+    private static string[] Extensions(string name, string? pathExt, bool windows)
+    {
+        if (!windows)
+        {
+            return [string.Empty];
+        }
+
+        var suffixes = (string.IsNullOrWhiteSpace(pathExt) ? ".COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC" : pathExt)
+            .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var extension = Path.GetExtension(name);
+        if (extension.Length > 0 && suffixes.Any(suffix => extension.Equals(suffix, StringComparison.OrdinalIgnoreCase)))
+        {
+            return [string.Empty];
+        }
+
+        // PATHEXT first: a bare name on Windows is often a Unix script that CreateProcess cannot start.
+        return [.. suffixes, string.Empty];
+    }
+
+    private static string? FirstExisting(string candidate, string[] extensions)
+    {
+        foreach (var extension in extensions)
+        {
+            var path = candidate + extension;
+            if (File.Exists(path))
+            {
+                return path;
             }
         }
 

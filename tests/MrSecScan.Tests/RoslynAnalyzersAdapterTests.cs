@@ -94,7 +94,7 @@ public class RoslynAnalyzersAdapterTests
         var project = dir.Write("a/A.csproj", "<Project />");
         dir.Write("a/obj/Ignored.csproj", "<Project />");
 
-        Assert.Equal([project], RoslynAnalyzersAdapter.FindBuildTargets(dir.Path));
+        Assert.Equal([Path.GetFullPath(project)], RoslynAnalyzersAdapter.FindBuildTargets(dir.Path).Select(Path.GetFullPath));
     }
 
     [Fact]

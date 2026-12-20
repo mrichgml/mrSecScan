@@ -250,6 +250,67 @@ jobs:
           name: rider-plugin
           path: plugins/rider/build/distributions/*.zip
 
+  windows-cli:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    # TeamCity agents for this project run Windows. This job builds the CLI and runs the tests
+    # that do not need PostgreSQL or a Linux-only engine. Those tests skip themselves.
+    runs-on: windows-2025
+    env:
+      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore (locked)
+        run: dotnet restore MrSecScan.slnx --locked-mode
+
+      - name: Build the CLI
+        run: dotnet build src/MrSecScan.Cli -c Release --no-restore
+
+      # The runner's PATH finds Strawberry Perl's cppcheck first. That build cannot load std.cfg.
+      # Install the official Windows package, pinned by SHA-256, ahead of it.
+      - name: Install Cppcheck
+        shell: pwsh
+        env:
+          CPPCHECK_VERSION: "2.14.0"
+        run: |
+          $expected = (Get-Content tools/ci/cppcheck-2.14.0-windows.sha256 -Raw).Trim().ToLowerInvariant()
+          $msi = Join-Path $env:RUNNER_TEMP "cppcheck-$env:CPPCHECK_VERSION-x64-Setup.msi"
+          Invoke-WebRequest -Uri "https://github.com/cppcheck-opensource/cppcheck/releases/download/$env:CPPCHECK_VERSION/cppcheck-$env:CPPCHECK_VERSION-x64-Setup.msi" -OutFile $msi
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $msi).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw "Cppcheck MSI SHA-256 mismatch: $actual" }
+          $install = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$msi`" /qn /norestart" -Wait -PassThru
+          if ($install.ExitCode -notin 0, 3010) { throw "Cppcheck installer exited $($install.ExitCode)" }
+          $bin = "C:\Program Files\Cppcheck"
+          if (-not (Test-Path (Join-Path $bin "cppcheck.exe"))) { throw "cppcheck.exe was not installed in $bin" }
+          Add-Content -Path $env:GITHUB_PATH -Value $bin
+          $probe = Join-Path $env:RUNNER_TEMP "cppcheck-probe.c"
+          Set-Content -Path $probe -Value "int main(void) { return 0; }" -Encoding ascii
+          & (Join-Path $bin "cppcheck.exe") --quiet --xml --xml-version=2 $probe
+          if ($LASTEXITCODE -ne 0) { throw "Installed cppcheck could not load std.cfg (exit $LASTEXITCODE)" }
+
+      - name: Show C++ engines on this runner
+        shell: pwsh
+        run: |
+          clang-tidy --version
+          gcc -dumpmachine
+          Get-Command cppcheck -All | Format-List Name, Source
+          cppcheck --version
+
+      - name: Test
+        run: dotnet test tests/MrSecScan.Tests -c Release --no-restore --logger "trx;LogFileName=windows-results.trx"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-cli-results
+          path: tests/**/TestResults/*.trx
+
   visual-studio-extension:
     needs: changes
     if: needs.changes.outputs.vs == 'true'

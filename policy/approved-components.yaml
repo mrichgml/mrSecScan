@@ -15,7 +15,7 @@ components:
     licence: GPL-3.0-or-later
     usage: separate_process
     source: https://cppcheck.sourceforge.io/
-    pinned: distro package (Ubuntu 24.04 cppcheck 2.13.0); pin in container image later
+    pinned: distro package (Ubuntu 24.04 cppcheck 2.13.0); Windows CI installs official 2.14.0 MSI checked against tools/ci/cppcheck-2.14.0-windows.sha256; pin in container image later
     verified_by: Claude (agent)
     verified_on: 2026-12-19
   - name: Microsoft.CodeAnalysis.NetAnalyzers (in the .NET SDK)

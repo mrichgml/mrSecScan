@@ -70,7 +70,7 @@ public static class SarifWriter
             ["tool"] = new JsonObject { ["driver"] = driver },
             ["originalUriBaseIds"] = new JsonObject
             {
-                ["SRCROOT"] = new JsonObject { ["uri"] = new Uri(EnsureTrailingSeparator(result.Root)).AbsoluteUri },
+                ["SRCROOT"] = new JsonObject { ["uri"] = MrSecScan.Core.Engines.RepoPaths.ToFileUri(result.Root) },
             },
             ["invocations"] = new JsonArray
             {
@@ -99,7 +99,7 @@ public static class SarifWriter
         {
             ["physicalLocation"] = new JsonObject
             {
-                ["artifactLocation"] = new JsonObject { ["uri"] = raw.Location.Path, ["uriBaseId"] = "SRCROOT" },
+                ["artifactLocation"] = new JsonObject { ["uri"] = MrSecScan.Core.Engines.RepoPaths.ToUriReference(raw.Location.Path), ["uriBaseId"] = "SRCROOT" },
                 ["region"] = region,
             },
         };
@@ -164,7 +164,4 @@ public static class SarifWriter
 
         return array;
     }
-
-    private static string EnsureTrailingSeparator(string path) =>
-        path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
 }
