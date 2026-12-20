@@ -14,7 +14,7 @@ CLI, the Rider plugin, scripts) keep using API keys on `/api`. The two never mix
 | `admin` | Triager, plus integration settings (YouTrack per project) and API key management |
 
 Each role includes the ones below it in the table. On the API, GET and HEAD need `viewer`; everything else needs
-`triager`. `PUT /api/projects/{id}/youtrack` and the API key routes (`GET`/`POST /api/api-keys`, `POST /api/api-keys/{id}/revoke`) need `admin`.
+`triager`. `PUT /api/projects/{id}/youtrack`, `PUT /api/projects/{id}/notifications` and the API key routes (`GET`/`POST /api/api-keys`, `POST /api/api-keys/{id}/revoke`) need `admin`.
 
 ## Staff pages
 

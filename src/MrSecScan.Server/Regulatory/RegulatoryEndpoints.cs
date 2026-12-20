@@ -62,7 +62,7 @@ public static partial class RegulatoryEndpoints
         api.MapGet("/", async (bool? open, RegulatoryCaseService cases, CancellationToken ct) =>
             await cases.ListAsync(open ?? true, ct).ConfigureAwait(false));
 
-        api.MapPost("/", async (CreateCaseRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, WebhookNotifier notifier,
+        api.MapPost("/", async (CreateCaseRequest request, AppDbContext db, ClaimsPrincipal user, TimeProvider clock, NotificationDispatcher notifier,
             RegulatoryCaseService cases, ILoggerFactory loggers, CancellationToken ct) =>
         {
             var now = clock.GetUtcNow();

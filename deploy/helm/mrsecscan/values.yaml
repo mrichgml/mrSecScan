@@ -151,6 +151,29 @@ serviceMonitor:
   labels: {}
   annotations: {}
 
+# Outgoing notifications. Every channel stays off until a webhook URL or SMTP host is set.
+notifications:
+  webhookUrl: ""
+  # Secret holding the global webhook URL. Used instead of webhookUrl when set.
+  webhookExistingSecret: ""
+  webhookSecretKey: url
+  # slack (JSON with a text field) or teams (MessageCard).
+  webhookFormat: slack
+  allowHttp: false
+  # Hold accepted-risk finding notifications and send them once a day.
+  digest: false
+  digestHourUtc: 8
+  smtp:
+    host: ""
+    port: 587
+    username: ""
+    from: ""
+    # One recipient. Further recipients can go in extraEnv.
+    to: ""
+    startTls: true
+    passwordSecret: ""
+    passwordSecretKey: password
+
 extraEnv: []
 nodeSelector: {}
 tolerations: []

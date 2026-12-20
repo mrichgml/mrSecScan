@@ -22,7 +22,7 @@ public sealed class ReportingClockOptions
 public sealed record ReportingClockResult(int DueSoon, int Overdue, IReadOnlyList<string> Errors);
 
 /// <summary>Sends one webhook alert per case and stage when a deadline is close and again when it has passed.</summary>
-public sealed class ReportingClockService(AppDbContext db, WebhookNotifier notifier, IOptionsMonitor<ReportingClockOptions> options, TimeProvider clock)
+public sealed class ReportingClockService(AppDbContext db, NotificationDispatcher notifier, IOptionsMonitor<ReportingClockOptions> options, TimeProvider clock)
 {
     public async Task<ReportingClockResult> RunAsync(CancellationToken ct)
     {

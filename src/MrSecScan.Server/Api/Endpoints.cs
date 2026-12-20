@@ -7,6 +7,7 @@ using MrSecScan.Server.Data;
 using MrSecScan.Server.Ingestion;
 using Microsoft.Extensions.Options;
 using MrSecScan.Server.Integrations.YouTrack;
+using MrSecScan.Server.Notifications;
 using MrSecScan.Server.RiskExpiry;
 using MrSecScan.Core.Sbom;
 using MrSecScan.Server.Sbom;
@@ -118,6 +119,43 @@ public static class Endpoints
             await db.SaveChangesAsync(ct).ConfigureAwait(false);
             return Results.Ok(ToDto(project));
         }).RequireAuthorization(Policies.ApiAdmin);
+
+        api.MapPut("/projects/{id:guid}/notifications", async (Guid id, NotificationSettingsRequest request, AppDbContext db, Microsoft.Extensions.Options.IOptionsMonitor<NotificationOptions> options, CancellationToken ct) =>
+        {
+            var project = await db.Projects.FindAsync([id], ct).ConfigureAwait(false);
+            if (project is null)
+            {
+                return Results.NotFound();
+            }
+
+            var url = string.IsNullOrWhiteSpace(request.WebhookUrl) ? null : request.WebhookUrl.Trim();
+            if (url is { Length: > 500 })
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookUrl"] = ["Webhook URL is too long (max 500 characters)."] });
+            }
+
+            if (url is not null)
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != Uri.UriSchemeHttps && !(uri.Scheme == Uri.UriSchemeHttp && options.CurrentValue.AllowHttp)))
+                {
+                    return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookUrl"] = ["Webhook URL must be https (or http when AllowHttp is set)."] });
+                }
+            }
+
+            var format = string.IsNullOrWhiteSpace(request.WebhookFormat) ? null : request.WebhookFormat.Trim().ToLowerInvariant();
+            if (format is not null && !WebhookFormats.IsKnown(format))
+            {
+                return Results.ValidationProblem(new Dictionary<string, string[]> { ["webhookFormat"] = ["Use slack or teams."] });
+            }
+
+            project.NotificationWebhookUrl = url;
+            project.NotificationWebhookFormat = format;
+            await db.SaveChangesAsync(ct).ConfigureAwait(false);
+            return Results.Ok(ToDto(project));
+        }).RequireAuthorization(Policies.ApiAdmin);
+
+        api.MapPost("/notifications/digest", async (NotificationDispatcher dispatcher, CancellationToken ct) =>
+            Results.Ok(new { sent = await dispatcher.SendDigestAsync(ct).ConfigureAwait(false) }));
 
         api.MapPost("/projects/{id:guid}/youtrack/sync", async (Guid id, AppDbContext db, YouTrackSyncService sync, Microsoft.Extensions.Options.IOptionsMonitor<YouTrackOptions> options, CancellationToken ct) =>
         {
@@ -369,7 +407,8 @@ public static class Endpoints
 
     private static string Actor(ClaimsPrincipal user) => user.Identity?.Name ?? "unknown";
 
-    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity);
+    private static ProjectDto ToDto(Project p) => new(p.Id, p.Name, p.RepositoryUrl, p.DefaultBranch, p.CreatedAt, p.YouTrackProject, p.YouTrackMinSeverity,
+        !string.IsNullOrWhiteSpace(p.NotificationWebhookUrl), p.NotificationWebhookFormat);
 
     internal static FindingDto ToDto(Finding f) => new(f.Id, f.ProjectId, f.Fingerprint, f.Kind, f.Engine, f.RuleId, f.Title, f.Severity, f.State,
         f.StateReason, f.AcceptedRiskExpires, f.Path, f.Line, f.Cwes, f.Purl, f.FirstSeen, f.LastSeen, f.YouTrackIssueId, f.YouTrackLastState,

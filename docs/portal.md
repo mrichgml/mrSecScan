@@ -51,8 +51,9 @@ Protection against abuse:
 With environment variables use double underscores, for example `MrSecScan__Portal__PublicUrl`,
 `MrSecScan__Portal__TrustedProxies__0`.
 
-If `MrSecScan:Notifications:WebhookUrl` is set, each new report posts a `vulnerability_report.received` event
+If a notification webhook or SMTP is configured, each new report sends a `vulnerability_report.received` event
 (reports marked as actively exploited say so in the text, because they may start the CRA reporting clock).
+The daily digest does not hold these alerts.
 
 ## Exposing the portal safely
 

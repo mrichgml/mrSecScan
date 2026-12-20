@@ -22,7 +22,7 @@ public sealed record SubmittedReport(string TrackingId, string AccessToken);
 
 public sealed record ReportUpdateResult(bool NotFound, Dictionary<string, string[]> Errors, ReportDto? Report);
 
-public sealed partial class ReportService(AppDbContext db, WebhookNotifier notifier, TimeProvider clock, ILogger<ReportService> logger)
+public sealed partial class ReportService(AppDbContext db, NotificationDispatcher notifier, TimeProvider clock, ILogger<ReportService> logger)
 {
     public const string ReporterActor = "reporter";
     private const string Alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"; // no 0/O or 1/I

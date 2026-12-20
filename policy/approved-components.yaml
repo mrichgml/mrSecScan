@@ -90,6 +90,23 @@ components:
     pinned: 16 in CI (postgres:16 image); any 14+ supported
     verified_by: Claude (agent)
     verified_on: 2026-12-19
+  - name: MailKit
+    kind: library
+    licence: MIT
+    usage: linked (MrSecScan.Server SMTP notifications; off unless SMTP is configured)
+    source: https://github.com/jstedfast/MailKit (NuGet)
+    pinned: 5.1.1 (packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
+    notes: Licence checked on nuget.org and in the upstream LICENSE file (MIT) on 2026-12-20. Depends on MimeKit.Core 5.1.1, also MIT. MailKit 5.1.1 is a security release.
+  - name: MimeKit.Core
+    kind: library
+    licence: MIT
+    usage: linked (transitive via MailKit; MIME message construction)
+    source: https://github.com/jstedfast/MimeKit (NuGet)
+    pinned: 5.1.1 (packages.lock.json)
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-20
   - name: Microsoft.AspNetCore.OpenApi and Microsoft.OpenApi
     kind: library
     licence: MIT
