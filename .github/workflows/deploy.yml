@@ -15,6 +15,7 @@ on:
       - "*.slnx"
       - "dotnet-tools.json"
       - ".github/workflows/deploy.yml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
@@ -97,6 +98,19 @@ jobs:
           if helm template t deploy/helm/mrsecscan > /dev/null 2>&1; then echo "expected missing-database error"; exit 1; fi
           if helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml --set replicaCount=many > /dev/null 2>&1; then echo "expected values schema to reject replicaCount=many"; exit 1; fi
           if helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml --set notAChartValue=true > /dev/null 2>&1; then echo "expected values schema to reject an unknown value"; exit 1; fi
+          helm template t deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml \
+            --set image.repository=ghcr.io/mrichgml/mrsecscan-server \
+            --set image.digest=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            > rendered-digest.yaml
+          grep -q 'image: "ghcr.io/mrichgml/mrsecscan-server@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"' rendered-digest.yaml
+          if helm lint deploy/helm/mrsecscan -f deploy/helm/mrsecscan/ci/dev-values.yaml --set image.digest=not-a-digest > /dev/null 2>&1; then echo "expected values schema to reject a bad digest"; exit 1; fi
+          python3 tools/ci/pin-release-images.py --repo-root "$PWD" \
+            --server ghcr.io/mrichgml/mrsecscan-server@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+            --scanner ghcr.io/mrichgml/mrsecscan-scanner@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb \
+            --version 0.1.0 --out /tmp/pinned-release
+          grep -q 'ghcr.io/mrichgml/mrsecscan-server@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' /tmp/pinned-release/docker-compose.yml
+          python3 tools/ci/corresponding-source.py --repo-root "$PWD" --out /tmp/source-offer --version 0.1.0 --offline
+          grep -q Cppcheck /tmp/source-offer/SOURCE-OFFER.md
 
       - uses: helm/kind-action@v1
         with:

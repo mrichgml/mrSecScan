@@ -33,6 +33,7 @@ mrSecScan aims to give teams Coverity-style code analysis and Black Duck-style c
 - [Licence policy](docs/licence-policy.md) (how mrSecScan checks the licences of your dependencies)
 - [Server](docs/server.md) (running it, uploading results, triage rules, API)
 - [Deployment](docs/deployment.md) (container images, Docker Compose, Helm)
+- [Release](docs/release.md) (GHCR images, signatures, SBOMs, digest pins, GPL/LGPL source)
 - [TeamCity](docs/teamcity.md) (meta-runner, Kotlin DSL, what shows up in builds)
 - [Perforce](docs/perforce.md) (classic depots, depot path as the branch, changelist as the commit)
 - [YouTrack](docs/youtrack.md) (two-way issue sync)

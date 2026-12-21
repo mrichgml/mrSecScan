@@ -28,3 +28,4 @@ One file per decision: `NNNN-short-title.md` with Status (proposed / accepted / 
 | [0021](0021-sbom-dependency-graph.md) | Dependency graph from lock files and resolved Maven and Gradle trees | Accepted 2026-12-20 |
 | [0022](0022-offline-osv-and-kev.md) | Offline OSV databases and scheduled KEV refresh | Accepted 2026-12-20 |
 | [0023](0023-csaf-provider.md) | CSAF provider directory with OpenPGP signatures | Accepted 2026-12-20 |
+| [0024](0024-release-images.md) | Publish signed images to GHCR on a version tag | Accepted 2026-12-21 |

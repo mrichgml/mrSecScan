@@ -1,0 +1,164 @@
+name: release
+
+# Publishes the server and scanner images when a v* tag is pushed.
+# See docs/release.md and ADR 0024.
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Free disk space for the scanner image
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
+          df -h /
+
+      - name: Check the tag matches the product version
+        run: |
+          version="$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' Directory.Build.props | head -n1)"
+          tag="${GITHUB_REF_NAME#v}"
+          if [ -z "$version" ] || [ "$tag" != "$version" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match Directory.Build.props Version '${version}'."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
+          echo "SERVER_IMAGE=ghcr.io/${owner}/mrsecscan-server" >> "$GITHUB_ENV"
+          echo "SCANNER_IMAGE=ghcr.io/${owner}/mrsecscan-scanner" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push images
+        run: |
+          docker build -f deploy/docker/server.Dockerfile \
+            -t "${SERVER_IMAGE}:${VERSION}" \
+            -t "${SERVER_IMAGE}:${GITHUB_REF_NAME}" \
+            -t "${SERVER_IMAGE}:${GITHUB_SHA}" \
+            .
+          docker build -f deploy/docker/scanner.Dockerfile \
+            -t "${SCANNER_IMAGE}:${VERSION}" \
+            -t "${SCANNER_IMAGE}:${GITHUB_REF_NAME}" \
+            -t "${SCANNER_IMAGE}:${GITHUB_SHA}" \
+            .
+          docker push "${SERVER_IMAGE}:${VERSION}"
+          docker push "${SERVER_IMAGE}:${GITHUB_REF_NAME}"
+          docker push "${SERVER_IMAGE}:${GITHUB_SHA}"
+          docker push "${SCANNER_IMAGE}:${VERSION}"
+          docker push "${SCANNER_IMAGE}:${GITHUB_REF_NAME}"
+          docker push "${SCANNER_IMAGE}:${GITHUB_SHA}"
+          server_digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${SERVER_IMAGE}:${VERSION}")"
+          scanner_digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${SCANNER_IMAGE}:${VERSION}")"
+          echo "SERVER_REF=${server_digest}" >> "$GITHUB_ENV"
+          echo "SCANNER_REF=${scanner_digest}" >> "$GITHUB_ENV"
+          printf 'server %s\nscanner %s\n' "$server_digest" "$scanner_digest"
+
+      - name: Install cosign
+        env:
+          COSIGN_VERSION: v3.1.7
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          curl -fsSL -o "$HOME/.local/bin/cosign" "https://github.com/sigstore/cosign/releases/download/${COSIGN_VERSION}/cosign-linux-amd64"
+          echo "$(tr -d '[:space:]' < tools/ci/cosign.sha256)  $HOME/.local/bin/cosign" | sha256sum -c -
+          chmod +x "$HOME/.local/bin/cosign"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          cosign version
+
+      - name: Install Syft
+        env:
+          SYFT_VERSION: "1.58.0"
+        run: |
+          mkdir -p "$HOME/.local/bin" /tmp/syft
+          curl -fsSL -o /tmp/syft/syft.tgz "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_linux_amd64.tar.gz"
+          echo "$(tr -d '[:space:]' < tools/ci/syft.sha256)  /tmp/syft/syft.tgz" | sha256sum -c -
+          tar -xzf /tmp/syft/syft.tgz -C "$HOME/.local/bin" syft
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          syft version
+
+      - name: Sign images with cosign (keyless)
+        env:
+          COSIGN_YES: "true"
+        run: |
+          cosign sign --yes "${SERVER_REF}"
+          cosign sign --yes "${SCANNER_REF}"
+
+      - name: Attach CycloneDX SBOMs
+        env:
+          COSIGN_YES: "true"
+        run: |
+          mkdir -p release-out
+          syft scan "${SERVER_REF}" -o cyclonedx-json@1.6=release-out/mrsecscan-server.cdx.json
+          syft scan "${SCANNER_REF}" -o cyclonedx-json@1.6=release-out/mrsecscan-scanner.cdx.json
+          python3 -m venv /tmp/cdxv
+          /tmp/cdxv/bin/pip install --quiet "cyclonedx-python-lib[json-validation]==11.14.0"
+          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py release-out/mrsecscan-server.cdx.json
+          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py release-out/mrsecscan-scanner.cdx.json
+          cosign attest --yes --type cyclonedx --predicate release-out/mrsecscan-server.cdx.json "${SERVER_REF}"
+          cosign attest --yes --type cyclonedx --predicate release-out/mrsecscan-scanner.cdx.json "${SCANNER_REF}"
+
+      - name: Verify signatures and attestations
+        run: |
+          identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}"
+          issuer="https://token.actions.githubusercontent.com"
+          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SERVER_REF}"
+          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SCANNER_REF}"
+          cosign verify-attestation --type cyclonedx --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SERVER_REF}"
+          cosign verify-attestation --type cyclonedx --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SCANNER_REF}"
+
+      - name: Pin Compose and Helm to the image digests
+        run: |
+          python3 tools/ci/pin-release-images.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --server "${SERVER_REF}" \
+            --scanner "${SCANNER_REF}" \
+            --version "${VERSION}" \
+            --out release-out
+
+      - name: Collect corresponding source for GPL and LGPL engines
+        run: |
+          python3 tools/ci/corresponding-source.py \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --out release-out \
+            --version "${VERSION}" \
+            --scanner-image "${SCANNER_REF}"
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "Images (pull by digest):"
+            echo
+            echo "- \`${SERVER_REF}\`"
+            echo "- \`${SCANNER_REF}\`"
+            echo
+            echo "Verify a signature:"
+            echo
+            echo '```'
+            echo "cosign verify --certificate-identity \"https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@refs/tags/${GITHUB_REF_NAME}\" --certificate-oidc-issuer https://token.actions.githubusercontent.com ${SERVER_REF}"
+            echo '```'
+            echo
+            echo "See docs/release.md for Compose, Helm, SBOM attestation and the GPL/LGPL source offer."
+          } > release-out/NOTES.md
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "mrSecScan ${GITHUB_REF_NAME}" \
+            --notes-file release-out/NOTES.md \
+            release-out/mrsecscan-server.cdx.json \
+            release-out/mrsecscan-scanner.cdx.json \
+            release-out/docker-compose.yml \
+            release-out/values.release.yaml \
+            release-out/IMAGES.txt \
+            release-out/SOURCE-OFFER.md \
+            release-out/CORRESPONDING-SOURCE.SHA256 \
+            release-out/corresponding-source/*

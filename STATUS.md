@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), CSAF provider publication (`cursor/csaf-provider-afe5`).
+Last updated: 2026-12-21 by Auto (Composer), release workflow (`cursor/release-workflow-f258`).
 
 ## Current phase
 
@@ -45,7 +45,8 @@ Done on main: Windows CLI path handling and a windows-2025 CI job (PR 42).
 Done on main: optional per-project role grants for OIDC users, groups and API keys (PR 44).
 Done on main: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees (PR 45).
 Done on main: offline OSV database download, `scan --offline-db`, and scheduled server KEV refresh (PR 46).
-In review: CSAF provider directory, OpenPGP signatures, and a signed evidence-pack manifest, on branch `cursor/csaf-provider-afe5`.
+Done on main: CSAF provider directory, OpenPGP signatures, and a signed evidence-pack manifest (PR 47).
+In review: release workflow for GHCR images, cosign signatures, image SBOMs, digest pins and the GPL/LGPL source offer, on branch `cursor/release-workflow-f258`.
 
 ## Owner requirements (do not drop)
 
@@ -143,7 +144,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Helm chart (`deploy/helm/mrsecscan`): server Deployment with probes and hardened pod security, external PostgreSQL via Secret, API-key Secret, Ingress, optional dev-only PostgreSQL. Lints locally; CI installs it into kind (`.github/workflows/deploy.yml`).
 - [x] Helm hardening: non-root securityContext with uid 1654, read-only root filesystem and dropped capabilities; NetworkPolicies; PodDisruptionBudget; resource defaults; configurable liveness and readiness probes; optional ServiceMonitor (off until the server exposes metrics). Chart version 0.2.0.
 - [x] Server `/health/live` liveness endpoint (no DB check); `/health` is readiness. CLI `upload --allow-http` for private networks.
-- [ ] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines.
+- [x] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines. Tag `v*` runs `.github/workflows/release.yml`. Images go to GHCR, cosign signs each digest keyless, Syft writes a CycloneDX 1.6 SBOM that cosign attests, and the GitHub Release carries digest-pinned Compose and Helm files plus corresponding source. ADR 0024, `docs/release.md`.
 - [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
 - [x] Helm: optional HorizontalPodAutoscaler (off by default) and `values.schema.json` covering every value in `values.yaml`. Chart version 0.3.0. NetworkPolicy and PodDisruptionBudget were already done.
@@ -183,7 +184,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [ ] Open and edit reporting-clock cases from the staff pages.
 - [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). The manifest is signed with the CSAF OpenPGP key when one is configured. API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
 - [ ] Reports: scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
-- [x] Signed CSAF provider publication (`provider-metadata.json`, directory index, SHA-256 hashes, OpenPGP signatures) linked from security.txt. The same configured key signs the evidence pack manifest. ADR 0023. In review on `cursor/csaf-provider-afe5`.
+- [x] Signed CSAF provider publication (`provider-metadata.json`, directory index, SHA-256 hashes, OpenPGP signatures) linked from security.txt. The same configured key signs the evidence pack manifest. ADR 0023. Merged (PR 47).
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
 - [x] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions. The test project references EF Core 10.0.16. A clean rebuild on this branch resolved EF Core 10.0.16 and produced no MSB3277 warnings.
 
@@ -217,6 +218,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-21** — Release workflow on `cursor/release-workflow-f258`. A `v*` tag that matches `Directory.Build.props` builds the server and scanner images, pushes them to GHCR, signs each digest with cosign v3.1.7 keyless, attests a Syft 1.58.0 CycloneDX 1.6 SBOM, pins Compose and Helm release files by digest, and publishes corresponding source for Cppcheck, OpenJDK, Opengrep, SpotBugs and Find Security Bugs. Syft is Apache-2.0 (LICENSE in the v1.58.0 tarball, SHA-256 `8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8` checked 2026-12-21). ADR 0024. Chart version 0.4.0 adds `image.digest`. The workflow itself runs only on a tag; this change is covered by unit tests and the Helm lint job. Local Release run: main tests 289 passed and 75 skipped (PostgreSQL, engines and OSV-Scanner not available here); Visual Studio core tests 58 passed. Helm 3.19.0 linted the chart and rendered the digest image.
 
 - **2026-12-20** — CSAF provider on `cursor/csaf-provider-afe5`. When the portal public URL is https, the server publishes `/.well-known/csaf/provider-metadata.json`, a directory index (`index.txt`, `changes.csv`, year folders) and one stable CSAF VEX document per project with a default-branch scan. With an OpenPGP key in `MrSecScan:Csaf`, documents and the evidence-pack `manifest.json` are signed, and the role is `csaf_trusted_provider`. The library is BouncyCastle.Cryptography 2.7.0 (MIT, nuspec and LICENSE.md checked 2026-12-20; OSV reported no known vulnerabilities). `security.txt` gains a `CSAF` line. CI validates the published document with the CSAF validator. ADR 0023. Local Release run with PostgreSQL: 357 passed and 5 skipped (clang-tidy, SpotBugs, PMD and the two OSV-Scanner fixture scans). The published document passed the CSAF validator (43 tests).
 
