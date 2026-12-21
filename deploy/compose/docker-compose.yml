@@ -77,8 +77,10 @@ services:
     cap_drop: [ALL]
     networks: [backend, frontend]
 
-  # On-demand scanner. Example (scans the directory in SCAN_DIR and uploads to the server):
+  # On-demand scanners. `scanner` is the all-in-one image. The language services use a slim image.
+  # Example (scans the directory in SCAN_DIR and uploads to the server):
   #   SCAN_DIR=$PWD/my-repo docker compose run --rm scanner scan /src -o /src/mrsecscan.sarif
+  #   SCAN_DIR=$PWD/my-repo docker compose --profile cpp run --rm scanner-cpp scan /src -o /src/mrsecscan.sarif
   #   SCAN_DIR=$PWD/my-repo docker compose run --rm -e MRSECSCAN_API_KEY=<key> scanner \
   #     upload /src/mrsecscan.sarif --server http://server:8080 --allow-http --project my-repo --branch main
   scanner:
@@ -86,7 +88,68 @@ services:
     build:
       context: ../..
       dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner
     profiles: [tools]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  scanner-base:
+    image: ${MRSECSCAN_SCANNER_BASE_IMAGE:-mrsecscan-scanner-base:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner-base
+    profiles: [tools, base]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  scanner-cpp:
+    image: ${MRSECSCAN_SCANNER_CPP_IMAGE:-mrsecscan-scanner-cpp:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner-cpp
+    profiles: [tools, cpp]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  scanner-dotnet:
+    image: ${MRSECSCAN_SCANNER_DOTNET_IMAGE:-mrsecscan-scanner-dotnet:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner-dotnet
+    profiles: [tools, dotnet]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  scanner-java:
+    image: ${MRSECSCAN_SCANNER_JAVA_IMAGE:-mrsecscan-scanner-java:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner-java
+    profiles: [tools, java]
+    volumes:
+      - ${SCAN_DIR:-.}:/src
+    security_opt: ["no-new-privileges:true"]
+    networks: [frontend]
+
+  scanner-rust:
+    image: ${MRSECSCAN_SCANNER_RUST_IMAGE:-mrsecscan-scanner-rust:local}
+    build:
+      context: ../..
+      dockerfile: deploy/docker/scanner.Dockerfile
+      target: scanner-rust
+    profiles: [tools, rust]
     volumes:
       - ${SCAN_DIR:-.}:/src
     security_opt: ["no-new-privileges:true"]

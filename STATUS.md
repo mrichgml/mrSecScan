@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-21 by Auto (Composer), release workflow (`cursor/release-workflow-f258`).
+Last updated: 2026-12-21 by Auto (Composer), per-language scanner images (`cursor/per-language-scanner-images-a80e`).
 
 ## Current phase
 
@@ -46,7 +46,8 @@ Done on main: optional per-project role grants for OIDC users, groups and API ke
 Done on main: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees (PR 45).
 Done on main: offline OSV database download, `scan --offline-db`, and scheduled server KEV refresh (PR 46).
 Done on main: CSAF provider directory, OpenPGP signatures, and a signed evidence-pack manifest (PR 47).
-In review: release workflow for GHCR images, cosign signatures, image SBOMs, digest pins and the GPL/LGPL source offer, on branch `cursor/release-workflow-f258`.
+Done on main: release workflow for GHCR images, cosign signatures, image SBOMs, digest pins and the GPL/LGPL source offer (PR 48).
+In review: per-language scanner images, on branch `cursor/per-language-scanner-images-a80e`.
 
 ## Owner requirements (do not drop)
 
@@ -145,7 +146,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Helm hardening: non-root securityContext with uid 1654, read-only root filesystem and dropped capabilities; NetworkPolicies; PodDisruptionBudget; resource defaults; configurable liveness and readiness probes; optional ServiceMonitor (off until the server exposes metrics). Chart version 0.2.0.
 - [x] Server `/health/live` liveness endpoint (no DB check); `/health` is readiness. CLI `upload --allow-http` for private networks.
 - [x] Publish images to GHCR on release: cosign signatures, image SBOMs, digest pinning, GPL/LGPL source offer for redistributed engines. Tag `v*` runs `.github/workflows/release.yml`. Images go to GHCR, cosign signs each digest keyless, Syft writes a CycloneDX 1.6 SBOM that cosign attests, and the GitHub Release carries digest-pinned Compose and Helm files plus corresponding source. ADR 0024, `docs/release.md`.
-- [ ] Slimmer per-language scanner images (the all-in-one image is ~2.7 GB).
+- [x] Slimmer per-language scanner images. `deploy/docker/scanner.Dockerfile` builds `mrsecscan-scanner-base`, `-cpp`, `-dotnet`, `-java` and `-rust`, and the default target stays the all-in-one `mrsecscan-scanner`. Compose, Helm (`scanner.image`) and the TeamCity meta-runner can choose an image. The release workflow builds, pushes, signs and attests an SBOM for every scanner image. Roslyn is available only when the `dotnet` host belongs to an SDK, so the runtime-based images do not claim the C# engine. ADR 0025. Local `docker images` sizes: base 746 MB, java 1.31 GB, cpp 1.53 GB, dotnet 1.85 GB, rust 1.91 GB, all-in-one 4.09 GB.
 - [ ] Object storage (S3/MinIO) option in Compose and Helm once SARIF/SBOM move out of PostgreSQL.
 - [x] Helm: optional HorizontalPodAutoscaler (off by default) and `values.schema.json` covering every value in `values.yaml`. Chart version 0.3.0. NetworkPolicy and PodDisruptionBudget were already done.
 - [x] TeamCity integration (ADR 0009, `docs/teamcity.md`): CLI prints service messages (`--teamcity`, automatic when `TEAMCITY_VERSION` is set) for Code Inspection results, build statistics, build problems (gate, strict, upload) and artifacts; upload adds new/fixed/reopened to the build status. Meta-runner `deploy/teamcity/mrSecScan_Scan.xml` (runs in the scanner image, uploads to the server) and Kotlin DSL example. CI runs the meta-runner script in the scanner image (`tools/ci/run-teamcity-meta-runner.py`).
@@ -218,6 +219,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-21** — Per-language scanner images on `cursor/per-language-scanner-images-a80e`. The scanner Dockerfile now has targets for a base image (CLI, Opengrep, OSV-Scanner) and for C++, .NET, Java and Rust. The last stage remains the all-in-one image. Compose adds profile-gated services and image variables. Helm chart 0.5.0 records the chosen scanner image in a ConfigMap. The TeamCity meta-runner keeps a free-text image and adds a flavour label. The release workflow publishes, signs and SBOM-attests every scanner image. Local engine checks matched each image, and the C++ image scanned `fixtures/cpp` (17 findings). Local Release run: main tests 294 passed and 75 skipped (PostgreSQL, some engines and OSV-Scanner not available here); Visual Studio core tests 58 passed. Helm was not installed here; the chart lint stays in CI.
 
 - **2026-12-21** — Release workflow on `cursor/release-workflow-f258`. A `v*` tag that matches `Directory.Build.props` builds the server and scanner images, pushes them to GHCR, signs each digest with cosign v3.1.7 keyless, attests a Syft 1.58.0 CycloneDX 1.6 SBOM, pins Compose and Helm release files by digest, and publishes corresponding source for Cppcheck, OpenJDK, Opengrep, SpotBugs and Find Security Bugs. Syft is Apache-2.0 (LICENSE in the v1.58.0 tarball, SHA-256 `8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8` checked 2026-12-21). ADR 0024. Chart version 0.4.0 adds `image.digest`. The workflow itself runs only on a tag; this change is covered by unit tests and the Helm lint job. Local Release run: main tests 289 passed and 75 skipped (PostgreSQL, engines and OSV-Scanner not available here); Visual Studio core tests 58 passed. Helm 3.19.0 linted the chart and rendered the digest image.
 

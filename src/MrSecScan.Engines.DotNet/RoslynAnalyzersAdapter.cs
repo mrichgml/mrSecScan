@@ -27,7 +27,38 @@ public sealed class RoslynAnalyzersAdapter(IProcessRunner runner) : IEngineAdapt
 
     public IReadOnlyCollection<string> Languages { get; } = ["csharp"];
 
-    public bool IsAvailable() => runner.FindExecutable("dotnet") is not null;
+    // The .NET runtime image ships the `dotnet` host and no SDK. Roslyn needs the SDK to build.
+    public bool IsAvailable()
+    {
+        var dotnet = runner.FindExecutable("dotnet");
+        return dotnet is not null && HasSdk(dotnet);
+    }
+
+    /// <summary>True when <paramref name="dotnetPath"/> belongs to an SDK install, not a runtime-only install.</summary>
+    internal static bool HasSdk(string dotnetPath)
+    {
+        try
+        {
+            var root = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                var resolved = File.ResolveLinkTarget(dotnetPath, returnFinalTarget: true)?.FullName ?? dotnetPath;
+                root = Path.GetDirectoryName(resolved);
+            }
+
+            if (string.IsNullOrWhiteSpace(root))
+            {
+                return false;
+            }
+
+            var sdk = Path.Combine(root, "sdk");
+            return Directory.Exists(sdk) && Directory.EnumerateFileSystemEntries(sdk).Any();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     public async Task<EngineRun> RunAsync(ScanContext context, CancellationToken cancellationToken)
     {

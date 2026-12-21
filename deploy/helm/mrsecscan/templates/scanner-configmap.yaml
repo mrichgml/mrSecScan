@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mrsecscan.fullname" . }}-scanner
+  labels:
+    {{- include "mrsecscan.labels" . | nindent 4 }}
+    app.kubernetes.io/component: scanner
+data:
+  image: {{ include "mrsecscan.scannerImage" . | quote }}
+  choice: {{ .Values.scanner.image | quote }}
+  {{- range $name, $img := .Values.scanner.images }}
+  {{ $name }}: {{ if $img.digest }}{{ printf "%s@%s" $img.repository $img.digest | quote }}{{ else }}{{ printf "%s:%s" $img.repository ($img.tag | default $.Chart.AppVersion) | quote }}{{ end }}
+  {{- end }}

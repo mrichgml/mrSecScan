@@ -22,6 +22,8 @@ object SecurityScan : BuildType({
     steps {
         script {
             name = "mrSecScan scan"
+            // All-in-one image. For one language use registry.example.org/mrsecscan-scanner-cpp:0.1.0
+            // (or -dotnet, -java, -rust). mrsecscan-scanner-base has the CLI, Opengrep and OSV-Scanner only.
             dockerImage = "registry.example.org/mrsecscan-scanner:0.1.0"
             scriptContent = """
                 set -eu

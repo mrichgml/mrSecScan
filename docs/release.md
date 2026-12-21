@@ -4,8 +4,8 @@ A release is a git tag `vMAJOR.MINOR.PATCH` whose number matches `<Version>` in 
 
 The workflow:
 
-1. Builds `deploy/docker/server.Dockerfile` and `deploy/docker/scanner.Dockerfile`.
-2. Pushes both images to GitHub Container Registry as `ghcr.io/<owner>/mrsecscan-server` and `ghcr.io/<owner>/mrsecscan-scanner`. Tags are the version (`0.1.0`), the git tag (`v0.1.0`) and the commit SHA.
+1. Builds `deploy/docker/server.Dockerfile` and every scanner target in `deploy/docker/scanner.Dockerfile`.
+2. Pushes the images to GitHub Container Registry as `ghcr.io/<owner>/mrsecscan-server`, `mrsecscan-scanner`, `mrsecscan-scanner-base`, `mrsecscan-scanner-cpp`, `mrsecscan-scanner-dotnet`, `mrsecscan-scanner-java` and `mrsecscan-scanner-rust`. Tags are the version (`0.1.0`), the git tag (`v0.1.0`) and the commit SHA.
 3. Signs each image **by digest** with cosign keyless signing (GitHub Actions OIDC). No signing key is stored in the repository.
 4. Builds a CycloneDX 1.6 SBOM for each image with Syft and attests it to the same digest (`cosign attest --type cyclonedx`).
 5. Writes Compose and Helm files that pin those digests, collects corresponding source for the GPL and LGPL engines, and creates a GitHub Release with those files.
@@ -15,7 +15,10 @@ Pull by digest, not by a moving tag:
 ```
 ghcr.io/mrichgml/mrsecscan-server@sha256:<digest>
 ghcr.io/mrichgml/mrsecscan-scanner@sha256:<digest>
+ghcr.io/mrichgml/mrsecscan-scanner-cpp@sha256:<digest>
 ```
+
+The same digest form is used for `mrsecscan-scanner-base`, `mrsecscan-scanner-dotnet`, `mrsecscan-scanner-java` and `mrsecscan-scanner-rust`.
 
 The digests are in the GitHub Release notes and in `IMAGES.txt` on that release.
 
@@ -35,9 +38,9 @@ cosign verify-attestation --type cyclonedx \
   ghcr.io/mrichgml/mrsecscan-server@sha256:<digest>
 ```
 
-Use the tag you installed. The same commands apply to the scanner image.
+Use the tag you installed. The same commands apply to every scanner image.
 
-The CycloneDX files `mrsecscan-server.cdx.json` and `mrsecscan-scanner.cdx.json` on the GitHub Release are the attested SBOMs.
+The CycloneDX files on the GitHub Release, one per image (`mrsecscan-server.cdx.json`, `mrsecscan-scanner.cdx.json`, and `mrsecscan-scanner-base.cdx.json` through `mrsecscan-scanner-rust.cdx.json`), are the attested SBOMs.
 
 ## Docker Compose
 
@@ -50,9 +53,9 @@ Keep `generate-env.sh` and the rest of `deploy/compose` from the same tag. From 
 docker compose -f docker-compose.yml up -d
 ```
 
-Do not pass `--build`. To use a locally built image instead, set `MRSECSCAN_SERVER_IMAGE` or `MRSECSCAN_SCANNER_IMAGE`.
+Do not pass `--build`. To use a locally built image instead, set `MRSECSCAN_SERVER_IMAGE` or the matching `MRSECSCAN_SCANNER_*_IMAGE` variable.
 
-Local development still uses `deploy/compose/docker-compose.yml` in the repository, which builds `mrsecscan-server:local` and `mrsecscan-scanner:local`.
+Local development still uses `deploy/compose/docker-compose.yml` in the repository, which builds `mrsecscan-server:local`, `mrsecscan-scanner:local` and the slim scanner tags.
 
 ## Helm
 
@@ -65,11 +68,11 @@ helm install mrsecscan deploy/helm/mrsecscan \
   --set apiKeys.existingSecret=mrsecscan-api-keys --set "apiKeys.names={teamcity}"
 ```
 
-`values.release.yaml` sets `image.repository` to the GHCR server image and `image.digest` to that release's digest. When `image.digest` is set, the chart renders `repository@digest` and ignores the tag. Chart defaults without that file still use a local repository and tag, which is what CI loads into kind.
+`values.release.yaml` sets `image.repository` to the GHCR server image and `image.digest` to that release's digest. When `image.digest` is set, the chart renders `repository@digest` and ignores the tag. The same file sets `scanner.images` to each scanner image digest. `scanner.image` stays `all` unless you choose `base`, `cpp`, `dotnet`, `java` or `rust`. Chart defaults without that file still use a local repository and tag, which is what CI loads into kind.
 
 ## Corresponding source for GPL and LGPL engines
 
-The scanner image redistributes these engines unmodified and runs them as separate processes ([ADR 0001](adr/0001-orchestrate-open-source-engines.md)):
+The scanner images redistribute these engines unmodified and run them as separate processes ([ADR 0001](adr/0001-orchestrate-open-source-engines.md)). Cppcheck is in the C++ and all-in-one images. OpenJDK, SpotBugs and Find Security Bugs are in the Java and all-in-one images. Opengrep is in every scanner image:
 
 | Component | Licence | Corresponding source we publish |
 |---|---|---|

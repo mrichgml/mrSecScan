@@ -1,7 +1,7 @@
 name: release
 
 # Publishes the server and scanner images when a v* tag is pushed.
-# See docs/release.md and ADR 0024.
+# See docs/release.md and ADR 0024 and ADR 0025.
 on:
   push:
     tags:
@@ -15,11 +15,11 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
 
-      - name: Free disk space for the scanner image
+      - name: Free disk space for the scanner images
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift
           df -h /
@@ -36,33 +36,55 @@ jobs:
           owner="$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')"
           echo "SERVER_IMAGE=ghcr.io/${owner}/mrsecscan-server" >> "$GITHUB_ENV"
           echo "SCANNER_IMAGE=ghcr.io/${owner}/mrsecscan-scanner" >> "$GITHUB_ENV"
+          echo "SCANNER_BASE_IMAGE=ghcr.io/${owner}/mrsecscan-scanner-base" >> "$GITHUB_ENV"
+          echo "SCANNER_CPP_IMAGE=ghcr.io/${owner}/mrsecscan-scanner-cpp" >> "$GITHUB_ENV"
+          echo "SCANNER_DOTNET_IMAGE=ghcr.io/${owner}/mrsecscan-scanner-dotnet" >> "$GITHUB_ENV"
+          echo "SCANNER_JAVA_IMAGE=ghcr.io/${owner}/mrsecscan-scanner-java" >> "$GITHUB_ENV"
+          echo "SCANNER_RUST_IMAGE=ghcr.io/${owner}/mrsecscan-scanner-rust" >> "$GITHUB_ENV"
 
       - name: Log in to GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
 
       - name: Build and push images
         run: |
+          set -euo pipefail
+          build_push() {
+            local image="$1" target="$2"
+            local -a args=(-f deploy/docker/scanner.Dockerfile -t "${image}:${VERSION}" -t "${image}:${GITHUB_REF_NAME}" -t "${image}:${GITHUB_SHA}")
+            if [ -n "$target" ]; then args+=(--target "$target"); fi
+            docker build "${args[@]}" .
+            docker push "${image}:${VERSION}"
+            docker push "${image}:${GITHUB_REF_NAME}"
+            docker push "${image}:${GITHUB_SHA}"
+          }
           docker build -f deploy/docker/server.Dockerfile \
             -t "${SERVER_IMAGE}:${VERSION}" \
             -t "${SERVER_IMAGE}:${GITHUB_REF_NAME}" \
             -t "${SERVER_IMAGE}:${GITHUB_SHA}" \
             .
-          docker build -f deploy/docker/scanner.Dockerfile \
-            -t "${SCANNER_IMAGE}:${VERSION}" \
-            -t "${SCANNER_IMAGE}:${GITHUB_REF_NAME}" \
-            -t "${SCANNER_IMAGE}:${GITHUB_SHA}" \
-            .
           docker push "${SERVER_IMAGE}:${VERSION}"
           docker push "${SERVER_IMAGE}:${GITHUB_REF_NAME}"
           docker push "${SERVER_IMAGE}:${GITHUB_SHA}"
-          docker push "${SCANNER_IMAGE}:${VERSION}"
-          docker push "${SCANNER_IMAGE}:${GITHUB_REF_NAME}"
-          docker push "${SCANNER_IMAGE}:${GITHUB_SHA}"
-          server_digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${SERVER_IMAGE}:${VERSION}")"
-          scanner_digest="$(docker inspect --format '{{index .RepoDigests 0}}' "${SCANNER_IMAGE}:${VERSION}")"
-          echo "SERVER_REF=${server_digest}" >> "$GITHUB_ENV"
-          echo "SCANNER_REF=${scanner_digest}" >> "$GITHUB_ENV"
-          printf 'server %s\nscanner %s\n' "$server_digest" "$scanner_digest"
+          # Slim images first so the later all-in-one build can reuse the shared download stages.
+          build_push "${SCANNER_BASE_IMAGE}" scanner-base
+          build_push "${SCANNER_CPP_IMAGE}" scanner-cpp
+          build_push "${SCANNER_DOTNET_IMAGE}" scanner-dotnet
+          build_push "${SCANNER_JAVA_IMAGE}" scanner-java
+          build_push "${SCANNER_RUST_IMAGE}" scanner-rust
+          build_push "${SCANNER_IMAGE}" scanner
+          digest_of() { docker inspect --format '{{index .RepoDigests 0}}' "$1:${VERSION}"; }
+          echo "SERVER_REF=$(digest_of "${SERVER_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_REF=$(digest_of "${SCANNER_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_BASE_REF=$(digest_of "${SCANNER_BASE_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_CPP_REF=$(digest_of "${SCANNER_CPP_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_DOTNET_REF=$(digest_of "${SCANNER_DOTNET_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_JAVA_REF=$(digest_of "${SCANNER_JAVA_IMAGE}")" >> "$GITHUB_ENV"
+          echo "SCANNER_RUST_REF=$(digest_of "${SCANNER_RUST_IMAGE}")" >> "$GITHUB_ENV"
+          printf 'server %s\nscanner %s\nscanner-base %s\nscanner-cpp %s\nscanner-dotnet %s\nscanner-java %s\nscanner-rust %s\n' \
+            "$(digest_of "${SERVER_IMAGE}")" "$(digest_of "${SCANNER_IMAGE}")" \
+            "$(digest_of "${SCANNER_BASE_IMAGE}")" "$(digest_of "${SCANNER_CPP_IMAGE}")" \
+            "$(digest_of "${SCANNER_DOTNET_IMAGE}")" "$(digest_of "${SCANNER_JAVA_IMAGE}")" \
+            "$(digest_of "${SCANNER_RUST_IMAGE}")"
 
       - name: Install cosign
         env:
@@ -90,31 +112,42 @@ jobs:
         env:
           COSIGN_YES: "true"
         run: |
-          cosign sign --yes "${SERVER_REF}"
-          cosign sign --yes "${SCANNER_REF}"
+          set -euo pipefail
+          for ref in "${SERVER_REF}" "${SCANNER_REF}" "${SCANNER_BASE_REF}" "${SCANNER_CPP_REF}" "${SCANNER_DOTNET_REF}" "${SCANNER_JAVA_REF}" "${SCANNER_RUST_REF}"; do
+            cosign sign --yes "${ref}"
+          done
 
       - name: Attach CycloneDX SBOMs
         env:
           COSIGN_YES: "true"
         run: |
+          set -euo pipefail
           mkdir -p release-out
-          syft scan "${SERVER_REF}" -o cyclonedx-json@1.6=release-out/mrsecscan-server.cdx.json
-          syft scan "${SCANNER_REF}" -o cyclonedx-json@1.6=release-out/mrsecscan-scanner.cdx.json
           python3 -m venv /tmp/cdxv
           /tmp/cdxv/bin/pip install --quiet "cyclonedx-python-lib[json-validation]==11.14.0"
-          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py release-out/mrsecscan-server.cdx.json
-          /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py release-out/mrsecscan-scanner.cdx.json
-          cosign attest --yes --type cyclonedx --predicate release-out/mrsecscan-server.cdx.json "${SERVER_REF}"
-          cosign attest --yes --type cyclonedx --predicate release-out/mrsecscan-scanner.cdx.json "${SCANNER_REF}"
+          attest() {
+            local ref="$1" file="$2"
+            syft scan "${ref}" -o "cyclonedx-json@1.6=release-out/${file}"
+            /tmp/cdxv/bin/python -I tools/ci/vex-validator/validate_cyclonedx.py "release-out/${file}"
+            cosign attest --yes --type cyclonedx --predicate "release-out/${file}" "${ref}"
+          }
+          attest "${SERVER_REF}" mrsecscan-server.cdx.json
+          attest "${SCANNER_REF}" mrsecscan-scanner.cdx.json
+          attest "${SCANNER_BASE_REF}" mrsecscan-scanner-base.cdx.json
+          attest "${SCANNER_CPP_REF}" mrsecscan-scanner-cpp.cdx.json
+          attest "${SCANNER_DOTNET_REF}" mrsecscan-scanner-dotnet.cdx.json
+          attest "${SCANNER_JAVA_REF}" mrsecscan-scanner-java.cdx.json
+          attest "${SCANNER_RUST_REF}" mrsecscan-scanner-rust.cdx.json
 
       - name: Verify signatures and attestations
         run: |
+          set -euo pipefail
           identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/release.yml@${GITHUB_REF}"
           issuer="https://token.actions.githubusercontent.com"
-          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SERVER_REF}"
-          cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SCANNER_REF}"
-          cosign verify-attestation --type cyclonedx --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SERVER_REF}"
-          cosign verify-attestation --type cyclonedx --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${SCANNER_REF}"
+          for ref in "${SERVER_REF}" "${SCANNER_REF}" "${SCANNER_BASE_REF}" "${SCANNER_CPP_REF}" "${SCANNER_DOTNET_REF}" "${SCANNER_JAVA_REF}" "${SCANNER_RUST_REF}"; do
+            cosign verify --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${ref}"
+            cosign verify-attestation --type cyclonedx --certificate-identity "$identity" --certificate-oidc-issuer "$issuer" "${ref}"
+          done
 
       - name: Pin Compose and Helm to the image digests
         run: |
@@ -122,6 +155,11 @@ jobs:
             --repo-root "$GITHUB_WORKSPACE" \
             --server "${SERVER_REF}" \
             --scanner "${SCANNER_REF}" \
+            --scanner-base "${SCANNER_BASE_REF}" \
+            --scanner-cpp "${SCANNER_CPP_REF}" \
+            --scanner-dotnet "${SCANNER_DOTNET_REF}" \
+            --scanner-java "${SCANNER_JAVA_REF}" \
+            --scanner-rust "${SCANNER_RUST_REF}" \
             --version "${VERSION}" \
             --out release-out
 
@@ -131,7 +169,12 @@ jobs:
             --repo-root "$GITHUB_WORKSPACE" \
             --out release-out \
             --version "${VERSION}" \
-            --scanner-image "${SCANNER_REF}"
+            --scanner-image "${SCANNER_REF}" \
+            --inspect-image "${SCANNER_BASE_REF}" \
+            --inspect-image "${SCANNER_CPP_REF}" \
+            --inspect-image "${SCANNER_DOTNET_REF}" \
+            --inspect-image "${SCANNER_JAVA_REF}" \
+            --inspect-image "${SCANNER_RUST_REF}"
 
       - name: Create the GitHub Release
         env:
@@ -142,6 +185,11 @@ jobs:
             echo
             echo "- \`${SERVER_REF}\`"
             echo "- \`${SCANNER_REF}\`"
+            echo "- \`${SCANNER_BASE_REF}\`"
+            echo "- \`${SCANNER_CPP_REF}\`"
+            echo "- \`${SCANNER_DOTNET_REF}\`"
+            echo "- \`${SCANNER_JAVA_REF}\`"
+            echo "- \`${SCANNER_RUST_REF}\`"
             echo
             echo "Verify a signature:"
             echo
@@ -156,6 +204,11 @@ jobs:
             --notes-file release-out/NOTES.md \
             release-out/mrsecscan-server.cdx.json \
             release-out/mrsecscan-scanner.cdx.json \
+            release-out/mrsecscan-scanner-base.cdx.json \
+            release-out/mrsecscan-scanner-cpp.cdx.json \
+            release-out/mrsecscan-scanner-dotnet.cdx.json \
+            release-out/mrsecscan-scanner-java.cdx.json \
+            release-out/mrsecscan-scanner-rust.cdx.json \
             release-out/docker-compose.yml \
             release-out/values.release.yaml \
             release-out/IMAGES.txt \
