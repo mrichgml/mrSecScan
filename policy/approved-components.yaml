@@ -153,7 +153,7 @@ components:
     licence: MIT (.NET); Ubuntu 24.04 base packages under their own open source licences
     usage: base image (deploy/docker)
     source: https://github.com/dotnet/dotnet-docker
-    pinned: "10.0 tag; pin by digest when images are published"
+    pinned: "10.0 tag; published mrSecScan images are pinned by digest (ADR 0024)"
     verified_by: Claude (agent)
     verified_on: 2026-12-19
   - name: OpenJDK 21 and Apache Maven (Ubuntu packages)
@@ -191,11 +191,19 @@ components:
   - name: cosign
     kind: tool
     licence: Apache-2.0
-    usage: ci_only (verifies the Opengrep release signature in CI and in the scanner image build; not copied into the image)
+    usage: ci_only (verifies the Opengrep release signature in CI and in the scanner image build; signs and attests published images in the release workflow; not copied into the image)
     source: https://github.com/sigstore/cosign (release asset cosign-linux-amd64)
-    pinned: v3.1.7, linux amd64 SHA-256 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe (tools/ci/cosign.sha256). Matches the GitHub release asset digest and cosign_checksums.txt, checked 2026-12-20. Licence Apache-2.0 checked on the v3.1.7 LICENSE file the same day.
+    pinned: v3.1.7, linux amd64 SHA-256 51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe (tools/ci/cosign.sha256). Matches the GitHub release asset digest and cosign_checksums.txt, checked 2026-12-20. Latest release still v3.1.7 on 2026-12-21. Licence Apache-2.0 checked on the v3.1.7 LICENSE file the same day.
     verified_by: Auto (agent)
-    verified_on: 2026-12-20
+    verified_on: 2026-12-21
+  - name: Syft
+    kind: tool
+    licence: Apache-2.0
+    usage: ci_only (CycloneDX SBOM of published container images in the release workflow; not copied into the images)
+    source: https://github.com/anchore/syft (release asset syft_1.58.0_linux_amd64.tar.gz)
+    pinned: v1.58.0, linux amd64 tarball SHA-256 8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8 (tools/ci/syft.sha256). Matches syft_1.58.0_checksums.txt, checked 2026-12-21. Licence Apache-2.0 in the release tarball LICENSE file the same day.
+    verified_by: Auto (Composer)
+    verified_on: 2026-12-21
   - name: Clippy (Rust 1.100.1 toolchain)
     kind: tool
     licence: MIT OR Apache-2.0

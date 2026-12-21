@@ -1,9 +1,11 @@
 # Default values for mrsecscan. See docs/deployment.md.
 
 image:
-  # No public registry yet: build deploy/docker/server.Dockerfile and push it to your own registry.
+  # Local and CI installs use a locally built tag. A published release ships
+  # values.release.yaml with the GHCR repository and a digest (docs/release.md).
   repository: mrsecscan-server
   tag: ""            # defaults to the chart appVersion
+  digest: ""         # when set, the Deployment pulls repository@digest and ignores tag
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 

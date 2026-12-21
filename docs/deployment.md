@@ -7,7 +7,7 @@ The same container images run on a single machine (Docker Compose) and on Kubern
 | `mrsecscan-server` | `deploy/docker/server.Dockerfile` | ASP.NET Core server on the .NET 10 runtime image, non-root, port 8080 (~350 MB) |
 | `mrsecscan-scanner` | `deploy/docker/scanner.Dockerfile` | CLI plus all engines: clang-tidy 18, Cppcheck 2.13, .NET 10 SDK (Roslyn analyzers), JDK 21 + Maven, SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0, Clippy (Rust 1.100.1), FSharpLint 0.27.2, Opengrep 2.2.0 (SHA-256 checked against `tools/ci/opengrep.sha256`, cosign signature checked by `tools/ci/verify-opengrep.sh`), OSV-Scanner 2.8.0; non-root (~2.7 GB, mostly the SDKs needed to build scanned code) |
 
-There is no public registry yet. Build the images yourself (from the repository root) and push them to your registry:
+Published releases push signed images to GHCR and pin Compose and Helm by digest. See [release.md](release.md). Until you install a release, build the images yourself (from the repository root) and push them to your registry:
 
 ```
 docker build -f deploy/docker/server.Dockerfile  -t registry.example.org/mrsecscan-server:0.1.0 .
@@ -49,7 +49,7 @@ The scanner image runs as a non-root user (uid 1654): the scanned directory must
 
 ## Kubernetes: Helm
 
-The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.3.0 adds the optional autoscaler and the values schema.
+The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.4.0 adds `image.digest` so a published install can pull `repository@digest`. Chart version 0.3.0 added the optional autoscaler and the values schema.
 
 ```
 kubectl create secret generic mrsecscan-db --from-literal=password='...'
@@ -67,6 +67,7 @@ Key values (see `values.yaml`):
 
 | Value | Meaning |
 |---|---|
+| `image.digest` | When set, the Deployment pulls `image.repository@digest` and ignores `image.tag`. Release assets set this (docs/release.md) |
 | `database.existingSecret` | Secret holding a full connection string (alternative to `database.host`) |
 | `database.host`, `passwordSecret`, `sslMode` | Build the connection string; SSL `Require` by default |
 | `apiKeys.existingSecret`, `apiKeys.names` | Secret whose keys are owner names and values are SHA-256 hashes of API keys |
@@ -136,4 +137,4 @@ OSV publishes each advisory under the licence of its upstream source (many are C
 
 ## Licences of redistributed engines
 
-The scanner image redistributes engines under their own licences, unmodified, run as separate processes (ADR 0001): Cppcheck (GPL-3.0-or-later) and clang-tidy (Apache-2.0 WITH LLVM-exception) from Ubuntu 24.04 packages, SpotBugs (LGPL-2.1-or-later), Find Security Bugs (LGPL-3.0) and PMD (BSD-style) from Maven Central, OSV-Scanner (Apache-2.0), the .NET SDK (MIT) and OpenJDK (GPL-2.0 with Classpath Exception). Whoever publishes the image must make the corresponding source available for the GPL/LGPL components: the Ubuntu source packages (`apt-get source cppcheck`) and the `-sources` artifacts on Maven Central. A source offer will accompany published images (see STATUS.md).
+The scanner image redistributes engines under their own licences, unmodified, run as separate processes (ADR 0001): Cppcheck (GPL-3.0-or-later) and clang-tidy (Apache-2.0 WITH LLVM-exception) from Ubuntu 24.04 packages, SpotBugs (LGPL-2.1-or-later), Find Security Bugs (LGPL-3.0) and PMD (BSD-style) from Maven Central, Opengrep (LGPL-2.1), OSV-Scanner (Apache-2.0), the .NET SDK (MIT) and OpenJDK (GPL-2.0 with Classpath Exception). Each published release attaches the corresponding source for the GPL and LGPL engines and a written offer. See [release.md](release.md).

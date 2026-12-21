@@ -24,6 +24,7 @@ mrSecScan is an open source (Apache 2.0) toolset for SAST, SBOM and licence scan
 | `docs/open-source-policy.md`, `policy/` | Licence rules, allowlist, component register |
 | `docs/server.md`, `src/MrSecScan.Server` | Server API, PostgreSQL schema (EF Core migrations), triage rules |
 | `docs/deployment.md`, `deploy/` | Dockerfiles, Docker Compose, Helm chart, air-gapped offline OSV database and KEV refresh |
+| `docs/release.md`, `.github/workflows/release.yml` | GHCR images, cosign signatures, image SBOMs, digest pins, GPL/LGPL source offer |
 | `docs/teamcity.md`, `deploy/teamcity`, `Core/Reporting/TeamCityMessages.cs` | TeamCity meta-runner, Kotlin DSL example, service messages |
 | `docs/perforce.md` | Classic Perforce depots with TeamCity: depot path as the branch, changelist as the commit |
 | `docs/youtrack.md`, `src/MrSecScan.Server/Integrations/YouTrack` | YouTrack two-way sync (client, sync service, background worker) |

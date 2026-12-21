@@ -1,0 +1,46 @@
+{
+  "comment": "GPL and LGPL engines redistributed in the scanner image. The release workflow publishes corresponding source for each one. Ubuntu package versions are read from the built image.",
+  "components": [
+    {
+      "name": "Cppcheck",
+      "licence": "GPL-3.0-or-later",
+      "kind": "ubuntu-source",
+      "binaryPackage": "cppcheck",
+      "sourcePackage": "cppcheck"
+    },
+    {
+      "name": "OpenJDK 21",
+      "licence": "GPL-2.0-only WITH Classpath-exception-2.0",
+      "kind": "ubuntu-source",
+      "binaryPackage": "openjdk-21-jdk-headless",
+      "sourcePackage": "openjdk-21"
+    },
+    {
+      "name": "Opengrep",
+      "licence": "LGPL-2.1",
+      "kind": "archive",
+      "version": "2.2.0",
+      "url": "https://github.com/opengrep/opengrep/archive/refs/tags/v2.2.0.tar.gz",
+      "sha256": "4a4eee642d947521883507b5ff1a9fc9ca2fe59f0b1626566f47a8d151740faa",
+      "filename": "opengrep-v2.2.0.tar.gz"
+    },
+    {
+      "name": "SpotBugs",
+      "licence": "LGPL-2.1-or-later",
+      "kind": "archive",
+      "version": "4.10.5",
+      "url": "https://repo1.maven.org/maven2/com/github/spotbugs/spotbugs/4.10.5/spotbugs-4.10.5-sources.jar",
+      "sha256": "463c56c7190a0c27abbefacc08637eb575bc1b369ed892f009521cbc91864a79",
+      "filename": "spotbugs-4.10.5-sources.jar"
+    },
+    {
+      "name": "Find Security Bugs",
+      "licence": "LGPL-3.0",
+      "kind": "archive",
+      "version": "1.14.0",
+      "url": "https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0-sources.jar",
+      "sha256": "7dd4dba80f506a2a74355602a1d948e5931e9cbd075ac1e27cbba1ae87f624a3",
+      "filename": "findsecbugs-plugin-1.14.0-sources.jar"
+    }
+  ]
+}
