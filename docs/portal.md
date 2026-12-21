@@ -16,7 +16,8 @@ JavaScript, no cookies other than the anti-forgery cookie, and no third-party re
 | `/security/report` | Report form: title, product, versions, description, reporter's view of severity, "exploited" flag, optional name, email and credit |
 | `/security/report/status` | Reporter enters the tracking id and secret code to see the status and any message from the team |
 | `/security/policy` | Disclosure policy built from the settings below |
-| `/.well-known/security.txt` | RFC 9116 file; served only when `PublicUrl` is an https URL |
+| `/.well-known/security.txt` | RFC 9116 file; served only when `PublicUrl` is an https URL. Includes a `CSAF` line pointing at the provider metadata |
+| `/.well-known/csaf/` | CSAF provider directory, see [vex.md](vex.md) |
 
 After submitting, the reporter sees a **tracking id** (`VR-` and 8 characters) and a **secret code**. Only a
 SHA-256 hash of the code is stored, so it cannot be shown again. Reporters do not need an account.
@@ -62,6 +63,7 @@ prefer, `/staff`) on the internal network. For example with nginx:
 
 ```nginx
 location = /.well-known/security.txt { proxy_pass http://mrsecscan:8080; }
+location ^~ /.well-known/csaf/ { proxy_pass http://mrsecscan:8080; }
 location ~ ^/(security(/.*)?|portal\.css)?$ { proxy_pass http://mrsecscan:8080; }
 location / { return 404; }
 ```

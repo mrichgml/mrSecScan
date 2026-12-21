@@ -2,7 +2,7 @@
 
 **Single source of truth for what is done and what is next.** Every agent or human who changes the project updates this file in the same commit. Newest log entries at the top.
 
-Last updated: 2026-12-20 by Auto (Composer), offline OSV databases and KEV refresh (`cursor/offline-osv-afe5`).
+Last updated: 2026-12-20 by Auto (Composer), CSAF provider publication (`cursor/csaf-provider-afe5`).
 
 ## Current phase
 
@@ -44,7 +44,8 @@ Done on main: pull-request CI jobs run only when their files change, and superse
 Done on main: Windows CLI path handling and a windows-2025 CI job (PR 42).
 Done on main: optional per-project role grants for OIDC users, groups and API keys (PR 44).
 Done on main: SBOM dependency graph from NuGet and Cargo lock files and from Maven and Gradle dependency trees (PR 45).
-In review: offline OSV database download, `scan --offline-db`, and scheduled server KEV refresh, on branch `cursor/offline-osv-afe5`.
+Done on main: offline OSV database download, `scan --offline-db`, and scheduled server KEV refresh (PR 46).
+In review: CSAF provider directory, OpenPGP signatures, and a signed evidence-pack manifest, on branch `cursor/csaf-provider-afe5`.
 
 ## Owner requirements (do not drop)
 
@@ -165,7 +166,7 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Server: `GET /api/projects/{id}/findings?path=` so the plugin can fetch findings for one file. `path` is an exact match and combines with the existing filters. Merged (PR 26).
 - [x] VEX export (ADR 0013, `docs/vex.md`): `GET /api/projects/{id}/vex?format=cyclonedx|csaf` from triage state; optional VEX `justification` on triage; OSV aliases and fixed versions stored on findings (migration `VexFields`). CI validates both formats (CSAF validator lib incl. VEX profile tests, CycloneDX 1.6 schema). Merged (PR 12).
 - [x] Rider plugin: VEX justification in the triage dialog. Optional, only for dependency findings, and only with false positive, won't fix or accepted risk. Sent on `POST /api/findings/{id}/triage`.
-- [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked (step 4); signed CSAF provider publication (step 4).
+- [ ] VEX: OpenVEX output if a customer asks; per-release VEX once releases are tracked.
 - [x] Accepted-risk expiry (`docs/server.md`): hourly job reopens expired accepted risks as `confirmed` (audited, actor `mrsecscan`), warns 14 days before, posts `accepted_risk.expiring`/`expired` to a webhook (Slack-compatible), queues YouTrack comment / reopened command for the next sync; `GET /api/accepted-risks`, `POST /api/accepted-risks/check`. Migration `RiskExpiry`. Merged (PR 13).
 - [x] Notifications: SMTP email (MailKit 5.1.1, MIT), Microsoft Teams MessageCard format, per-project webhook (`PUT /api/projects/{id}/notifications`), and an optional daily digest of accepted-risk finding notifications. Every channel is off by default. Migration `Notifications`.
 - [x] Cross-engine deduplication (ADR 0014): server groups SAST findings from different engines at the same path and line sharing a CWE; primary = most severe, then oldest. Lists, open counts and YouTrack use primaries; triage on a primary is copied to duplicates; late duplicates inherit the decision; Rider local scans hide server duplicates. Migration `Dedup`. Merged (PR 14).
@@ -180,9 +181,9 @@ Order matters; C++ first because it has the biggest gap to Coverity.
 - [x] Findings browser (`/staff/findings`, filters for project, severity, state and engine), triage on `/staff/findings/{id}` with the same rules and audit trail as the API, and a "Start reporting-clock case" button on a portal report. Tests sign in through the fake OIDC provider.
 - [x] Per-project roles. Optional grants (viewer, triager, admin) for an OIDC user, group or API key. The effective role is the higher of the global role and a matching grant. Enforced on project-scoped API routes and staff pages. Admins manage grants at `/api/projects/{id}/grants` and `/staff/projects/{id}/access`. Migration `ProjectRoleGrants`. ADR 0020.
 - [ ] Open and edit reporting-clock cases from the staff pages.
-- [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
-- [ ] Reports: sign the evidence pack; scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
-- [ ] Signed CSAF provider publication (`provider-metadata.json`, OpenPGP signatures) linked from security.txt.
+- [x] Compliance reports (`docs/compliance-reports.md`, `src/MrSecScan.Server/Reports`): time-to-fix metrics with per-severity fix targets (`MrSecScan:Reports:FixTargetDays`), NOTICE grouped by licence from the default-branch SBOM, evidence pack zip (SBOM, NOTICE, VEX both formats, SARIF, findings JSON/CSV, triage history CSV, metrics, reporting-clock cases, disclosure reports without reporter contact data, README, SHA-256 manifest). The manifest is signed with the CSAF OpenPGP key when one is configured. API and staff routes; staff project page. Ingestion now uses `TimeProvider` (testable times).
+- [ ] Reports: scheduled per-release packs with retention; organisation-wide metrics and trends; licence compatibility and copyright extraction (ScanCode).
+- [x] Signed CSAF provider publication (`provider-metadata.json`, directory index, SHA-256 hashes, OpenPGP signatures) linked from security.txt. The same configured key signs the evidence pack manifest. ADR 0023. In review on `cursor/csaf-provider-afe5`.
 - [ ] Portal: email reporters on status change; rate limit shared across replicas; link a report to a finding; turn an accepted report into a tracked finding / YouTrack issue.
 - [x] Test project pins EF Core 10.0.15 transitively while the server uses 10.0.16 (MSB3277 warnings on a clean build); align the versions. The test project references EF Core 10.0.16. A clean rebuild on this branch resolved EF Core 10.0.16 and produced no MSB3277 warnings.
 
@@ -216,6 +217,8 @@ See `docs/roadmap.md`.
 - Agent sandboxes may block api.osv.dev / api.deps.dev; rely on CI for those checks.
 
 ## Log
+
+- **2026-12-20** — CSAF provider on `cursor/csaf-provider-afe5`. When the portal public URL is https, the server publishes `/.well-known/csaf/provider-metadata.json`, a directory index (`index.txt`, `changes.csv`, year folders) and one stable CSAF VEX document per project with a default-branch scan. With an OpenPGP key in `MrSecScan:Csaf`, documents and the evidence-pack `manifest.json` are signed, and the role is `csaf_trusted_provider`. The library is BouncyCastle.Cryptography 2.7.0 (MIT, nuspec and LICENSE.md checked 2026-12-20; OSV reported no known vulnerabilities). `security.txt` gains a `CSAF` line. CI validates the published document with the CSAF validator. ADR 0023. Local Release run with PostgreSQL: 357 passed and 5 skipped (clang-tidy, SpotBugs, PMD and the two OSV-Scanner fixture scans). The published document passed the CSAF validator (43 tests).
 
 - **2026-12-20** — Offline OSV databases and KEV refresh on `cursor/offline-osv-afe5`. `mrsecscan download-db` writes `osv-scalibr/<ecosystem>/all.zip` and `kev.json`. `scan --offline-db` sets `OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY` and runs OSV-Scanner 2.8.0 with `--offline --no-resolve`, so the scan uses only that folder. Tests build a one-advisory NuGet database and check that the public Newtonsoft advisory is not reported. The server refreshes the CISA KEV catalogue (CC0, licence checked 2026-12-20) on a schedule, stores the CVE ids, and flags matching dependency findings. OSV ecosystem zips keep each upstream licence and are not redistributed by mrSecScan. ADR 0022. Local Release run with PostgreSQL and OSV-Scanner 2.8.0: 355 passed and 5 skipped (clang-tidy, SpotBugs, PMD and the two online OSV scans).
 

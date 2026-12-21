@@ -47,13 +47,18 @@ under the CRA (Annex VII technical documentation, Annex I Part II vulnerability 
 | `disclosure/reports.json` | Disclosure reports linked to the project. Reporter names and email addresses are removed; the credit name is kept |
 | `README.md` | What is in the pack, and the commit, time and engines of the latest scan |
 | `manifest.json` | SHA-256 and size of every other file |
+| `manifest.json.asc` | Detached OpenPGP signature of `manifest.json`, present when `MrSecScan:Csaf` has a signing key |
+
+The signature uses the same key as the CSAF provider ([vex.md](vex.md)). The public key is published at the
+URL in `provider-metadata.json`. `manifest.json` lists every file except itself and the signature, because the
+signature is made after the manifest is written. Check the listed SHA-256 values, then verify
+`manifest.json.asc` against `manifest.json`.
 
 CSV cells that a spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) are prefixed with an
 apostrophe.
 
 ## Not done yet
 
-- Signing the pack (for example with cosign or an OpenPGP key) so its integrity can be proven later.
 - Scheduled packs per release, kept with retention.
 - Organisation-wide metrics across projects, and trends over time.
 - Licence compatibility analysis and copyright extraction (ScanCode Toolkit).

@@ -28,7 +28,10 @@ builder.Services.Configure<YouTrackOptions>(builder.Configuration.GetSection(You
 builder.Services.AddHttpClient<YouTrackClient>(c => c.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddScoped<YouTrackSyncService>();
 builder.Services.Configure<VexOptions>(builder.Configuration.GetSection(VexOptions.Section));
+builder.Services.Configure<CsafOptions>(builder.Configuration.GetSection(CsafOptions.Section));
+builder.Services.AddSingleton<CsafSigning>();
 builder.Services.AddScoped<VexService>();
+builder.Services.AddScoped<CsafProviderService>();
 builder.Services.AddHostedService<YouTrackSyncWorker>();
 builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
 builder.Services.AddHttpClient<WebhookNotifier>(c => c.Timeout = TimeSpan.FromSeconds(15));
@@ -92,6 +95,7 @@ app.MapMrSecScanApi();
 app.MapApiKeys();
 app.MapProjectGrants();
 app.MapDisclosure();
+app.MapCsafProvider();
 app.MapRegulatory();
 app.MapStaffAuthentication();
 app.MapComplianceReports();
@@ -101,5 +105,8 @@ if (app.Configuration.GetSection(PortalOptions.Section).Get<PortalOptions>()?.En
     app.MapStaticAssets();
     app.MapRazorComponents<App>();
 }
+
+// Fail at startup when a configured OpenPGP key cannot be loaded.
+_ = app.Services.GetRequiredService<CsafSigning>();
 
 await app.RunAsync().ConfigureAwait(false);

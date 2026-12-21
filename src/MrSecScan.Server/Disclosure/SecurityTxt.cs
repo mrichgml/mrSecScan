@@ -34,7 +34,8 @@ public static class SecurityTxt
 
         text.AppendLine(CultureInfo.InvariantCulture, $"Policy: {root}/security/policy")
             .AppendLine(CultureInfo.InvariantCulture, $"Preferred-Languages: {options.PreferredLanguages}")
-            .AppendLine(CultureInfo.InvariantCulture, $"Canonical: {root}/.well-known/security.txt");
+            .AppendLine(CultureInfo.InvariantCulture, $"Canonical: {root}/.well-known/security.txt")
+            .AppendLine(CultureInfo.InvariantCulture, $"CSAF: {root}/.well-known/csaf/provider-metadata.json");
         return text.ToString().ReplaceLineEndings("\n");
     }
 }

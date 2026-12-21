@@ -54,6 +54,9 @@ services:
       MrSecScan__Portal__OrganisationName: ${PORTAL_ORGANISATION:-Our organisation}
       MrSecScan__Portal__PublicUrl: ${PORTAL_PUBLIC_URL:-}
       MrSecScan__Portal__ContactEmail: ${PORTAL_CONTACT_EMAIL:-}
+      # CSAF provider signatures (docs/vex.md). Mount the key file; the container filesystem is read-only.
+      MrSecScan__Csaf__PrivateKeyFile: ${CSAF_PRIVATE_KEY_FILE:-}
+      MrSecScan__Csaf__Passphrase: ${CSAF_PASSPHRASE:-}
       # Staff sign-in (docs/staff-sign-in.md). Empty authority = staff pages off.
       MrSecScan__Oidc__Authority: ${OIDC_AUTHORITY:-}
       MrSecScan__Oidc__ClientId: ${OIDC_CLIENT_ID:-}

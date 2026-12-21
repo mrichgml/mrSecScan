@@ -32,6 +32,7 @@ curl http://127.0.0.1:8080/health
 - PostgreSQL 16 runs on an internal network with no published port; data is in the `pgdata` volume. Back it up with `docker compose exec postgres pg_dump -U mrsecscan mrsecscan > backup.sql`.
 - The server listens on `127.0.0.1:8080` only. To reach it from other machines, put a TLS reverse proxy (Caddy, nginx, Traefik) in front, or set `MRSECSCAN_BIND` in `.env` on a trusted network.
 - The server container runs read-only, with all capabilities dropped and `no-new-privileges`.
+- CSAF signatures need an OpenPGP private key file. Set `CSAF_PRIVATE_KEY_FILE` to the path inside the container and mount that file read-only. See [vex.md](vex.md). On Helm, pass `MrSecScan__Csaf__PrivateKeyFile` and `MrSecScan__Csaf__Passphrase` with `extraEnv` and mount the key from a Secret.
 
 Scan and upload with the scanner image:
 

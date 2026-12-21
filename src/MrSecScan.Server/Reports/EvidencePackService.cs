@@ -27,6 +27,7 @@ public sealed class EvidencePackService(
     MetricsService metrics,
     RegulatoryCaseService cases,
     IOptions<VexOptions> vexOptions,
+    CsafSigning signing,
     TimeProvider clock)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { WriteIndented = true };
@@ -112,7 +113,13 @@ public sealed class EvidencePackService(
             .ToListAsync(ct).ConfigureAwait(false);
         Add("disclosure/reports.json", JsonSerializer.Serialize(reports, Json));
 
-        Add("README.md", Readme(project, scan, now, files.Select(f => f.Name)));
+        var readmeFiles = files.Select(f => f.Name).ToList();
+        if (signing.Signer is not null)
+        {
+            readmeFiles.Add("manifest.json.asc");
+        }
+
+        Add("README.md", Readme(project, scan, now, readmeFiles));
 
         var manifest = new
         {
@@ -125,7 +132,12 @@ public sealed class EvidencePackService(
             generatedAt = now,
             files = files.Select(f => new { path = f.Name, bytes = f.Content.Length, sha256 = Convert.ToHexStringLower(SHA256.HashData(f.Content)) }),
         };
-        Add("manifest.json", JsonSerializer.Serialize(manifest, Json));
+        var manifestBytes = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(manifest, Json));
+        files.Add(("manifest.json", manifestBytes));
+        if (signing.Signer is { } signer)
+        {
+            files.Add(("manifest.json.asc", Encoding.ASCII.GetBytes(signer.SignDetached(manifestBytes))));
+        }
 
         using var buffer = new MemoryStream();
         using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
@@ -165,6 +177,7 @@ public sealed class EvidencePackService(
             | `regulatory/cases.json` | CRA Article 14 / NIS2 Article 23 cases with deadlines and submission times |
             | `disclosure/reports.json` | Coordinated vulnerability disclosure reports for this product (reporter contact details removed) |
             | `manifest.json` | SHA-256 of every file in this pack |
+            | `manifest.json.asc` | Detached OpenPGP signature of `manifest.json`, when `MrSecScan:Csaf` has a signing key |
 
             Files that do not apply (for example no SBOM uploaded) are left out.
 

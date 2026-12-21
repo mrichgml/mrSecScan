@@ -61,6 +61,7 @@ public sealed partial class DisclosureTests : IAsyncLifetime
         Assert.Contains("Encryption: https://security.example.com/pgp.asc\n", text, StringComparison.Ordinal);
         Assert.Contains("Policy: https://security.example.com/security/policy\n", text, StringComparison.Ordinal);
         Assert.Contains("Canonical: https://security.example.com/.well-known/security.txt\n", text, StringComparison.Ordinal);
+        Assert.Contains("CSAF: https://security.example.com/.well-known/csaf/provider-metadata.json\n", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -77,7 +78,12 @@ public sealed partial class DisclosureTests : IAsyncLifetime
 
         var security = await client.GetAsync(new Uri("/.well-known/security.txt", UriKind.Relative));
         Assert.Equal(HttpStatusCode.OK, security.StatusCode);
-        Assert.Contains("Contact: https://security.example.com/security/report", await security.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+        var securityText = await security.Content.ReadAsStringAsync();
+        Assert.Contains("Contact: https://security.example.com/security/report", securityText, StringComparison.Ordinal);
+        Assert.Contains("CSAF: https://security.example.com/.well-known/csaf/provider-metadata.json", securityText, StringComparison.Ordinal);
+        var metadata = await client.GetAsync(new Uri("/.well-known/csaf/provider-metadata.json", UriKind.Relative));
+        Assert.Equal(HttpStatusCode.OK, metadata.StatusCode);
+        Assert.Contains("\"role\": \"csaf_provider\"", await metadata.Content.ReadAsStringAsync(), StringComparison.Ordinal);
 
         foreach (var path in new[] { "/", "/security/report", "/security/report/status", "/security/policy" })
         {

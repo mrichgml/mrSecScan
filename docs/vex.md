@@ -56,14 +56,49 @@ it for a customer to read.
 | `PublisherCategory` | `vendor` | CSAF publisher category. |
 | `TlpLabel` | `WHITE` | CSAF 2.0 TLP label for distribution. |
 
-- Each export is a new document (`tracking.id` contains a timestamp, version 1). Publishing a CSAF provider
-  directory with versioned, signed documents is part of step 4.
+- Each on-demand export is a new document (`tracking.id` contains a timestamp, version 1). The provider
+  directory below publishes a stable document per project.
+
+## CSAF provider
+
+When `MrSecScan:Portal:PublicUrl` is an https URL and the portal is enabled, the server is a CSAF 2.0
+provider with directory distribution ([ADR 0023](adr/0023-csaf-provider.md)). `security.txt` then contains
+`CSAF: https://…/.well-known/csaf/provider-metadata.json`.
+
+| Path | Content |
+|---|---|
+| `/.well-known/csaf/provider-metadata.json` | Provider metadata. Role is `csaf_trusted_provider` when a signing key is configured, otherwise `csaf_provider` |
+| `/.well-known/csaf/index.txt` | Relative path of every published document |
+| `/.well-known/csaf/changes.csv` | Path and `current_release_date`, latest first, no header |
+| `/.well-known/csaf/<year>/` | Documents whose `initial_release_date` falls in that year |
+| `…/<tracking-id>.json` | CSAF VEX for one project that has a default-branch scan |
+| `….json.sha256` | SHA-256 of the document |
+| `….json.asc` | Detached OpenPGP signature, when a key is configured |
+| `/.well-known/csaf/openpgp/<fingerprint>.asc` | Public key |
+
+The published tracking id is `mrsecscan-vex-` plus the project id. The version increases with each
+default-branch scan and each triage event on a dependency finding. The document bytes stay the same until
+that state changes, so a signature stays valid between requests. Directory pages are plain HTML with no scripts.
+
+Signing key (`MrSecScan:Csaf`):
+
+| Setting | Meaning |
+|---|---|
+| `PrivateKeyFile` | Path of an armoured OpenPGP private key. Preferred in containers: mount the file read-only |
+| `PrivateKey` | Armoured private key text, if a file is not used |
+| `Passphrase` | Passphrase of that key. Empty when the key has none |
+
+The same key signs `manifest.json` in the evidence pack. The private key is never written to the repository.
+Generate one with GnuPG, for example `gpg --quick-generate-key "CSAF <security@example.com>" rsa3072 sign never`
+and `gpg --armor --export-secret-keys`.
+
+Expose `/.well-known/csaf/` on the public site together with `security.txt`. Keep `/api` off that site.
 
 ## Validation
 
-CI checks the output of the API test and of the fixture smoke test with the CSAF validator library from
-Secvisogram/BSI (schema, mandatory tests including the `csaf_vex` profile tests 6.1.27.x) and with the official
-CycloneDX 1.6 schema (`tools/ci/vex-validator`).
+CI checks the output of the API test, the published provider document written by the provider test, and the
+fixture smoke test with the CSAF validator library from Secvisogram/BSI (schema, mandatory tests including the
+`csaf_vex` profile tests 6.1.27.x) and with the official CycloneDX 1.6 schema (`tools/ci/vex-validator`).
 
 The unit tests also validate CycloneDX VEX and CSAF VEX against the official JSON schemas vendored in
 `tests/schemas`. A CSAF document with no vulnerabilities omits the `vulnerabilities` array, because the schema
