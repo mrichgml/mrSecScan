@@ -16,9 +16,9 @@ The CLI switches this output on by itself inside TeamCity (it sees `TEAMCITY_VER
 
 ## Option 1: meta-runner (no code)
 
-1. Build the scanner image (`deploy/docker/scanner.Dockerfile`) and push it to a registry your agents can pull from.
+1. Build the scanner image you need (`deploy/docker/scanner.Dockerfile`) and push it to a registry your agents can pull from. The default build is the all-in-one image `mrsecscan-scanner`. Pass `--target scanner-cpp`, `scanner-dotnet`, `scanner-java`, `scanner-rust` or `scanner-base` for a slim image. See [deployment.md](deployment.md).
 2. In TeamCity: **Project settings → Meta-Runners → Upload Meta-Runner** and choose [`deploy/teamcity/mrSecScan_Scan.xml`](../deploy/teamcity/mrSecScan_Scan.xml).
-3. Add a build step of type **mrSecScan: scan**. Set the scanner image, the severity that fails the build, and optionally the server URL, project and API key (a password parameter). **Branch or depot path** defaults to `%teamcity.build.branch%`. On a classic Perforce depot, set it to the depot path, for example `//depot/Product/MAIN` (see [perforce.md](perforce.md)). **Fail build on new findings** stays `none` unless the build should fail only when the upload creates new findings at or above that severity.
+3. Add a build step of type **mrSecScan: scan**. Set **Scanner image** to the image the agent should pull, and set **Scanner image flavour** to the matching name (`all`, `cpp`, `dotnet`, `java`, `rust` or `base`). The step pulls the image named in **Scanner image**; the flavour is the label for that choice. Also set the severity that fails the build, and optionally the server URL, project and API key (a password parameter). **Branch or depot path** defaults to `%teamcity.build.branch%`. On a classic Perforce depot, set it to the depot path, for example `//depot/Product/MAIN` (see [perforce.md](perforce.md)). **Fail build on new findings** stays `none` unless the build should fail only when the upload creates new findings at or above that severity.
 
 The step runs inside the scanner image with TeamCity's container wrapper, so agents need Docker or Podman. The step:
 

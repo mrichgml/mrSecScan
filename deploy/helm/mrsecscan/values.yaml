@@ -9,6 +9,37 @@ image:
   pullPolicy: IfNotPresent
 imagePullSecrets: []
 
+# The chart deploys the server. Scans run in CI or on a build agent, which pulls one of these images.
+# `scanner.image` chooses which entry `helm` records in the scanner ConfigMap and in NOTES.
+scanner:
+  image: all
+  images:
+    all:
+      repository: mrsecscan-scanner
+      tag: ""
+      digest: ""
+    base:
+      repository: mrsecscan-scanner-base
+      tag: ""
+      digest: ""
+    cpp:
+      repository: mrsecscan-scanner-cpp
+      tag: ""
+      digest: ""
+    dotnet:
+      repository: mrsecscan-scanner-dotnet
+      tag: ""
+      digest: ""
+    java:
+      repository: mrsecscan-scanner-java
+      tag: ""
+      digest: ""
+    rust:
+      repository: mrsecscan-scanner-rust
+      tag: ""
+      digest: ""
+
+
 replicaCount: 1
 
 # Optional HorizontalPodAutoscaler. Off by default. When it is on, the Deployment leaves the

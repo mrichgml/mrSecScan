@@ -22,6 +22,12 @@ public class ReleaseWorkflowTests
         Assert.Contains("pin-release-images.py", yaml, StringComparison.Ordinal);
         Assert.Contains("corresponding-source.py", yaml, StringComparison.Ordinal);
         Assert.Contains("ghcr.io/", yaml, StringComparison.Ordinal);
+        Assert.Contains("mrsecscan-scanner-base", yaml, StringComparison.Ordinal);
+        Assert.Contains("mrsecscan-scanner-cpp", yaml, StringComparison.Ordinal);
+        Assert.Contains("mrsecscan-scanner-dotnet", yaml, StringComparison.Ordinal);
+        Assert.Contains("mrsecscan-scanner-java", yaml, StringComparison.Ordinal);
+        Assert.Contains("mrsecscan-scanner-rust", yaml, StringComparison.Ordinal);
+        Assert.Contains("scanner-cpp", yaml, StringComparison.Ordinal);
         Assert.DoesNotContain("cosign attach sbom", yaml, StringComparison.Ordinal);
     }
 
@@ -45,11 +51,17 @@ public class ReleaseWorkflowTests
         using var output = new TempDirectory();
         var server = $"ghcr.io/mrichgml/mrsecscan-server@{ServerDigest}";
         var scanner = $"ghcr.io/mrichgml/mrsecscan-scanner@{ScannerDigest}";
+        var scannerCpp = "ghcr.io/mrichgml/mrsecscan-scanner-cpp@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
         Run(python, [
             Path.Combine(Repo.Root, "tools/ci/pin-release-images.py"),
             "--repo-root", Repo.Root,
             "--server", server,
             "--scanner", scanner,
+            "--scanner-base", "ghcr.io/mrichgml/mrsecscan-scanner-base@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "--scanner-cpp", scannerCpp,
+            "--scanner-dotnet", "ghcr.io/mrichgml/mrsecscan-scanner-dotnet@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "--scanner-java", "ghcr.io/mrichgml/mrsecscan-scanner-java@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "--scanner-rust", "ghcr.io/mrichgml/mrsecscan-scanner-rust@sha256:1111111111111111111111111111111111111111111111111111111111111111",
             "--version", "0.1.0",
             "--out", output.Path,
         ]);
@@ -57,7 +69,9 @@ public class ReleaseWorkflowTests
         var compose = File.ReadAllText(Path.Combine(output.Path, "docker-compose.yml"));
         Assert.Contains(server, compose, StringComparison.Ordinal);
         Assert.Contains(scanner, compose, StringComparison.Ordinal);
+        Assert.Contains(scannerCpp, compose, StringComparison.Ordinal);
         Assert.DoesNotContain("mrsecscan-server:local", compose, StringComparison.Ordinal);
+        Assert.DoesNotContain("mrsecscan-scanner-cpp:local", compose, StringComparison.Ordinal);
         Assert.DoesNotContain("dockerfile:", compose, StringComparison.Ordinal);
         Assert.DoesNotContain("\n    build:", compose, StringComparison.Ordinal);
 
@@ -65,10 +79,13 @@ public class ReleaseWorkflowTests
         Assert.Contains("repository: ghcr.io/mrichgml/mrsecscan-server", values, StringComparison.Ordinal);
         Assert.Contains($"digest: {ServerDigest}", values, StringComparison.Ordinal);
         Assert.Contains("tag: \"0.1.0\"", values, StringComparison.Ordinal);
+        Assert.Contains("repository: ghcr.io/mrichgml/mrsecscan-scanner-cpp", values, StringComparison.Ordinal);
+        Assert.Contains("image: all", values, StringComparison.Ordinal);
 
         var images = File.ReadAllText(Path.Combine(output.Path, "IMAGES.txt"));
         Assert.Contains(server, images, StringComparison.Ordinal);
         Assert.Contains(scanner, images, StringComparison.Ordinal);
+        Assert.Contains(scannerCpp, images, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -91,6 +108,16 @@ public class ReleaseWorkflowTests
         start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-server:0.1.0");
         start.ArgumentList.Add("--scanner");
         start.ArgumentList.Add($"ghcr.io/mrichgml/mrsecscan-scanner@{ScannerDigest}");
+        start.ArgumentList.Add("--scanner-base");
+        start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-scanner-base@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc");
+        start.ArgumentList.Add("--scanner-cpp");
+        start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-scanner-cpp@sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd");
+        start.ArgumentList.Add("--scanner-dotnet");
+        start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-scanner-dotnet@sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee");
+        start.ArgumentList.Add("--scanner-java");
+        start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-scanner-java@sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff");
+        start.ArgumentList.Add("--scanner-rust");
+        start.ArgumentList.Add("ghcr.io/mrichgml/mrsecscan-scanner-rust@sha256:1111111111111111111111111111111111111111111111111111111111111111");
         start.ArgumentList.Add("--version");
         start.ArgumentList.Add("0.1.0");
         start.ArgumentList.Add("--out");

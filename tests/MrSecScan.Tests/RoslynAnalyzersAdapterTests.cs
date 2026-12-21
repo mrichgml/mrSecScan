@@ -105,4 +105,25 @@ public class RoslynAnalyzersAdapterTests
         Assert.Contains("-p:CustomAfterMicrosoftCommonTargets=/t/m.targets", args);
         Assert.Contains("-p:MrSecScanErrorLogDir=/t/logs", args);
     }
+
+    [Fact]
+    public void Runtime_only_dotnet_host_is_not_an_sdk()
+    {
+        var previous = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        Environment.SetEnvironmentVariable("DOTNET_ROOT", null);
+        try
+        {
+            using var dir = new TempDirectory();
+            var host = Path.Combine(dir.Path, "dotnet");
+            File.WriteAllText(host, "");
+            Assert.False(RoslynAnalyzersAdapter.HasSdk(host));
+
+            Directory.CreateDirectory(Path.Combine(dir.Path, "sdk", "10.0.0"));
+            Assert.True(RoslynAnalyzersAdapter.HasSdk(host));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("DOTNET_ROOT", previous);
+        }
+    }
 }

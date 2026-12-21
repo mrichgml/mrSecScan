@@ -22,7 +22,7 @@ The scan records relationships from these sources (ADR 0021):
 | Maven | `mvn dependency:tree` output | Runs `org.apache.maven.plugins:maven-dependency-plugin:3.11.0:tree`, or the project `mvnw` / `mvnw.cmd`. |
 | Gradle | `gradle dependencies` output | Runs Gradle, or the project `gradlew` / `gradlew.bat`. A `gradle.lockfile` lists versions, not parent and child edges, so it is not used for the graph. |
 
-Maven and Gradle run as separate processes. If the tool is missing, the scan continues and the minimum-elements check keeps the dependency-graph gap for that project, unless another source was read. The scanner image includes Maven. It does not include Gradle, so a Gradle project scanned in that image needs its wrapper.
+Maven and Gradle run as separate processes. If the tool is missing, the scan continues and the minimum-elements check keeps the dependency-graph gap for that project, unless another source was read. The all-in-one scanner image and `mrsecscan-scanner-java` include Maven. They do not include Gradle, so a Gradle project scanned in those images needs its wrapper.
 
 CycloneDX writes a `dependencies` array. The product reference is `root-component`. Each component reference is its package URL. SPDX writes `DEPENDS_ON` from the root package and between library packages. `GET /api/scans/{id}/sbom?format=spdx` keeps those edges when it converts the stored CycloneDX document. An SPDX upload that contains `DEPENDS_ON` is stored with the matching CycloneDX `dependencies` section.
 

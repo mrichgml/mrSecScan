@@ -1,5 +1,5 @@
 {
-  "comment": "GPL and LGPL engines redistributed in the scanner image. The release workflow publishes corresponding source for each one. Ubuntu package versions are read from the built image.",
+  "comment": "GPL and LGPL engines redistributed in the scanner images. The release workflow publishes corresponding source for each one. Ubuntu package versions are read from every published scanner image that contains the package.",
   "components": [
     {
       "name": "Cppcheck",

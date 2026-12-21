@@ -5,6 +5,7 @@
   "additionalProperties": false,
   "required": [
     "image",
+    "scanner",
     "imagePullSecrets",
     "replicaCount",
     "autoscaling",
@@ -38,6 +39,27 @@
         "tag": { "type": "string" },
         "digest": { "type": "string", "pattern": "^$|^sha256:[a-f0-9]{64}$" },
         "pullPolicy": { "type": "string", "enum": ["Always", "IfNotPresent", "Never"] }
+      }
+    },
+    "scanner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["image", "images"],
+      "properties": {
+        "image": { "type": "string", "enum": ["all", "base", "cpp", "dotnet", "java", "rust"] },
+        "images": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["all", "base", "cpp", "dotnet", "java", "rust"],
+          "properties": {
+            "all": { "$ref": "#/definitions/scannerImage" },
+            "base": { "$ref": "#/definitions/scannerImage" },
+            "cpp": { "$ref": "#/definitions/scannerImage" },
+            "dotnet": { "$ref": "#/definitions/scannerImage" },
+            "java": { "$ref": "#/definitions/scannerImage" },
+            "rust": { "$ref": "#/definitions/scannerImage" }
+          }
+        }
       }
     },
     "imagePullSecrets": {
@@ -322,6 +344,16 @@
     "stringMap": {
       "type": "object",
       "additionalProperties": { "type": "string" }
+    },
+    "scannerImage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repository", "tag", "digest"],
+      "properties": {
+        "repository": { "type": "string", "minLength": 1 },
+        "tag": { "type": "string" },
+        "digest": { "type": "string", "pattern": "^$|^sha256:[a-f0-9]{64}$" }
+      }
     },
     "quantity": {
       "type": ["string", "number"]

@@ -48,8 +48,8 @@ def run(command: list[str], **kwargs) -> subprocess.CompletedProcess[str]:
     return subprocess.run(command, check=True, text=True, **kwargs)
 
 
-def image_package_version(image: str, package: str) -> str:
-    result = run(
+def image_package_version(image: str, package: str) -> str | None:
+    result = subprocess.run(
         [
             "docker",
             "run",
@@ -64,11 +64,13 @@ def image_package_version(image: str, package: str) -> str:
             "${Version}",
             package,
         ],
+        check=False,
+        text=True,
         capture_output=True,
     )
     version = result.stdout.strip()
-    if not version:
-        die(f"{package} is not installed in {image}")
+    if result.returncode != 0 or not version:
+        return None
     return version
 
 
@@ -116,11 +118,11 @@ def write_offer(
     lines = [
         f"# Corresponding source for mrSecScan {version}",
         "",
-        "The scanner image redistributes the engines below under their own licences,",
-        "unmodified, and runs them as separate processes. This release publishes the",
-        "corresponding source next to the image.",
+        "The scanner images redistribute the engines below under their own licences,",
+        "unmodified, and run them as separate processes. This release publishes the",
+        "corresponding source next to the images.",
         "",
-        f"Scanner image: `{scanner_ref}`" if scanner_ref else "Scanner image: (not published yet)",
+        f"Scanner images: `{scanner_ref}`" if scanner_ref else "Scanner images: (not published yet)",
         "",
         "| Component | Licence | Version | Source archive |",
         "|---|---|---|---|",
@@ -134,7 +136,7 @@ def write_offer(
         "## Written offer",
         "",
         "The archives listed above are the corresponding source for the GPL and LGPL",
-        "binaries in this release of the scanner image. They are available from the",
+        "binaries in this release of the scanner images. They are available from the",
         "same GitHub Release as the images, at no extra charge.",
         "",
         f"If an archive is missing, mrSecScan will provide the corresponding source",
@@ -159,7 +161,13 @@ def main() -> None:
     parser.add_argument("--repo-root", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--version", required=True)
-    parser.add_argument("--scanner-image", default="")
+    parser.add_argument("--scanner-image", default="", help="All-in-one scanner image, kept for compatibility")
+    parser.add_argument(
+        "--inspect-image",
+        action="append",
+        default=[],
+        help="Scanner image to inspect for Ubuntu package versions. Repeat for each published scanner image.",
+    )
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
 
@@ -171,6 +179,10 @@ def main() -> None:
 
     rows: list[dict[str, str]] = []
     checksums: list[str] = []
+    inspect_images = list(args.inspect_image)
+    if args.scanner_image and args.scanner_image not in inspect_images:
+        inspect_images.append(args.scanner_image)
+    scanner_ref = ", ".join(inspect_images)
 
     for component in manifest["components"]:
         name = component["name"]
@@ -195,27 +207,47 @@ def main() -> None:
             package = component["binaryPackage"]
             source_package = component["sourcePackage"]
             if args.offline:
-                version = "(from the scanner image at release time)"
-                archive_name = f"corresponding-source/{source_package}-source.tar.gz"
+                rows.append(
+                    {
+                        "name": name,
+                        "licence": licence,
+                        "version": "(from the scanner image at release time)",
+                        "archive": f"corresponding-source/{source_package}-source.tar.gz",
+                    }
+                )
             else:
-                if not args.scanner_image:
-                    die("--scanner-image is required unless --offline is set")
-                version = image_package_version(args.scanner_image, package)
-                archive = collect_ubuntu_source(source_package, version, sources)
-                archive_name = f"corresponding-source/{archive.name}"
-                checksums.append(f"{sha256_file(archive)}  {archive_name}")
-            rows.append(
-                {
-                    "name": name,
-                    "licence": licence,
-                    "version": version,
-                    "archive": archive_name,
-                }
-            )
+                if not inspect_images:
+                    die("--scanner-image or --inspect-image is required unless --offline is set")
+                versions: dict[str, str] = {}
+                for image in inspect_images:
+                    version = image_package_version(image, package)
+                    if version:
+                        versions[version] = image
+                if not versions:
+                    die(f"{package} is not installed in any inspected scanner image")
+                for version in versions:
+                    archive = collect_ubuntu_source(source_package, version, sources)
+                    # collect_ubuntu_source always writes <package>-source.tar.gz, so rename
+                    # before the next version overwrites it. A single version keeps that name.
+                    if len(versions) > 1:
+                        safe = version.replace(":", "_").replace("/", "_")
+                        renamed = sources / f"{source_package}-{safe}-source.tar.gz"
+                        archive.replace(renamed)
+                        archive = renamed
+                    archive_name = f"corresponding-source/{archive.name}"
+                    checksums.append(f"{sha256_file(archive)}  {archive_name}")
+                    rows.append(
+                        {
+                            "name": name,
+                            "licence": licence,
+                            "version": version,
+                            "archive": archive_name,
+                        }
+                    )
         else:
             die(f"Unknown corresponding-source kind {kind!r} for {name}")
 
-    write_offer(out / "SOURCE-OFFER.md", args.version, args.scanner_image, rows)
+    write_offer(out / "SOURCE-OFFER.md", args.version, scanner_ref, rows)
     if checksums:
         (out / "CORRESPONDING-SOURCE.SHA256").write_text("\n".join(checksums) + "\n", encoding="utf-8")
     print(f"Wrote source offer to {out / 'SOURCE-OFFER.md'}")

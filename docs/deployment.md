@@ -2,17 +2,27 @@
 
 The same container images run on a single machine (Docker Compose) and on Kubernetes (Helm), in the cloud or on-premise. Nothing depends on a cloud-only service. Decisions are in [ADR 0008](adr/0008-container-deployment.md).
 
-| Image | Dockerfile | Contents |
+| Image | Build | Contents |
 |---|---|---|
 | `mrsecscan-server` | `deploy/docker/server.Dockerfile` | ASP.NET Core server on the .NET 10 runtime image, non-root, port 8080 (~350 MB) |
-| `mrsecscan-scanner` | `deploy/docker/scanner.Dockerfile` | CLI plus all engines: clang-tidy 18, Cppcheck 2.13, .NET 10 SDK (Roslyn analyzers), JDK 21 + Maven, SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0, Clippy (Rust 1.100.1), FSharpLint 0.27.2, Opengrep 2.2.0 (SHA-256 checked against `tools/ci/opengrep.sha256`, cosign signature checked by `tools/ci/verify-opengrep.sh`), OSV-Scanner 2.8.0; non-root (~2.7 GB, mostly the SDKs needed to build scanned code) |
+| `mrsecscan-scanner` | `scanner.Dockerfile`, default target `scanner` | CLI plus all engines: clang-tidy 18, Cppcheck 2.13, .NET 10 SDK (Roslyn analyzers), JDK 21 + Maven, SpotBugs 4.10.5 + Find Security Bugs 1.14.0, PMD 7.30.0, Clippy (Rust 1.100.1), FSharpLint 0.27.2, Opengrep 2.2.0 (SHA-256 checked against `tools/ci/opengrep.sha256`, cosign signature checked by `tools/ci/verify-opengrep.sh`), OSV-Scanner 2.8.0; non-root (~2.7 GB, mostly the SDKs needed to build scanned code) |
+| `mrsecscan-scanner-base` | `--target scanner-base` | CLI, Opengrep, the rule pack and OSV-Scanner on the .NET 10 runtime image. No language SDK |
+| `mrsecscan-scanner-cpp` | `--target scanner-cpp` | Base plus clang-tidy, Cppcheck and gcc |
+| `mrsecscan-scanner-dotnet` | `--target scanner-dotnet` | .NET 10 SDK, Roslyn analyzers, FSharpLint, Opengrep and OSV-Scanner |
+| `mrsecscan-scanner-java` | `--target scanner-java` | Base plus JDK 21, Maven, SpotBugs, Find Security Bugs and PMD |
+| `mrsecscan-scanner-rust` | `--target scanner-rust` | Base plus Rust 1.100.1, Clippy and gcc |
+
+The split is [ADR 0025](adr/0025-per-language-scanner-images.md). Use a slim image when the repository is one language. Use the all-in-one image when one scan must run every engine. Every scanner image runs as uid 1654.
 
 Published releases push signed images to GHCR and pin Compose and Helm by digest. See [release.md](release.md). Until you install a release, build the images yourself (from the repository root) and push them to your registry:
 
 ```
-docker build -f deploy/docker/server.Dockerfile  -t registry.example.org/mrsecscan-server:0.1.0 .
+docker build -f deploy/docker/server.Dockerfile -t registry.example.org/mrsecscan-server:0.1.0 .
 docker build -f deploy/docker/scanner.Dockerfile -t registry.example.org/mrsecscan-scanner:0.1.0 .
+docker build -f deploy/docker/scanner.Dockerfile --target scanner-cpp -t registry.example.org/mrsecscan-scanner-cpp:0.1.0 .
 ```
+
+The same `--target` pattern builds `scanner-base`, `scanner-dotnet`, `scanner-java` and `scanner-rust`.
 
 Behind a TLS-inspecting corporate proxy, pass the proxy's CA certificate to the build stages only (it is not left in the final images) and the proxy address:
 
@@ -34,14 +44,17 @@ curl http://127.0.0.1:8080/health
 - The server container runs read-only, with all capabilities dropped and `no-new-privileges`.
 - CSAF signatures need an OpenPGP private key file. Set `CSAF_PRIVATE_KEY_FILE` to the path inside the container and mount that file read-only. See [vex.md](vex.md). On Helm, pass `MrSecScan__Csaf__PrivateKeyFile` and `MrSecScan__Csaf__Passphrase` with `extraEnv` and mount the key from a Secret.
 
-Scan and upload with the scanner image:
+Scan and upload with the scanner image. `scanner` is the all-in-one image. For one language, use the matching service and profile:
 
 ```
 export SCAN_DIR=/path/to/repo
 docker compose run --rm scanner scan /src -o /src/mrsecscan.sarif --sbom /src/bom.cdx.json
+docker compose --profile cpp run --rm scanner-cpp scan /src -o /src/mrsecscan.sarif
 docker compose run --rm -e MRSECSCAN_API_KEY=<key> scanner upload /src/mrsecscan.sarif \
   --server http://server:8080 --allow-http --project my-repo --branch main --sbom /src/bom.cdx.json
 ```
+
+Override a pulled image with `MRSECSCAN_SCANNER_IMAGE`, `MRSECSCAN_SCANNER_CPP_IMAGE`, `MRSECSCAN_SCANNER_DOTNET_IMAGE`, `MRSECSCAN_SCANNER_JAVA_IMAGE`, `MRSECSCAN_SCANNER_RUST_IMAGE` or `MRSECSCAN_SCANNER_BASE_IMAGE`.
 
 `--allow-http` is needed because the scanner talks to the server over the private Compose network. Never use it across untrusted networks.
 
@@ -49,7 +62,7 @@ The scanner image runs as a non-root user (uid 1654): the scanned directory must
 
 ## Kubernetes: Helm
 
-The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.4.0 adds `image.digest` so a published install can pull `repository@digest`. Chart version 0.3.0 added the optional autoscaler and the values schema.
+The chart is in `deploy/helm/mrsecscan`. It deploys the server; PostgreSQL should be an external or operator-managed database (any PostgreSQL 14+). Chart version 0.5.0 records the chosen scanner image. Chart version 0.4.0 adds `image.digest` so a published install can pull `repository@digest`. Chart version 0.3.0 added the optional autoscaler and the values schema.
 
 ```
 kubectl create secret generic mrsecscan-db --from-literal=password='...'
@@ -81,6 +94,8 @@ Key values (see `values.yaml`):
 | `notifications.*` | Webhook URL or Secret, Slack or Teams format, optional daily digest, and SMTP. All off until a URL or SMTP host is set |
 | `serviceMonitor` | Optional Prometheus Operator `ServiceMonitor`; off until the server exposes a scrape path |
 | `autoscaling` | Optional `HorizontalPodAutoscaler`; off by default. When enabled, the Deployment omits `replicas` and the autoscaler uses `minReplicas`, `maxReplicas` and CPU utilisation (memory utilisation is optional). CPU scaling needs the metrics server |
+| `scanner.image` | Which scanner image to record: `all` (default), `base`, `cpp`, `dotnet`, `java` or `rust`. The chart does not run scans. It writes the chosen reference to a ConfigMap and to the install notes |
+| `scanner.images.<name>` | Repository, tag and optional digest for each scanner image. A release `values.release.yaml` fills in the GHCR digests |
 
 `values.schema.json` describes every value in `values.yaml`. Helm checks installs and upgrades against it, so a misspelled key or a value of the wrong type fails before anything is applied.
 
@@ -90,7 +105,7 @@ NetworkPolicy is on by default. The server may receive traffic on port 8080 and 
 
 ## Air-gapped installs
 
-The images contain every engine. Vulnerability matching can run without a network once an offline database folder is copied in. Licence lookups use deps.dev, so `--offline-db` turns `--licenses` off and licence results stay incomplete unless the lock file already records a licence.
+The all-in-one image contains every engine. A slim image contains the engines for its language, plus Opengrep and OSV-Scanner. Vulnerability matching can run without a network once an offline database folder is copied in. Licence lookups use deps.dev, so `--offline-db` turns `--licenses` off and licence results stay incomplete unless the lock file already records a licence.
 
 On a connected machine, download the ecosystems you scan and the CISA KEV catalogue (CC0):
 
@@ -137,4 +152,4 @@ OSV publishes each advisory under the licence of its upstream source (many are C
 
 ## Licences of redistributed engines
 
-The scanner image redistributes engines under their own licences, unmodified, run as separate processes (ADR 0001): Cppcheck (GPL-3.0-or-later) and clang-tidy (Apache-2.0 WITH LLVM-exception) from Ubuntu 24.04 packages, SpotBugs (LGPL-2.1-or-later), Find Security Bugs (LGPL-3.0) and PMD (BSD-style) from Maven Central, Opengrep (LGPL-2.1), OSV-Scanner (Apache-2.0), the .NET SDK (MIT) and OpenJDK (GPL-2.0 with Classpath Exception). Each published release attaches the corresponding source for the GPL and LGPL engines and a written offer. See [release.md](release.md).
+The scanner images redistribute engines under their own licences, unmodified, run as separate processes (ADR 0001): Cppcheck (GPL-3.0-or-later) and clang-tidy (Apache-2.0 WITH LLVM-exception) from Ubuntu 24.04 packages, SpotBugs (LGPL-2.1-or-later), Find Security Bugs (LGPL-3.0) and PMD (BSD-style) from Maven Central, Opengrep (LGPL-2.1), OSV-Scanner (Apache-2.0), the .NET SDK (MIT) and OpenJDK (GPL-2.0 with Classpath Exception). Cppcheck is in the C++ and all-in-one images. OpenJDK, SpotBugs and Find Security Bugs are in the Java and all-in-one images. Opengrep is in every scanner image. Each published release attaches the corresponding source for the GPL and LGPL engines and a written offer. See [release.md](release.md).

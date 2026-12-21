@@ -11,6 +11,9 @@ No API keys configured: uploads and API calls will be rejected. See apiKeys in v
 Check it:
   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "mrsecscan.fullname" . }} 8080:{{ .Values.service.port }}
   curl http://127.0.0.1:8080/health
+
+Scanner image ({{ .Values.scanner.image }}): {{ include "mrsecscan.scannerImage" . }}
+The chart does not run scans. Point Compose, TeamCity or a CI job at that image.
 {{- if .Values.networkPolicy.enabled }}
 
 NetworkPolicy is enabled. It takes effect only when the cluster CNI enforces NetworkPolicy.

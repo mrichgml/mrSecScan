@@ -6,6 +6,16 @@
 {{- end -}}
 {{- end -}}
 
+{{- define "mrsecscan.scannerImage" -}}
+{{- $choice := .Values.scanner.image -}}
+{{- $img := index .Values.scanner.images $choice -}}
+{{- if $img.digest -}}
+{{- printf "%s@%s" $img.repository $img.digest -}}
+{{- else -}}
+{{- printf "%s:%s" $img.repository ($img.tag | default .Chart.AppVersion) -}}
+{{- end -}}
+{{- end -}}
+
 {{- define "mrsecscan.fullname" -}}
 {{- if contains .Chart.Name .Release.Name -}}
 {{- .Release.Name | trunc 63 | trimSuffix "-" -}}
